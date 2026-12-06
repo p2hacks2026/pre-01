@@ -1,0 +1,20 @@
+body {
+    margin: 0;
+    width: 100vw;
+    height: 100dvh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background: black;
+    overflow: hidden;
+}
+
+#app {
+    width: min(100vw, calc(100dvh * 16 / 9));
+    aspect-ratio: 16 / 9;
+
+    position: relative;
+    overflow: hidden;
+}
