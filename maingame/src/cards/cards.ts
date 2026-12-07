@@ -7,8 +7,8 @@ ex) {type:"coinAmount",baseValue:0.1,levelBonus,1}
 new SuperFish(name:string,habitat,buff[],evolve)
 evolve = {requiredLevel: number,requiredPlayCount: number,evolvedImage: string,evolvedBuffs: Buff[];}
 */
-
-export const cards = {
+type Cards = Record<string, Record<string, Fish | undefined> | undefined>;
+export const cards:Cards = {
     pack01:{
         fish01:new Fish("testCommonFish","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}]),
         fish02:new SuperFish("test?RareFish","river",[{type:"coinAmount",baseValue:-0.1,levelBonus:0.1}],{requiredLevel:1,requiredPlayCount: 1,evolvedBuffs: [{type:"coinAmount",baseValue:5,levelBonus:1}]})
