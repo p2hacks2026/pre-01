@@ -1,2 +1,100 @@
-<span>rhythmResultScene</span>
-<input type="button" id="GoRhythmSelect" value="GoRhythmSelect">
+<div class="rr-root">
+    <div class="rr-bg-glow" aria-hidden="true"></div>
+
+    <header class="rr-header">
+        <div class="rr-header-left">
+            <span id="rrStatusBadge" class="rr-status-badge">STAGE CLEAR!</span>
+            <h1 id="rrSongTitle" class="rr-song-title">Ocean Symphony</h1>
+            <span id="rrDiffBadge" class="rr-diff-badge">Easy</span>
+        </div>
+        <div id="rrExtraBadges" class="rr-extra-badges"></div>
+    </header>
+
+    <main class="rr-main">
+        <!-- Left: Rank, Score & Judgments -->
+        <section class="rr-score-panel">
+            <div class="rr-rank-row">
+                <div id="rrRankCircle" class="rr-rank-circle">
+                    <span id="rrRankText" class="rr-rank-text">S!</span>
+                </div>
+                <div class="rr-score-summary">
+                    <div class="rr-score-label">FINAL SCORE</div>
+                    <div id="rrScoreNum" class="rr-score-num">000,000</div>
+                    <div class="rr-sub-metrics">
+                        <span>精度 <strong id="rrAccuracy">100.0%</strong></span>
+                        <span>最大コンボ <strong id="rrMaxCombo">0</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rr-judge-grid">
+                <div class="rr-judge-cell rr-j-perfect">
+                    <span class="rr-j-label">PERFECT</span>
+                    <span id="rrPerfect" class="rr-j-val">0</span>
+                </div>
+                <div class="rr-judge-cell rr-j-great">
+                    <span class="rr-j-label">GREAT</span>
+                    <span id="rrGreat" class="rr-j-val">0</span>
+                </div>
+                <div class="rr-judge-cell rr-j-good">
+                    <span class="rr-j-label">GOOD</span>
+                    <span id="rrGood" class="rr-j-val">0</span>
+                </div>
+                <div class="rr-judge-cell rr-j-miss">
+                    <span class="rr-j-label">MISS</span>
+                    <span id="rrMiss" class="rr-j-val">0</span>
+                </div>
+            </div>
+
+            <div class="rr-defense-bar">
+                <div class="rr-defense-item">
+                    <span>🦈 敵撃退数</span>
+                    <strong id="rrEnemies">0 / 0</strong>
+                </div>
+                <div class="rr-defense-item">
+                    <span>🐠 飼育場 残HP</span>
+                    <strong id="rrTankHp">100%</strong>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right: Earned Rewards (Coins, Packs, Direct Cards) -->
+        <section class="rr-reward-panel">
+            <div class="rr-section-title">獲得報酬 !</div>
+
+            <div class="rr-reward-summary">
+                <div class="rr-reward-card rr-reward-coin">
+                    <span class="rr-coin-badge">!</span>
+                    <div>
+                        <div class="rr-reward-label">獲得コイン</div>
+                        <div id="rrCoinsEarned" class="rr-reward-big">+0</div>
+                    </div>
+                </div>
+                <div class="rr-reward-card rr-reward-pack">
+                    <span class="rr-pack-icon">📦</span>
+                    <div>
+                        <div id="rrPackName" class="rr-reward-label">カードパック</div>
+                        <div id="rrPacksTotal" class="rr-reward-big">× 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="rrPackBreakdown" class="rr-pack-breakdown"></div>
+
+            <div class="rr-cards-section">
+                <div class="rr-cards-header">
+                    <span>🎣 直接釣獲カード (5%抽選)</span>
+                    <span id="rrDirectCount" class="rr-direct-count">0枚</span>
+                </div>
+                <div id="rrDirectCards" class="rr-direct-cards"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="rr-footer">
+        <button type="button" id="rrRetryBtn" class="rr-btn rr-btn-primary">↻ もう一度プレイ</button>
+        <button type="button" id="GoRhythmSelect" class="rr-btn">♪ 曲選択へ</button>
+        <button type="button" id="rrGoPackBtn" class="rr-btn rr-btn-accent">📦 パック開封へ</button>
+        <button type="button" id="rrGoMenuBtn" class="rr-btn rr-btn-ghost">メニューへ</button>
+    </footer>
+</div>
