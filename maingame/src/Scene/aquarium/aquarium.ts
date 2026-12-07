@@ -6,6 +6,7 @@ import { SuperFish } from "../../fishData/class/superFish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { BuffType } from "../../fishData/type/buffType.ts";
 import type { HabitatType } from "../../fishData/type/habitType.ts";
+import { loadStoredRewards } from "../rhythmSelect/songs.ts";
 import { AquariumRenderer, drawFish } from "./aquariumRenderer.ts";
 import html from "./index.html?raw";
 import "./style.css";
@@ -43,6 +44,12 @@ const buffNames: Record<BuffType, string> = {
     missCancel: "ミス無効化",
 };
 
+const toolDescriptions = {
+    feed: "飼育中の魚に餌を与えます。",
+    filter: "水槽の水質を改善します。",
+    medicine: "飼育中の魚の病気を治療します。",
+};
+
 let dispose: (() => void) | undefined;
 
 export const aquariumScene: Scene = {
@@ -50,6 +57,9 @@ export const aquariumScene: Scene = {
         dispose?.();
         container.innerHTML = html;
         const back = container.querySelector<HTMLButtonElement>("[data-aquarium-back]")!;
+        const menu = container.querySelector<HTMLElement>("[data-aquarium-menu]")!;
+        const fishPanel = container.querySelector<HTMLElement>("[data-aquarium-fish-panel]")!;
+        const toolPanel = container.querySelector<HTMLElement>("[data-aquarium-tool-panel]")!;
         const count = container.querySelector<HTMLElement>("[data-aquarium-count]")!;
         const emptyTank = container.querySelector<HTMLElement>("[data-aquarium-empty-tank]")!;
         const emptyInventory = container.querySelector<HTMLElement>("[data-aquarium-empty-inventory]")!;
@@ -79,6 +89,15 @@ export const aquariumScene: Scene = {
         const fishCards: FishCard[] = [];
         let selected: FishCard | undefined;
         let configIndex = -1;
+        let menuTrigger: HTMLButtonElement | undefined;
+
+        function showPanel(panel: HTMLElement): void {
+            menu.hidden = panel !== menu;
+            fishPanel.hidden = panel !== fishPanel;
+            toolPanel.hidden = panel !== toolPanel;
+            if (panel === menu) menuTrigger?.focus();
+            else panel.querySelector("h2")?.focus();
+        }
 
         function openConfig(fish: Fish, index = fishCards.findIndex((card) => card.fish === fish)): void {
             configIndex = index;
@@ -193,6 +212,25 @@ export const aquariumScene: Scene = {
 
         emptyInventory.hidden = fishCards.length > 0;
         back.addEventListener("click", () => changeScene("menuScene"), { signal });
+        const inventoryMenu = menu.querySelector<HTMLButtonElement>("[data-aquarium-inventory-menu]")!;
+        inventoryMenu.addEventListener("click", () => {
+            menuTrigger = inventoryMenu;
+            showPanel(fishPanel);
+        }, { signal });
+        for (const [tool, description] of Object.entries(toolDescriptions)) {
+            const button = menu.querySelector<HTMLButtonElement>(`[data-aquarium-tool="${tool}"]`)!;
+            button.addEventListener("click", () => {
+                menuTrigger = button;
+                toolPanel.querySelector("[data-aquarium-tool-title]")!.textContent = button.textContent?.trim() ?? "";
+                toolPanel.querySelector("[data-aquarium-tool-description]")!.textContent = description;
+                const coins = loadStoredRewards()?.totalCoins ?? 0;
+                toolPanel.querySelector("[data-aquarium-tool-coins]")!.textContent = coins.toLocaleString("ja-JP");
+                showPanel(toolPanel);
+            }, { signal });
+        }
+        for (const panelBack of container.querySelectorAll("[data-aquarium-panel-back]")) {
+            panelBack.addEventListener("click", () => showPanel(menu), { signal });
+        }
         canvas.addEventListener("click", (event) => {
             const bounds = canvas.getBoundingClientRect();
             const fish = renderer?.getFishAt(event.clientX - bounds.left, event.clientY - bounds.top);
