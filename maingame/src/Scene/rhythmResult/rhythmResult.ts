@@ -15,6 +15,7 @@ function buildFallbackResult(): RhythmPlayResult {
     const diff = getSelectedDifficulty();
     return {
         songId: song.id,
+        packId: song.packId,
         songTitle: song.title,
         packName: song.packName,
         difficulty: diff,
@@ -27,7 +28,9 @@ function buildFallbackResult(): RhythmPlayResult {
         isAllPerfect: false,
         isTankWiped: false,
         isNewRecord: false,
-        judgments: { perfect: 0, great: 0, good: 0, miss: 0 },
+        judgments: { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 },
+        missCanceledCount: 0,
+        newlyEvolvedFish: [],
         enemiesDefeated: 0,
         enemiesTotal: 0,
         remainingTankHp: 100,
@@ -55,6 +58,7 @@ export const rhythmResultScene: Scene = {
         const perfectEl = container.querySelector<HTMLElement>("#rrPerfect")!;
         const greatEl = container.querySelector<HTMLElement>("#rrGreat")!;
         const goodEl = container.querySelector<HTMLElement>("#rrGood")!;
+        const badEl = container.querySelector<HTMLElement>("#rrBad")!;
         const missEl = container.querySelector<HTMLElement>("#rrMiss")!;
         const enemiesEl = container.querySelector<HTMLElement>("#rrEnemies")!;
         const tankHpEl = container.querySelector<HTMLElement>("#rrTankHp")!;
@@ -67,6 +71,9 @@ export const rhythmResultScene: Scene = {
 
         if (res.isTankWiped) {
             statusBadgeEl.textContent = "飼育場 全滅...";
+            statusBadgeEl.classList.add("is-wiped");
+        } else if (!res.isCleared) {
+            statusBadgeEl.textContent = "STAGE FAILED...";
             statusBadgeEl.classList.add("is-wiped");
         } else if (res.isAllPerfect) {
             statusBadgeEl.textContent = "ALL PERFECT!!";
@@ -82,6 +89,9 @@ export const rhythmResultScene: Scene = {
         const extraBadges: string[] = [];
         if (res.isNewRecord) extraBadges.push("★ NEW RECORD!");
         if (res.isFullCombo) extraBadges.push("FULL COMBO");
+        if (res.newlyEvolvedFish.length > 0) {
+            extraBadges.push(`✨ !R進化: ${res.newlyEvolvedFish.join(", ")}`);
+        }
         if (res.isTankWiped) extraBadges.push("⚠ 魚が全滅しました");
         extraBadgesEl.innerHTML = extraBadges
             .map((b) => `<span class="rr-pill-badge">${b}</span>`)
@@ -98,6 +108,7 @@ export const rhythmResultScene: Scene = {
         perfectEl.textContent = `${res.judgments.perfect}`;
         greatEl.textContent = `${res.judgments.great}`;
         goodEl.textContent = `${res.judgments.good}`;
+        badEl.textContent = `${res.judgments.bad}`;
         missEl.textContent = `${res.judgments.miss}`;
         enemiesEl.textContent = `${res.enemiesDefeated} / ${res.enemiesTotal}`;
         tankHpEl.textContent = `${res.remainingTankHp}%`;
