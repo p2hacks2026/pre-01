@@ -1,22 +1,14 @@
 import type { SongInfo } from "../rhythmSelect/songs.ts";
 import type { ChartNote, EnemyKind, TrackSide } from "./chartGenerator.ts";
 import oceanBgUrl from "./bg_ocean_aerial.jpg";
-import aquariumBgUrl from "./bg_aquarium_tank.jpg";
 
-// Preload photorealistic aerial ocean & aquarium tank textures
+// Preload stylized 3D ocean & tropical island background
 const oceanBgImage = new Image();
 let oceanBgReady = false;
 oceanBgImage.onload = () => {
     oceanBgReady = true;
 };
 oceanBgImage.src = oceanBgUrl;
-
-const aquariumBgImage = new Image();
-let aquariumBgReady = false;
-aquariumBgImage.onload = () => {
-    aquariumBgReady = true;
-};
-aquariumBgImage.src = aquariumBgUrl;
 
 export interface ActiveEnemyState {
     id: number;
@@ -89,33 +81,12 @@ export interface RenderFrameState {
     caughtFishes: CaughtFishAnim[];
     tankSplashes: TankSplashAnim[];
     shotBeams: ShotBeam[];
-    tankHp: number; // 0..100
+    tankHp: number; // 0..maxTankHp
+    maxTankHp: number;
     tankDamageFlash: number; // 0..1
     combo: number;
     suppressedSide: TrackSide | null;
 }
-
-interface AquariumFish {
-    x: number; // 0..1
-    y: number; // 0..1
-    speed: number;
-    dir: 1 | -1;
-    size: number;
-    bodyColor: string;
-    bellyColor: string;
-    finColor: string;
-    phase: number;
-}
-
-const AQUARIUM_FISH: AquariumFish[] = [
-    { x: 0.22, y: 0.56, speed: 0.042, dir: 1, size: 1.05, bodyColor: "#3b82c4", bellyColor: "#dbeafe", finColor: "#1d4e89", phase: 0.2 },
-    { x: 0.44, y: 0.72, speed: 0.036, dir: -1, size: 0.92, bodyColor: "#ea580c", bellyColor: "#fef3c7", finColor: "#9a3412", phase: 1.4 },
-    { x: 0.66, y: 0.52, speed: 0.04, dir: -1, size: 1.18, bodyColor: "#5c8cb5", bellyColor: "#e2e8f0", finColor: "#335c81", phase: 2.3 },
-    { x: 0.14, y: 0.38, speed: 0.052, dir: 1, size: 0.55, bodyColor: "#60a5fa", bellyColor: "#eff6ff", finColor: "#2563eb", phase: 0.7 },
-    { x: 0.28, y: 0.68, speed: 0.032, dir: 1, size: 0.68, bodyColor: "#eab308", bellyColor: "#fef9c3", finColor: "#1e293b", phase: 3.1 },
-    { x: 0.78, y: 0.44, speed: 0.048, dir: -1, size: 0.58, bodyColor: "#64748b", bellyColor: "#e2e8f0", finColor: "#334155", phase: 4.0 },
-    { x: 0.56, y: 0.66, speed: 0.046, dir: 1, size: 0.52, bodyColor: "#0284c7", bellyColor: "#e0f2fe", finColor: "#0369a1", phase: 5.1 },
-];
 
 export interface TrackGeometry {
     w: number;
@@ -130,11 +101,12 @@ export interface TrackGeometry {
 }
 
 export function computeTrackGeometry(w: number, h: number): TrackGeometry {
-    const topY = -h * 0.02;
-    const judgeY = h * 0.675;
-    const tankTopY = h * 0.765;
-    const topW = w * 0.24;
-    const judgeW = w * 0.56;
+    // Align top of track right at the ocean horizon line (~12.5% from top) so the lanes lie flat on the sea!
+    const topY = h * 0.125;
+    const judgeY = h * 0.74;
+    const tankTopY = h * 0.84;
+    const topW = w * 0.088;
+    const judgeW = w * 0.50;
     return {
         w,
         h,
@@ -148,12 +120,17 @@ export function computeTrackGeometry(w: number, h: number): TrackGeometry {
     };
 }
 
-function projectDepth(g: TrackGeometry, p: number): { y: number; leftX: number; rightX: number; scale: number } {
-    const curved = Math.pow(Math.max(0, p), 1.48);
+// True 3D perspective projection matching the oblique ocean plane receding toward the horizon
+export function projectDepth(g: TrackGeometry, p: number): { y: number; leftX: number; rightX: number; scale: number } {
+    const clamped = Math.max(0, p);
+    // Perspective foreshortening (1/z projection): k controls horizon compression
+    const k = 3.1;
+    const curved = clamped <= 1 ? clamped / (k - (k - 1) * clamped) : 1 + (clamped - 1) * k;
     const y = g.topY + (g.judgeY - g.topY) * curved;
     const leftX = g.topLeftX + (g.judgeLeftX - g.topLeftX) * curved;
     const rightX = g.topRightX + (g.judgeRightX - g.topRightX) * curved;
-    const scale = 0.42 + 0.58 * curved;
+    const minScale = (g.topRightX - g.topLeftX) / (g.judgeRightX - g.judgeLeftX);
+    const scale = minScale + (1 - minScale) * curved;
     return { y, leftX, rightX, scale };
 }
 
@@ -207,15 +184,24 @@ function drawAerialOceanBackground(
     song: SongInfo,
     t: number
 ): void {
-    // 1. Draw photorealistic aerial ocean & island image (with subtle living water breathing drift)
+    // 1. Draw stylized 3D oblique ocean & island shifted right so the island never overlaps the 4 lanes!
     if (oceanBgReady && oceanBgImage.naturalWidth > 0) {
-        const scale = 1.035;
+        const scale = 1.03;
         const drawW = w * scale;
         const drawH = h * scale;
-        const offsetX = -(drawW - w) * 0.5 + Math.sin(t * 0.35) * (w * 0.008);
-        const offsetY = -(drawH - h) * 0.5 + Math.cos(t * 0.28) * (h * 0.006);
+        const shiftRight = w * 0.145;
+        const offsetX = -(drawW - w) * 0.5 + shiftRight + Math.sin(t * 0.35) * (w * 0.006);
+        const offsetY = -(drawH - h) * 0.5 + Math.cos(t * 0.28) * (h * 0.005);
 
         ctx.save();
+        // Seamlessly mirror the left open-ocean strip to fill the gap created by shifting right
+        if (offsetX > 0) {
+            ctx.save();
+            ctx.translate(offsetX, offsetY);
+            ctx.scale(-1, 1);
+            ctx.drawImage(oceanBgImage, 0, 0, drawW, drawH);
+            ctx.restore();
+        }
         ctx.drawImage(oceanBgImage, offsetX, offsetY, drawW, drawH);
 
         // Per-stage atmospheric color grading while preserving photorealistic texture
@@ -302,11 +288,12 @@ function drawTrack(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: Rende
     ctx.closePath();
     ctx.fill();
 
-    // Frosted marine-glass lane deck (darkened slightly so glowing notes pop over sunlit ocean)
+    // Frosted marine-glass lane deck lying flat on the ocean surface (fades gently into distant horizon)
     const trackGrad = ctx.createLinearGradient(0, g.topY, 0, extY);
-    trackGrad.addColorStop(0, "rgba(4, 24, 46, 0.42)");
-    trackGrad.addColorStop(0.55, "rgba(6, 40, 74, 0.56)");
-    trackGrad.addColorStop(1, "rgba(8, 56, 98, 0.68)");
+    trackGrad.addColorStop(0, "rgba(14, 74, 118, 0.08)");
+    trackGrad.addColorStop(0.2, "rgba(10, 58, 98, 0.34)");
+    trackGrad.addColorStop(0.6, "rgba(8, 46, 82, 0.48)");
+    trackGrad.addColorStop(1, "rgba(8, 56, 98, 0.62)");
 
     ctx.fillStyle = trackGrad;
     ctx.beginPath();
@@ -1238,225 +1225,68 @@ function drawSingleRod(
 }
 
 // ============================================================================
-// Photorealistic 3D Glass Aquarium Tank (飼育場) with Live Bubbles & Splashes
+// Aquarium HP Bar Only (clean cozy pill at bottom center)
 // ============================================================================
 
-function drawAquarium(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: RenderFrameState, t: number): void {
-    const topY = g.tankTopY;
-    const topL = g.w * 0.215;
-    const topR = g.w * 0.785;
-    const botL = g.w * 0.11;
-    const botR = g.w * 0.89;
-    const botY = g.h * 1.01;
-
+function drawAquarium(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: RenderFrameState, _t: number): void {
     ctx.save();
 
-    // Heavy 3D drop shadow cast onto the ocean below
-    ctx.fillStyle = "rgba(2, 14, 32, 0.58)";
-    ctx.beginPath();
-    ctx.moveTo(topL - 8, topY + 7);
-    ctx.lineTo(topR + 8, topY + 7);
-    ctx.lineTo(botR + 12, botY);
-    ctx.lineTo(botL - 12, botY);
-    ctx.closePath();
+    const hpRatio = state.maxTankHp > 0 ? Math.max(0, Math.min(1, state.tankHp / state.maxTankHp)) : 0;
+    const hpPct = Math.round(hpRatio * 100);
+    const pillW = g.w * 0.34;
+    const pillH = Math.max(36, g.h * 0.072);
+    const pillX = (g.w - pillW) * 0.5;
+    const pillY = g.h * 0.875;
+
+    // Soft drop shadow
+    ctx.fillStyle = "rgba(32, 68, 86, 0.24)";
+    roundRectPath(ctx, pillX, pillY + 5, pillW, pillH, pillH * 0.5);
     ctx.fill();
 
-    // Clip to glass tank trapezoid
-    ctx.beginPath();
-    ctx.moveTo(topL, topY);
-    ctx.lineTo(topR, topY);
-    ctx.lineTo(botR, botY);
-    ctx.lineTo(botL, botY);
-    ctx.closePath();
-
-    ctx.save();
-    ctx.clip();
-
-    // 1. Photorealistic coral reef & caustic sand seabed image!
-    if (aquariumBgReady && aquariumBgImage.naturalWidth > 0) {
-        const tankW = botR - botL;
-        const tankH = botY - topY;
-        // Crop lower-middle rich coral & sand portion of the 16:9 image with gentle underwater sway
-        const swayX = Math.sin(t * 0.45) * 6;
-        ctx.drawImage(
-            aquariumBgImage,
-            0,
-            aquariumBgImage.naturalHeight * 0.14,
-            aquariumBgImage.naturalWidth,
-            aquariumBgImage.naturalHeight * 0.86,
-            botL - 12 + swayX,
-            topY,
-            tankW + 24,
-            tankH
-        );
-        // Subtle water-clarity tint for uniform integration
-        const tintGrad = ctx.createLinearGradient(0, topY, 0, botY);
-        tintGrad.addColorStop(0, "rgba(186, 240, 255, 0.22)");
-        tintGrad.addColorStop(0.5, "rgba(14, 116, 144, 0.12)");
-        tintGrad.addColorStop(1, "rgba(6, 36, 62, 0.28)");
-        ctx.fillStyle = tintGrad;
-        ctx.fillRect(botL, topY, tankW, tankH);
-    } else {
-        const waterGrad = ctx.createLinearGradient(0, topY, 0, botY);
-        waterGrad.addColorStop(0, "rgba(186, 238, 255, 0.65)");
-        waterGrad.addColorStop(0.5, "rgba(14, 116, 144, 0.85)");
-        waterGrad.addColorStop(1, "rgba(8, 56, 88, 0.95)");
-        ctx.fillStyle = waterGrad;
-        ctx.fillRect(botL, topY, botR - botL, botY - topY);
-    }
-
-    // 2. Inner 3D glass corner seams (gives unmistakable thick glass-box depth!)
-    ctx.strokeStyle = "rgba(224, 248, 255, 0.32)";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(topL + g.w * 0.024, topY + g.h * 0.032);
-    ctx.lineTo(topL + g.w * 0.024, botY);
-    ctx.moveTo(topR - g.w * 0.024, topY + g.h * 0.032);
-    ctx.lineTo(topR - g.w * 0.024, botY);
-    ctx.stroke();
-
-    // 3. Animated rising aerator air-bubble streams on left & right of tank
-    ctx.save();
-    for (let i = 0; i < 14; i++) {
-        const isLeft = i % 2 === 0;
-        const cycle = (t * (0.38 + (i % 4) * 0.09) + i * 0.17) % 1;
-        const bx = (isLeft ? g.w * 0.235 : g.w * 0.765) + Math.sin(t * 3 + i * 2.1) * 9;
-        const by = botY - cycle * (botY - topY - g.h * 0.04);
-        const br = 2 + (i % 3) * 1.4;
-        ctx.strokeStyle = `rgba(224, 248, 255, ${(1 - cycle) * 0.75})`;
-        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - cycle) * 0.28})`;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-    }
-    ctx.restore();
-
-    // 4. Translucent rippling water surface meniscus at top of tank
-    ctx.fillStyle = "rgba(230, 252, 255, 0.42)";
-    ctx.beginPath();
-    ctx.moveTo(botL, topY + g.h * 0.032);
-    for (let x = botL; x <= botR; x += 20) {
-        const wy = topY + g.h * 0.04 + Math.sin(x * 0.028 + t * 2.8) * 4;
-        ctx.lineTo(x, wy);
-    }
-    ctx.lineTo(botR, topY);
-    ctx.lineTo(botL, topY);
-    ctx.closePath();
+    // Warm cream pill background (flashes soft red on damage)
+    ctx.fillStyle =
+        state.tankDamageFlash > 0.1
+            ? `rgba(255, 224, 224, ${0.95})`
+            : "rgba(255, 253, 245, 0.95)";
+    roundRectPath(ctx, pillX, pillY, pillW, pillH, pillH * 0.5);
     ctx.fill();
 
-    // 5. Realistic 3D-shaded swimming fish with lively tail-wagging!
-    if (state.tankHp > 0) {
-        const visibleCount = Math.max(1, Math.ceil((state.tankHp / 100) * AQUARIUM_FISH.length));
-        const tankW = topR - topL;
-        const tankH = botY - topY;
-        for (let i = 0; i < visibleCount; i++) {
-            const f = AQUARIUM_FISH[i];
-            const cycle = (f.x + t * f.speed * f.dir + 100) % 1;
-            const fx = topL + (0.08 + cycle * 0.84) * tankW;
-            const fy = topY + (0.3 + f.y * 0.52) * tankH + Math.sin(t * 2.6 + f.phase) * 4;
-            const wag = Math.sin(t * 9 + f.phase * 2) * 0.22;
-            drawRealisticFish(ctx, fx, fy, g.w * 0.024 * f.size, f.dir, f.bodyColor, f.bellyColor, f.finColor, wag);
-        }
-    }
-
-    // 6. Live tank-entry water splash rings & bubble bursts when caught fish land!
-    for (const ts of state.tankSplashes) {
-        const u = ts.age / ts.duration;
-        if (u >= 1) continue;
-        const sx = topL + (topR - topL) * ts.ratioX;
-        const sy = topY + g.h * 0.055;
-        ctx.save();
-        ctx.globalAlpha = 1 - u;
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2.6 * (1 - u * 0.5);
-        ctx.beginPath();
-        ctx.ellipse(sx, sy, 10 + u * 38, 4 + u * 12, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Underwater splash bubbles sinking & dispersing
-        ctx.fillStyle = "rgba(224, 248, 255, 0.85)";
-        for (let b = 0; b < 5; b++) {
-            const bx = sx + (b - 2) * (6 + u * 12);
-            const by = sy + u * (16 + (b % 3) * 10);
-            ctx.beginPath();
-            ctx.arc(bx, by, 2.5 * (1 - u * 0.6), 0, Math.PI * 2);
-            ctx.fill();
-        }
-        ctx.restore();
-    }
-
-    // 7. Diagonal realistic glass specular reflection sheen
-    const sheenGrad = ctx.createLinearGradient(topL, topY, topL + g.w * 0.26, botY);
-    sheenGrad.addColorStop(0, "rgba(255, 255, 255, 0.22)");
-    sheenGrad.addColorStop(0.28, "rgba(255, 255, 255, 0.05)");
-    sheenGrad.addColorStop(0.55, "rgba(255, 255, 255, 0)");
-    sheenGrad.addColorStop(0.85, "rgba(255, 255, 255, 0.08)");
-    sheenGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-    ctx.fillStyle = sheenGrad;
-    ctx.fillRect(botL, topY, botR - botL, botY - topY);
-
-    if (state.tankDamageFlash > 0) {
-        ctx.fillStyle = `rgba(239, 68, 68, ${state.tankDamageFlash * 0.55})`;
-        ctx.fillRect(botL, topY, botR - botL, botY - topY);
-    }
-
-    ctx.restore(); // end clip
-
-    // Thick 3D beveled glass rim + subtle metallic top frame highlight
-    const rimGrad = ctx.createLinearGradient(topL, topY, topR, topY);
-    rimGrad.addColorStop(0, "rgba(186, 230, 253, 0.88)");
-    rimGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.98)");
-    rimGrad.addColorStop(1, "rgba(186, 230, 253, 0.88)");
-    ctx.strokeStyle = rimGrad;
-    ctx.lineWidth = 4.8;
-    ctx.beginPath();
-    ctx.moveTo(topL, topY);
-    ctx.lineTo(topR, topY);
-    ctx.lineTo(botR, botY);
-    ctx.lineTo(botL, botY);
-    ctx.closePath();
+    ctx.strokeStyle = state.tankDamageFlash > 0.1 ? "#ef4444" : "#e7dac2";
+    ctx.lineWidth = 2.6;
     ctx.stroke();
 
-    // HP Label & Bar with glossy shimmer
-    const hpPct = Math.max(0, Math.round(state.tankHp));
-    const barW = g.w * 0.25;
-    const barH = Math.max(10, g.h * 0.018);
+    const barW = pillW * 0.86;
+    const barH = Math.max(10, pillH * 0.28);
     const barX = (g.w - barW) * 0.5;
-    const barY = topY + g.h * 0.048;
+    const barY = pillY + pillH * 0.57;
 
-    ctx.font = `900 ${Math.round(g.h * 0.028)}px sans-serif`;
+    ctx.font = `900 ${Math.round(g.h * 0.023)}px "Hiragino Maru Gothic ProN", sans-serif`;
     ctx.textAlign = "center";
-    ctx.strokeStyle = "rgba(3, 18, 36, 0.92)";
-    ctx.lineWidth = 4.5;
-    ctx.strokeText(`飼育場 HP: ${hpPct}%`, g.w * 0.5, barY - 6);
-    ctx.fillStyle = hpPct <= 25 ? "#fca5a5" : "#ffffff";
-    ctx.fillText(`飼育場 HP: ${hpPct}%`, g.w * 0.5, barY - 6);
+    ctx.fillStyle = hpPct <= 25 ? "#dc2626" : "#4a3b2c";
+    const hpLabel =
+        state.maxTankHp > 100
+            ? `飼育場 HP: ${Math.max(0, Math.round(state.tankHp))} / ${Math.round(state.maxTankHp)}`
+            : `飼育場 HP: ${hpPct}%`;
+    ctx.fillText(hpLabel, g.w * 0.5, pillY + pillH * 0.43);
 
-    ctx.fillStyle = "rgba(8, 22, 42, 0.78)";
+    ctx.fillStyle = "#efe5d2";
     roundRectPath(ctx, barX, barY, barW, barH, barH * 0.5);
     ctx.fill();
 
     const hpGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
     if (hpPct > 50) {
-        hpGrad.addColorStop(0, "#38bdf8");
+        hpGrad.addColorStop(0, "#38c6b6");
         hpGrad.addColorStop(1, "#4ade80");
     } else if (hpPct > 25) {
         hpGrad.addColorStop(0, "#f59e0b");
         hpGrad.addColorStop(1, "#fde047");
     } else {
-        hpGrad.addColorStop(0, "#dc2626");
-        hpGrad.addColorStop(1, "#fb7185");
+        hpGrad.addColorStop(0, "#ef4444");
+        hpGrad.addColorStop(1, "#ff7c6e");
     }
     ctx.fillStyle = hpGrad;
-    roundRectPath(ctx, barX + 1.5, barY + 1.5, Math.max(0, (barW - 3) * (hpPct / 100)), barH - 3, barH * 0.5);
+    roundRectPath(ctx, barX + 1, barY + 1, Math.max(0, (barW - 2) * hpRatio), barH - 2, barH * 0.5);
     ctx.fill();
-
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-    ctx.lineWidth = 1.6;
-    roundRectPath(ctx, barX, barY, barW, barH, barH * 0.5);
-    ctx.stroke();
 
     ctx.restore();
 }

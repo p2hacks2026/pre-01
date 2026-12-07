@@ -17,6 +17,7 @@ import type { ChartNote, EnemyRaidSpec, TrackSide } from "./chartGenerator.ts";
 import {
     computeTrackGeometry,
     getLaneCenterAtJudge,
+    projectDepth,
     renderRhythmFrame,
 } from "./renderer.ts";
 import type {
@@ -28,11 +29,14 @@ import type {
     TankSplashAnim,
 } from "./renderer.ts";
 import { renderFishCardHtml } from "../rhythmResult/cardAssets.ts";
+import { advanceSuperFishPlayCounts, computeActiveFishBuffs } from "./buffSystem.ts";
 
-const PERFECT_WIN = 0.055;
-const GREAT_WIN = 0.105;
-const GOOD_WIN = 0.155;
-const MISS_CUTOFF = 0.17;
+const PERFECT_WIN = 0.048;
+const GREAT_WIN = 0.095;
+const GOOD_WIN = 0.14;
+const BAD_WIN = 0.225;
+const MISS_CUTOFF = 0.155;
+const EMPTY_SPAM_WINDOW = 0.45; // seconds between empty taps that triggers anti-mash penalty
 
 const KEY_TO_LANE: Record<string, 0 | 1 | 2 | 3> = {
     KeyD: 0,
@@ -111,6 +115,13 @@ export const rhythmGameScene: Scene = {
         let lastFrameTs = performance.now();
         let visualTime = 0;
 
+        // Aggregate active buffs from owned Fish / SuperFish in `src/cards/cards.ts`
+        const fishBuffs = computeActiveFishBuffs();
+        const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
+        const defenseMult = Math.max(0.2, 1 - fishBuffs.habitatDefense);
+        const regenPerSec = Math.max(0, fishBuffs.habitatRegeneration * 3.0);
+        const missCancelChance = Math.max(0, Math.min(0.6, fishBuffs.missCancel));
+
         // Score, combo & rewards
         let score = 0;
         let combo = 0;
@@ -118,12 +129,15 @@ export const rhythmGameScene: Scene = {
         let perfectCount = 0;
         let greatCount = 0;
         let goodCount = 0;
+        let badCount = 0;
         let missCount = 0;
+        let missCanceledCount = 0;
         let coinsEarned = 0;
+        const lastEmptyTapTime: [number, number, number, number] = [-10, -10, -10, -10];
         const packsEarned: Record<PackRarity, number> = { normal: 0, R: 0, SR: 0, "?R": 0 };
         const directCards: DirectCardDrop[] = [];
         let enemiesDefeated = 0;
-        let tankHp = 100;
+        let tankHp = maxTankHp;
         let tankDamageFlash = 0;
 
         // Visual FX state
@@ -200,17 +214,25 @@ export const rhythmGameScene: Scene = {
             window.setTimeout(() => comboNumEl.classList.remove("is-pop"), 90);
         };
 
-        // Reward lottery on successful catch (PDF: 80% Coin, 15% Pack, 5% Direct Card)
+        // Reward lottery on successful catch (PDF: 80% Coin, 15% Pack, 5% Direct Card + Fish Buffs!)
         const rollCatchReward = (quality: "perfect" | "great" | "good"): void => {
             const mult = computeComboMultiplier(combo);
-            const r = Math.random();
+            const coinAmountMult = Math.max(0.25, 1 + fishBuffs.coinAmount);
+            const coinWeight = Math.max(0.1, 0.80 + fishBuffs.coinChance);
+            const packWeight = Math.max(0.05, 0.15 + fishBuffs.packChance);
+            const directWeight = 0.05;
+            const totalWeight = coinWeight + packWeight + directWeight;
+            const r = Math.random() * totalWeight;
 
-            if (r < 0.80) {
+            if (r < coinWeight) {
                 const base = quality === "perfect" ? 18 : quality === "great" ? 12 : 7;
-                coinsEarned += Math.round(base * mult);
-            } else if (r < 0.95) {
-                // Card pack drop; combo & difficulty boost guaranteed-rarity packs
-                const rareBoost = Math.min(0.18, combo * 0.002) + (difficulty === "hard" ? 0.08 : difficulty === "normal" ? 0.04 : 0);
+                coinsEarned += Math.round(base * mult * coinAmountMult);
+            } else if (r < coinWeight + packWeight) {
+                // Card pack drop; combo, difficulty & rarePackChance buff boost guaranteed-rarity packs
+                const rareBoost =
+                    Math.min(0.18, combo * 0.002) +
+                    (difficulty === "hard" ? 0.08 : difficulty === "normal" ? 0.04 : 0) +
+                    Math.max(0, fishBuffs.rarePackChance);
                 const pr = Math.random();
                 let rarity: PackRarity = "normal";
                 if (pr < 0.01 + rareBoost * 0.15) rarity = "?R";
@@ -249,17 +271,18 @@ export const rhythmGameScene: Scene = {
             isFinished = true;
             audio.stop();
 
-            const judgedTotal = perfectCount + greatCount + goodCount + missCount;
+            const judgedTotal = perfectCount + greatCount + goodCount + badCount + missCount;
             const accuracy =
                 judgedTotal > 0
                     ? Math.round(
-                          ((perfectCount * 1.0 + greatCount * 0.75 + goodCount * 0.4) / judgedTotal) *
+                          ((perfectCount * 1.0 + greatCount * 0.75 + goodCount * 0.4 + badCount * 0.1) /
+                              judgedTotal) *
                               1000
                       ) / 10
                     : 0;
 
-            const isCleared = !isTankWiped;
-            const isFullCombo = isCleared && missCount === 0 && judgedTotal > 0;
+            const isCleared = !isTankWiped && accuracy >= 50 && judgedTotal > 0;
+            const isFullCombo = isCleared && missCount === 0 && badCount === 0 && judgedTotal > 0;
             const isAllPerfect = isFullCombo && greatCount === 0 && goodCount === 0;
             const rank = computeRank(accuracy, isCleared);
 
@@ -267,8 +290,12 @@ export const rhythmGameScene: Scene = {
                 ? saveHighScore(song.id, difficulty, Math.round(score), rank, isFullCombo)
                 : false;
 
+            // Advance ?R -> !R SuperFish evolution play counts on stage completion
+            const newlyEvolvedFish = isCleared ? advanceSuperFishPlayCounts() : [];
+
             const result: RhythmPlayResult = {
                 songId: song.id,
+                packId: song.packId,
                 songTitle: song.title,
                 packName: song.packName,
                 difficulty,
@@ -285,11 +312,14 @@ export const rhythmGameScene: Scene = {
                     perfect: perfectCount,
                     great: greatCount,
                     good: goodCount,
+                    bad: badCount,
                     miss: missCount,
                 },
+                missCanceledCount,
+                newlyEvolvedFish,
                 enemiesDefeated,
                 enemiesTotal: raids.length,
-                remainingTankHp: Math.max(0, Math.round(tankHp)),
+                remainingTankHp: Math.max(0, Math.round((tankHp / maxTankHp) * 100)),
                 coinsEarned,
                 packsEarned: { ...packsEarned },
                 directCards: [...directCards],
@@ -333,12 +363,10 @@ export const rhythmGameScene: Scene = {
                 const rect = container.getBoundingClientRect();
                 const g = computeTrackGeometry(rect.width, rect.height);
                 const fromPos = getLaneCenterAtJudge(g, lane);
-                const enemyY = g.topY + (g.judgeY - g.topY) * Math.pow(enemy.progress, 1.48);
-                const trackWAtEnemy =
-                    g.topRightX - g.topLeftX +
-                    (g.judgeRightX - g.judgeLeftX - (g.topRightX - g.topLeftX)) * Math.pow(enemy.progress, 1.48);
-                const leftAtEnemy = g.topLeftX + (g.judgeLeftX - g.topLeftX) * Math.pow(enemy.progress, 1.48);
-                const enemyX = leftAtEnemy + trackWAtEnemy * (side === "left" ? 0.25 : 0.75);
+                const enemyDepth = projectDepth(g, enemy.progress);
+                const enemyY = enemyDepth.y;
+                const trackWAtEnemy = enemyDepth.rightX - enemyDepth.leftX;
+                const enemyX = enemyDepth.leftX + trackWAtEnemy * (side === "left" ? 0.25 : 0.75);
 
                 shotBeams.push({
                     fromX: fromPos.x,
@@ -433,6 +461,23 @@ export const rhythmGameScene: Scene = {
                     audio.playHitSfx("good");
                     rollCatchReward("good");
                     splashes.push({ lane, age: 0, duration: 0.42, color: "#86efac", label: "GOOD" });
+                }
+            } else if (bestNote && bestDiff <= BAD_WIN) {
+                // Timing was way off (early/late BAD window): consume note, break combo, no reward!
+                bestNote.missed = true;
+                badCount++;
+                combo = 0;
+                audio.playMissSfx();
+                splashes.push({ lane, age: 0, duration: 0.46, color: "#c084fc", label: "BAD" });
+            } else if (songTime > 0) {
+                // Anti-mashing: rapid empty-lane spamming breaks combo & adds BAD!
+                const elapsedSinceEmpty = songTime - lastEmptyTapTime[lane];
+                lastEmptyTapTime[lane] = songTime;
+                if (elapsedSinceEmpty < EMPTY_SPAM_WINDOW) {
+                    badCount++;
+                    combo = 0;
+                    audio.playMissSfx();
+                    splashes.push({ lane, age: 0, duration: 0.45, color: "#fb923c", label: "空打ち BAD" });
                 }
             }
         };
@@ -600,9 +645,10 @@ export const rhythmGameScene: Scene = {
                         }
                     }
 
-                    // Enemy slams into the aquarium!
+                    // Enemy slams into the aquarium! (reduced by habitatDefense buff)
                     if (enemy.progress >= 1.0) {
-                        const dmg = spec ? spec.tankDamage : 28;
+                        const rawDmg = spec ? spec.tankDamage : 28;
+                        const dmg = Math.max(4, Math.round(rawDmg * defenseMult));
                         tankHp = Math.max(0, tankHp - dmg);
                         tankDamageFlash = 1.0;
                         audio.playTankDamageSfx();
@@ -616,6 +662,11 @@ export const rhythmGameScene: Scene = {
                     }
                 }
 
+                // Passive Aquarium HP regeneration buff (`habitatRegeneration`)
+                if (regenPerSec > 0 && tankHp > 0 && tankHp < maxTankHp) {
+                    tankHp = Math.min(maxTankHp, tankHp + regenPerSec * dt);
+                }
+
                 if (warningText) {
                     alertTextEl.textContent = warningText;
                     alertPillEl.classList.remove("is-hidden");
@@ -623,21 +674,34 @@ export const rhythmGameScene: Scene = {
                     alertPillEl.classList.add("is-hidden");
                 }
 
-                // Check missed notes
+                // Check missed notes (with `missCancel` buff support!)
                 for (const note of notes) {
                     if (note.hit || note.missed || note.suppressed) continue;
                     if (songTime - note.time > MISS_CUTOFF) {
                         note.missed = true;
-                        missCount++;
-                        combo = 0;
-                        audio.playMissSfx();
-                        splashes.push({
-                            lane: note.lane,
-                            age: 0,
-                            duration: 0.4,
-                            color: "#f87171",
-                            label: "MISS",
-                        });
+                        if (missCancelChance > 0 && Math.random() < missCancelChance) {
+                            missCanceledCount++;
+                            goodCount++;
+                            audio.playHitSfx("good");
+                            splashes.push({
+                                lane: note.lane,
+                                age: 0,
+                                duration: 0.5,
+                                color: "#38bdf8",
+                                label: "SAFE!",
+                            });
+                        } else {
+                            missCount++;
+                            combo = 0;
+                            audio.playMissSfx();
+                            splashes.push({
+                                lane: note.lane,
+                                age: 0,
+                                duration: 0.4,
+                                color: "#f87171",
+                                label: "MISS",
+                            });
+                        }
                     }
                 }
 
@@ -707,6 +771,7 @@ export const rhythmGameScene: Scene = {
                     tankSplashes,
                     shotBeams,
                     tankHp,
+                    maxTankHp,
                     tankDamageFlash,
                     combo,
                     suppressedSide,

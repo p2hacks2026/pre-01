@@ -1,12 +1,24 @@
+import type { Rarity } from "../../fishData/type/rarity.ts";
+import type { HabitatType } from "../../fishData/type/habitType.ts";
+
 export type Difficulty = "easy" | "normal" | "hard";
+
+export type PackId = "pack01" | "pack02" | "pack03" | "pack04" | "pack05";
 
 export type PackRarity = "normal" | "R" | "SR" | "?R";
 
-export type CardRarity = "C" | "R" | "SR" | "?R";
+export type CardRarity = Rarity;
+
+export const HABITAT_LABELS: Record<HabitatType, string> = {
+    river: "川",
+    sea: "通常海",
+    deepSea: "深海",
+    land: "陸上",
+};
 
 export interface DirectCardDrop {
     name: string;
-    habitat: "川" | "通常海" | "深海" | "サンゴ礁" | "陸上";
+    habitat: HabitatType;
     rarity: CardRarity;
     effect: string;
 }
@@ -34,12 +46,13 @@ export interface SongMusicProfile {
 
 export interface SongInfo {
     id: string;
+    packId: PackId;
     title: string;
     subtitle: string;
     bpm: number;
     durationSec: number;
     packName: string;
-    packHabitat: "川" | "通常海" | "深海" | "サンゴ礁" | "陸上";
+    packHabitat: HabitatType;
     enemyThreat: "低" | "中" | "高" | "極高";
     levels: Record<Difficulty, number>;
     theme: SongTheme;
@@ -49,6 +62,7 @@ export interface SongInfo {
 
 export interface RhythmPlayResult {
     songId: string;
+    packId: PackId;
     songTitle: string;
     packName: string;
     difficulty: Difficulty;
@@ -65,8 +79,11 @@ export interface RhythmPlayResult {
         perfect: number;
         great: number;
         good: number;
+        bad: number;
         miss: number;
     };
+    missCanceledCount: number;
+    newlyEvolvedFish: string[];
     enemiesDefeated: number;
     enemiesTotal: number;
     remainingTankHp: number;
@@ -90,12 +107,13 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
 export const SONGS: SongInfo[] = [
     {
         id: "ocean-symphony",
+        packId: "pack01",
         title: "Ocean Symphony",
         subtitle: "きらめく南国の海で釣り始め！",
         bpm: 118,
         durationSec: 90,
         packName: "通常海パック",
-        packHabitat: "通常海",
+        packHabitat: "sea",
         enemyThreat: "低",
         levels: { easy: 3, normal: 6, hard: 9 },
         theme: {
@@ -123,20 +141,21 @@ export const SONGS: SongInfo[] = [
             swing: 0,
         },
         directCards: [
-            { name: "マダイ", habitat: "通常海", rarity: "C", effect: "コイン獲得量 +5%" },
-            { name: "カクレクマノミ", habitat: "通常海", rarity: "R", effect: "パック獲得確率 +3%" },
-            { name: "クロマグロ", habitat: "通常海", rarity: "SR", effect: "コイン獲得量 +20%" },
-            { name: "リュウグウノツカイ", habitat: "通常海", rarity: "?R", effect: "反転進化で全ステータス大上昇!" },
+            { name: "マダイ", habitat: "sea", rarity: "C", effect: "コイン獲得量 +5%" },
+            { name: "カクレクマノミ", habitat: "sea", rarity: "R", effect: "パック獲得確率 +3%" },
+            { name: "クロマグロ", habitat: "sea", rarity: "SR", effect: "コイン獲得量 +20%" },
+            { name: "リュウグウノツカイ", habitat: "sea", rarity: "?R", effect: "反転進化で全ステータス大上昇!" },
         ],
     },
     {
         id: "river-breeze",
+        packId: "pack02",
         title: "River Breeze",
         subtitle: "せせらぎと木漏れ日の清流フィッシング",
         bpm: 108,
         durationSec: 88,
         packName: "清流・川パック",
-        packHabitat: "川",
+        packHabitat: "river",
         enemyThreat: "低",
         levels: { easy: 2, normal: 5, hard: 8 },
         theme: {
@@ -164,20 +183,21 @@ export const SONGS: SongInfo[] = [
             swing: 0.04,
         },
         directCards: [
-            { name: "ヤマメ", habitat: "川", rarity: "C", effect: "飼育場HP +5%" },
-            { name: "ニジマス", habitat: "川", rarity: "R", effect: "飼育場HP自動回復" },
-            { name: "イトウ", habitat: "川", rarity: "SR", effect: "たまにミスが取り消される" },
-            { name: "ブラックバス", habitat: "川", rarity: "?R", effect: "外来種デバフ → !Rで防御力特大UP" },
+            { name: "ヤマメ", habitat: "river", rarity: "C", effect: "飼育場HP +5%" },
+            { name: "ニジマス", habitat: "river", rarity: "R", effect: "飼育場HP自動回復" },
+            { name: "イトウ", habitat: "river", rarity: "SR", effect: "たまにミスが取り消される" },
+            { name: "ブラックバス", habitat: "river", rarity: "?R", effect: "外来種デバフ → !Rで防御力特大UP" },
         ],
     },
     {
         id: "abyssal-pulse",
+        packId: "pack03",
         title: "Abyssal Pulse",
         subtitle: "光の届かぬ深海からの神秘的なビート",
         bpm: 128,
         durationSec: 92,
         packName: "深海パック",
-        packHabitat: "深海",
+        packHabitat: "deepSea",
         enemyThreat: "中",
         levels: { easy: 4, normal: 7, hard: 10 },
         theme: {
@@ -205,20 +225,21 @@ export const SONGS: SongInfo[] = [
             swing: 0,
         },
         directCards: [
-            { name: "チョウチンアンコウ", habitat: "深海", rarity: "C", effect: "レアパック確率 +2%" },
-            { name: "メンダコ", habitat: "深海", rarity: "R", effect: "たまにミスが取り消される" },
-            { name: "ダイオウイカ", habitat: "深海", rarity: "SR", effect: "飼育場防御力 +25%" },
-            { name: "シーラカンス", habitat: "深海", rarity: "?R", effect: "反転進化でレア確定パック率UP!" },
+            { name: "チョウチンアンコウ", habitat: "deepSea", rarity: "C", effect: "レアパック確率 +2%" },
+            { name: "メンダコ", habitat: "deepSea", rarity: "R", effect: "たまにミスが取り消される" },
+            { name: "ダイオウイカ", habitat: "deepSea", rarity: "SR", effect: "飼育場防御力 +25%" },
+            { name: "シーラカンス", habitat: "deepSea", rarity: "?R", effect: "反転進化でレア確定パック率UP!" },
         ],
     },
     {
         id: "coral-carnival",
+        packId: "pack04",
         title: "Coral Carnival!",
         subtitle: "カラフルなサンゴ礁を駆けるハイテンポ祭典",
         bpm: 136,
         durationSec: 90,
         packName: "サンゴ礁パック",
-        packHabitat: "サンゴ礁",
+        packHabitat: "sea",
         enemyThreat: "高",
         levels: { easy: 5, normal: 8, hard: 11 },
         theme: {
@@ -246,20 +267,21 @@ export const SONGS: SongInfo[] = [
             swing: 0,
         },
         directCards: [
-            { name: "ナンヨウハギ", habitat: "サンゴ礁", rarity: "C", effect: "コイン獲得確率 +4%" },
-            { name: "チンアナゴ", habitat: "サンゴ礁", rarity: "R", effect: "コイン獲得量 +10%" },
-            { name: "ジンベエザメ", habitat: "サンゴ礁", rarity: "SR", effect: "飼育場HP +30%" },
-            { name: "オニヒトデ", habitat: "サンゴ礁", rarity: "?R", effect: "反転進化でパック獲得率大UP!" },
+            { name: "ナンヨウハギ", habitat: "sea", rarity: "C", effect: "コイン獲得確率 +4%" },
+            { name: "チンアナゴ", habitat: "sea", rarity: "R", effect: "コイン獲得量 +10%" },
+            { name: "ジンベエザメ", habitat: "sea", rarity: "SR", effect: "飼育場HP +30%" },
+            { name: "オニヒトデ", habitat: "sea", rarity: "?R", effect: "反転進化でパック獲得率大UP!" },
         ],
     },
     {
         id: "plastic-storm",
+        packId: "pack05",
         title: "Plastic Storm!!",
         subtitle: "サメ＆プラ怪人襲来！海と水槽を守り抜け！",
         bpm: 145,
         durationSec: 92,
         packName: "海洋防衛パック",
-        packHabitat: "陸上",
+        packHabitat: "land",
         enemyThreat: "極高",
         levels: { easy: 6, normal: 9, hard: 12 },
         theme: {
@@ -287,10 +309,10 @@ export const SONGS: SongInfo[] = [
             swing: 0,
         },
         directCards: [
-            { name: "アオウミガメ", habitat: "陸上", rarity: "C", effect: "飼育場防御力 +8%" },
-            { name: "アシカ", habitat: "陸上", rarity: "R", effect: "飼育場HP自動回復" },
-            { name: "ホッキョクグマ", habitat: "陸上", rarity: "SR", effect: "敵への攻撃力 +25%" },
-            { name: "メガロドン", habitat: "陸上", rarity: "?R", effect: "反転進化でコイン爆発倍率UP!" },
+            { name: "アオウミガメ", habitat: "land", rarity: "C", effect: "飼育場防御力 +8%" },
+            { name: "アシカ", habitat: "land", rarity: "R", effect: "飼育場HP自動回復" },
+            { name: "ホッキョクグマ", habitat: "land", rarity: "SR", effect: "敵への攻撃力 +25%" },
+            { name: "メガロドン", habitat: "land", rarity: "?R", effect: "反転進化でコイン爆発倍率UP!" },
         ],
     },
 ];
@@ -408,6 +430,7 @@ export interface StoredRewards {
     totalCoins: number;
     totalPacks: number;
     packsBySong: Record<string, Record<PackRarity, number>>;
+    packsByPackId?: Record<PackId, Record<PackRarity, number>>;
     directCards: DirectCardDrop[];
 }
 
@@ -424,6 +447,13 @@ export function loadStoredRewards(): StoredRewards {
         totalCoins: 0,
         totalPacks: 0,
         packsBySong: {},
+        packsByPackId: {
+            pack01: { normal: 0, R: 0, SR: 0, "?R": 0 },
+            pack02: { normal: 0, R: 0, SR: 0, "?R": 0 },
+            pack03: { normal: 0, R: 0, SR: 0, "?R": 0 },
+            pack04: { normal: 0, R: 0, SR: 0, "?R": 0 },
+            pack05: { normal: 0, R: 0, SR: 0, "?R": 0 },
+        },
         directCards: [],
     };
 }
@@ -444,6 +474,21 @@ export function recordEarnedRewards(result: RhythmPlayResult): StoredRewards {
     data.packsBySong[result.packName].R += result.packsEarned.R;
     data.packsBySong[result.packName].SR += result.packsEarned.SR;
     data.packsBySong[result.packName]["?R"] += result.packsEarned["?R"];
+
+    if (!data.packsByPackId) {
+        data.packsByPackId = {
+            pack01: { normal: 0, R: 0, SR: 0, "?R": 0 },
+            pack02: { normal: 0, R: 0, SR: 0, "?R": 0 },
+            pack03: { normal: 0, R: 0, SR: 0, "?R": 0 },
+            pack04: { normal: 0, R: 0, SR: 0, "?R": 0 },
+            pack05: { normal: 0, R: 0, SR: 0, "?R": 0 },
+        };
+    }
+    data.packsByPackId[result.packId].normal += result.packsEarned.normal;
+    data.packsByPackId[result.packId].R += result.packsEarned.R;
+    data.packsByPackId[result.packId].SR += result.packsEarned.SR;
+    data.packsByPackId[result.packId]["?R"] += result.packsEarned["?R"];
+
     if (result.directCards.length > 0) {
         data.directCards = [...data.directCards, ...result.directCards].slice(-120);
     }
