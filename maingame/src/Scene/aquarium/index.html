@@ -1,2 +1,33 @@
-<span>aquariumScene</span>
-<input type="button" id="GoMenu" value="GoMenu">
+<section class="aquarium" aria-labelledby="aquarium-title">
+    <header class="aquarium__header">
+        <button type="button" data-aquarium-back>メニューへ</button>
+        <h1 id="aquarium-title">アクアリウム</h1>
+        <p class="aquarium__count">飼育 <strong data-aquarium-count></strong></p>
+    </header>
+
+    <div class="aquarium__tank">
+        <canvas data-aquarium-canvas aria-label="飼育中の魚が泳ぐ水槽" role="img"></canvas>
+        <p data-aquarium-empty-tank>魚を選んで水槽に入れよう</p>
+    </div>
+
+    <section class="aquarium__collection" aria-labelledby="aquarium-collection-title">
+        <h2 id="aquarium-collection-title">所持している魚</h2>
+        <div class="aquarium__inventory" data-aquarium-inventory></div>
+        <p data-aquarium-empty-inventory>所持している魚はまだいません</p>
+        <footer class="aquarium__controls">
+            <p role="status" data-aquarium-status></p>
+            <button type="button" data-aquarium-action disabled>水槽に入れる</button>
+        </footer>
+    </section>
+
+    <template data-aquarium-card>
+        <button type="button" class="aquarium__fish" aria-pressed="false">
+            <canvas width="112" height="80" aria-hidden="true"></canvas>
+            <span class="aquarium__fish-details">
+                <span data-fish-name></span>
+                <span class="aquarium__fish-stats"><span data-fish-rarity></span> <span data-fish-level></span></span>
+                <span class="aquarium__fish-placement" data-fish-placement hidden>飼育中</span>
+            </span>
+        </button>
+    </template>
+</section>
