@@ -1,18 +1,766 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
 import html from "./index.html?raw";
 import "./style.css";
+import {
+    DIFFICULTY_LABELS,
+    getNoteSpeed,
+    getSelectedDifficulty,
+    getSelectedSong,
+    recordEarnedRewards,
+    saveHighScore,
+    setLastResult,
+} from "../rhythmSelect/songs.ts";
+import type { DirectCardDrop, PackRarity, RhythmPlayResult } from "../rhythmSelect/songs.ts";
+import { RhythmAudioEngine } from "./audioEngine.ts";
+import { generateChart } from "./chartGenerator.ts";
+import type { ChartNote, EnemyRaidSpec, TrackSide } from "./chartGenerator.ts";
+import {
+    computeTrackGeometry,
+    getLaneCenterAtJudge,
+    renderRhythmFrame,
+} from "./renderer.ts";
+import type {
+    ActiveEnemyState,
+    CaughtFishAnim,
+    RodVisualState,
+    ShotBeam,
+    SplashEffect,
+    TankSplashAnim,
+} from "./renderer.ts";
+import { renderFishCardHtml } from "../rhythmResult/cardAssets.ts";
+
+const PERFECT_WIN = 0.055;
+const GREAT_WIN = 0.105;
+const GOOD_WIN = 0.155;
+const MISS_CUTOFF = 0.17;
+
+const KEY_TO_LANE: Record<string, 0 | 1 | 2 | 3> = {
+    KeyD: 0,
+    KeyF: 1,
+    KeyJ: 2,
+    KeyK: 3,
+    ArrowLeft: 0,
+    ArrowDown: 1,
+    ArrowUp: 2,
+    ArrowRight: 3,
+};
+
+let cleanupFn: (() => void) | null = null;
+
+function computeComboMultiplier(combo: number): number {
+    // Explosive / factorial-inspired coin & score multiplier curve
+    return Math.round((1 + Math.pow(combo, 1.25) * 0.035) * 10) / 10;
+}
+
+function computeRank(accuracy: number, isCleared: boolean): "S!" | "A" | "B" | "C" | "D" {
+    if (!isCleared) return "D";
+    if (accuracy >= 95) return "S!";
+    if (accuracy >= 86) return "A";
+    if (accuracy >= 72) return "B";
+    if (accuracy >= 55) return "C";
+    return "D";
+}
 
 export const rhythmGameScene: Scene = {
-    enter(container: HTMLElement,changeScene): void {
+    enter(container: HTMLElement, changeScene): void {
+        if (cleanupFn) {
+            cleanupFn();
+            cleanupFn = null;
+        }
+
         container.innerHTML = html;
-        container.querySelector("#GoRhythmResult")
-            ?.addEventListener("click", () => {
-                changeScene("rhythmResultScene");
-            });
-        // 初期化・イベント登録
+
+        const song = getSelectedSong();
+        const difficulty = getSelectedDifficulty();
+        const noteSpeed = getNoteSpeed();
+        const approachTime = 2.0 / noteSpeed; // Higher speed = shorter approach time
+
+        const canvas = container.querySelector<HTMLCanvasElement>("#rgCanvas")!;
+        const ctx = canvas.getContext("2d")!;
+
+        const songLabelEl = container.querySelector<HTMLElement>("#rgSongLabel")!;
+        const scoreEl = container.querySelector<HTMLElement>("#rgScoreValue")!;
+        const progressFillEl = container.querySelector<HTMLElement>("#rgProgressFill")!;
+        const comboBoxEl = container.querySelector<HTMLElement>("#rgComboBox")!;
+        const comboNumEl = container.querySelector<HTMLElement>("#rgComboNum")!;
+        const comboMultEl = container.querySelector<HTMLElement>("#rgComboMult")!;
+        const coinsEl = container.querySelector<HTMLElement>("#rgCoinsValue")!;
+        const packsEl = container.querySelector<HTMLElement>("#rgPacksValue")!;
+        const alertPillEl = container.querySelector<HTMLElement>("#rgAlertPill")!;
+        const alertTextEl = container.querySelector<HTMLElement>("#rgAlertText")!;
+        const dropToastEl = container.querySelector<HTMLElement>("#rgDropToast")!;
+        const readyOverlayEl = container.querySelector<HTMLElement>("#rgReadyOverlay")!;
+        const readyTextEl = container.querySelector<HTMLElement>("#rgReadyText")!;
+        const pauseOverlayEl = container.querySelector<HTMLElement>("#rgPauseOverlay")!;
+        const touchLanesEl = container.querySelector<HTMLElement>("#rgTouchLanes")!;
+
+        songLabelEl.textContent = `${song.title} - ${DIFFICULTY_LABELS[difficulty]}`;
+
+        const audio = new RhythmAudioEngine();
+
+        let notes: ChartNote[] = [];
+        let raids: EnemyRaidSpec[] = [];
+        let spawnedRaidIds = new Set<number>();
+        let activeEnemies: ActiveEnemyState[] = [];
+        let totalDuration = song.durationSec;
+
+        let isStarted = false;
+        let isPaused = false;
+        let isFinished = false;
+        let rafId: number | null = null;
+        let lastFrameTs = performance.now();
+        let visualTime = 0;
+
+        // Score, combo & rewards
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let perfectCount = 0;
+        let greatCount = 0;
+        let goodCount = 0;
+        let missCount = 0;
+        let coinsEarned = 0;
+        const packsEarned: Record<PackRarity, number> = { normal: 0, R: 0, SR: 0, "?R": 0 };
+        const directCards: DirectCardDrop[] = [];
+        let enemiesDefeated = 0;
+        let tankHp = 100;
+        let tankDamageFlash = 0;
+
+        // Visual FX state
+        const lanePressed: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+        const lanePressFlash: [number, number, number, number] = [0, 0, 0, 0];
+        const leftRod: RodVisualState = { targetLane: 0, currentLanePos: 0.4, whipAge: 0, pullStrength: 0.5 };
+        const rightRod: RodVisualState = { targetLane: 3, currentLanePos: 2.6, whipAge: 0, pullStrength: 0.5 };
+        const splashes: SplashEffect[] = [];
+        const caughtFishes: CaughtFishAnim[] = [];
+        const tankSplashes: TankSplashAnim[] = [];
+        const shotBeams: ShotBeam[] = [];
+        let toastTimer: number | null = null;
+
+        const FISH_PALETTES = [
+            { body: "#2563eb", belly: "#dbeafe", fin: "#1e3a8a" },
+            { body: "#ea580c", belly: "#ffedd5", fin: "#9a3412" },
+            { body: "#0d9488", belly: "#ccfbf1", fin: "#115e59" },
+            { body: "#eab308", belly: "#fef9c3", fin: "#a16207" },
+            { body: "#0284c7", belly: "#e0f2fe", fin: "#075985" },
+        ];
+
+        const resizeCanvas = (): void => {
+            const rect = container.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.max(1, Math.round(rect.width * dpr));
+            canvas.height = Math.max(1, Math.round(rect.height * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+
+        resizeCanvas();
+
+        const showDropToast = (kicker: string, name: string, sub: string, card?: DirectCardDrop): void => {
+            if (toastTimer !== null) {
+                window.clearTimeout(toastTimer);
+            }
+            dropToastEl.innerHTML = `
+                ${card ? renderFishCardHtml(card) : ""}
+                <div class="rg-drop-toast-text">
+                    <div class="rg-drop-toast-kicker">${kicker}</div>
+                    <div class="rg-drop-toast-name">${name}</div>
+                    <div class="rg-drop-toast-sub">${sub}</div>
+                </div>
+            `;
+            dropToastEl.classList.remove("is-hidden");
+            toastTimer = window.setTimeout(() => {
+                dropToastEl.classList.add("is-hidden");
+            }, 2600);
+        };
+
+        const updateHud = (songTime: number): void => {
+            scoreEl.textContent = String(Math.round(score)).padStart(7, "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+            const pct = Math.max(0, Math.min(100, (songTime / Math.max(1, totalDuration)) * 100));
+            progressFillEl.style.width = `${pct}%`;
+
+            if (combo >= 2) {
+                comboBoxEl.classList.remove("is-hidden");
+                comboNumEl.textContent = `${combo}`;
+                const mult = computeComboMultiplier(combo);
+                comboMultEl.textContent = `COMBO × ${mult.toFixed(1)}!`;
+            } else {
+                comboBoxEl.classList.add("is-hidden");
+            }
+
+            coinsEl.textContent = coinsEarned.toLocaleString();
+            const packTotal =
+                packsEarned.normal + packsEarned.R + packsEarned.SR + packsEarned["?R"];
+            packsEl.textContent = `${packTotal}`;
+        };
+
+        const triggerComboPop = (): void => {
+            comboNumEl.classList.remove("is-pop");
+            void comboNumEl.offsetWidth;
+            comboNumEl.classList.add("is-pop");
+            window.setTimeout(() => comboNumEl.classList.remove("is-pop"), 90);
+        };
+
+        // Reward lottery on successful catch (PDF: 80% Coin, 15% Pack, 5% Direct Card)
+        const rollCatchReward = (quality: "perfect" | "great" | "good"): void => {
+            const mult = computeComboMultiplier(combo);
+            const r = Math.random();
+
+            if (r < 0.80) {
+                const base = quality === "perfect" ? 18 : quality === "great" ? 12 : 7;
+                coinsEarned += Math.round(base * mult);
+            } else if (r < 0.95) {
+                // Card pack drop; combo & difficulty boost guaranteed-rarity packs
+                const rareBoost = Math.min(0.18, combo * 0.002) + (difficulty === "hard" ? 0.08 : difficulty === "normal" ? 0.04 : 0);
+                const pr = Math.random();
+                let rarity: PackRarity = "normal";
+                if (pr < 0.01 + rareBoost * 0.15) rarity = "?R";
+                else if (pr < 0.04 + rareBoost * 0.35) rarity = "SR";
+                else if (pr < 0.09 + rareBoost * 0.65) rarity = "R";
+
+                packsEarned[rarity]++;
+                if (rarity !== "normal") {
+                    audio.playPackDropSfx(true);
+                    showDropToast("★ レアパック獲得!", `${rarity}確定パック`, `${song.packName} (${rarity}以上確定)`);
+                } else {
+                    audio.playPackDropSfx(false);
+                }
+            } else {
+                // 5% Direct Card Catch!
+                const cr = Math.random();
+                const diffBonus = difficulty === "hard" ? 0.06 : difficulty === "normal" ? 0.03 : 0;
+                let picked = song.directCards[0];
+                if (cr < 0.04 + diffBonus * 0.4) picked = song.directCards[3] ?? song.directCards[0];
+                else if (cr < 0.16 + diffBonus) picked = song.directCards[2] ?? song.directCards[0];
+                else if (cr < 0.48) picked = song.directCards[1] ?? song.directCards[0];
+
+                directCards.push(picked);
+                audio.playPackDropSfx(true);
+                showDropToast(
+                    `🎣 激レア直接釣獲! [${picked.rarity}]`,
+                    picked.name,
+                    picked.effect,
+                    picked
+                );
+            }
+        };
+
+        const finishGame = (isTankWiped: boolean): void => {
+            if (isFinished) return;
+            isFinished = true;
+            audio.stop();
+
+            const judgedTotal = perfectCount + greatCount + goodCount + missCount;
+            const accuracy =
+                judgedTotal > 0
+                    ? Math.round(
+                          ((perfectCount * 1.0 + greatCount * 0.75 + goodCount * 0.4) / judgedTotal) *
+                              1000
+                      ) / 10
+                    : 0;
+
+            const isCleared = !isTankWiped;
+            const isFullCombo = isCleared && missCount === 0 && judgedTotal > 0;
+            const isAllPerfect = isFullCombo && greatCount === 0 && goodCount === 0;
+            const rank = computeRank(accuracy, isCleared);
+
+            const isNewRecord = isCleared
+                ? saveHighScore(song.id, difficulty, Math.round(score), rank, isFullCombo)
+                : false;
+
+            const result: RhythmPlayResult = {
+                songId: song.id,
+                songTitle: song.title,
+                packName: song.packName,
+                difficulty,
+                score: Math.round(score),
+                maxCombo,
+                accuracy,
+                rank,
+                isCleared,
+                isFullCombo,
+                isAllPerfect,
+                isTankWiped,
+                isNewRecord,
+                judgments: {
+                    perfect: perfectCount,
+                    great: greatCount,
+                    good: goodCount,
+                    miss: missCount,
+                },
+                enemiesDefeated,
+                enemiesTotal: raids.length,
+                remainingTankHp: Math.max(0, Math.round(tankHp)),
+                coinsEarned,
+                packsEarned: { ...packsEarned },
+                directCards: [...directCards],
+            };
+
+            recordEarnedRewards(result);
+            setLastResult(result);
+            changeScene("rhythmResultScene");
+        };
+
+        const handleLanePress = (lane: 0 | 1 | 2 | 3): void => {
+            if (!isStarted || isPaused || isFinished) return;
+
+            lanePressed[lane] = true;
+            lanePressFlash[lane] = 1.0;
+
+            const side: TrackSide = lane < 2 ? "left" : "right";
+            if (side === "left") {
+                leftRod.targetLane = lane;
+                leftRod.whipAge = 1.0;
+                leftRod.pullStrength = 0.38;
+            } else {
+                rightRod.targetLane = lane;
+                rightRod.whipAge = 1.0;
+                rightRod.pullStrength = 0.38;
+            }
+
+            // 1. Check if a revealed active enemy on this side can be shot!
+            const enemy = activeEnemies.find(
+                (e) => !e.defeated && e.phase === "revealed" && e.side === side
+            );
+            if (enemy) {
+                const raidSpec = raids.find((r) => r.id === enemy.id);
+                const knockback = raidSpec ? raidSpec.knockback : 0.036;
+                enemy.hp -= 1;
+                enemy.hitFlash = 1.0;
+                // Small knockback so the enemy stays dangerously close!
+                enemy.progress = Math.max(0.32, enemy.progress - knockback);
+                audio.playShotSfx();
+
+                const rect = container.getBoundingClientRect();
+                const g = computeTrackGeometry(rect.width, rect.height);
+                const fromPos = getLaneCenterAtJudge(g, lane);
+                const enemyY = g.topY + (g.judgeY - g.topY) * Math.pow(enemy.progress, 1.48);
+                const trackWAtEnemy =
+                    g.topRightX - g.topLeftX +
+                    (g.judgeRightX - g.judgeLeftX - (g.topRightX - g.topLeftX)) * Math.pow(enemy.progress, 1.48);
+                const leftAtEnemy = g.topLeftX + (g.judgeLeftX - g.topLeftX) * Math.pow(enemy.progress, 1.48);
+                const enemyX = leftAtEnemy + trackWAtEnemy * (side === "left" ? 0.25 : 0.75);
+
+                shotBeams.push({
+                    fromX: fromPos.x,
+                    fromY: fromPos.y,
+                    toX: enemyX,
+                    toY: enemyY,
+                    age: 0,
+                    duration: 0.16,
+                });
+
+                if (enemy.hp <= 0) {
+                    enemy.defeated = true;
+                    enemiesDefeated++;
+                    const raidSpec = raids.find((r) => r.id === enemy.id);
+                    const bonus = raidSpec ? raidSpec.bonusCoins : 300;
+                    coinsEarned += bonus;
+                    packsEarned.normal += 1;
+                    score += 1500;
+                    audio.playEnemyDefeatSfx();
+                    splashes.push({
+                        lane,
+                        age: 0,
+                        duration: 0.65,
+                        color: "#fde047",
+                        label: "撃退!!",
+                    });
+                    showDropToast(
+                        "💥 撃退ボーナス!",
+                        `+${bonus} コイン & パック+1`,
+                        enemy.kind === "shark" ? "サメを追い払った！" : "マイクロプラスチック怪人を浄化！"
+                    );
+                }
+                return;
+            }
+
+            // 2. Normal rhythm note judgment
+            const songTime = audio.getSongTime();
+            let bestNote: ChartNote | null = null;
+            let bestDiff = Infinity;
+
+            for (const note of notes) {
+                if (note.hit || note.missed || note.suppressed || note.lane !== lane) continue;
+                const diff = Math.abs(note.time - songTime);
+                if (diff < bestDiff) {
+                    bestDiff = diff;
+                    bestNote = note;
+                }
+            }
+
+            if (bestNote && bestDiff <= GOOD_WIN) {
+                bestNote.hit = true;
+                combo++;
+                if (combo > maxCombo) maxCombo = combo;
+                triggerComboPop();
+
+                // Full fishing rod yank-up + leaping fish caught into aquarium!
+                if (side === "left") {
+                    leftRod.whipAge = 1.0;
+                    leftRod.pullStrength = 1.0;
+                } else {
+                    rightRod.whipAge = 1.0;
+                    rightRod.pullStrength = 1.0;
+                }
+                const palette = FISH_PALETTES[Math.floor(Math.random() * FISH_PALETTES.length)];
+                caughtFishes.push({
+                    lane,
+                    side,
+                    age: 0,
+                    duration: 0.56,
+                    bodyColor: palette.body,
+                    bellyColor: palette.belly,
+                    finColor: palette.fin,
+                    targetTankRatioX: 0.18 + Math.random() * 0.64,
+                });
+
+                const mult = computeComboMultiplier(combo);
+                if (bestDiff <= PERFECT_WIN) {
+                    perfectCount++;
+                    score += Math.round(300 * mult);
+                    audio.playHitSfx("perfect");
+                    rollCatchReward("perfect");
+                    splashes.push({ lane, age: 0, duration: 0.48, color: "#fde047", label: "PERFECT!" });
+                } else if (bestDiff <= GREAT_WIN) {
+                    greatCount++;
+                    score += Math.round(200 * mult);
+                    audio.playHitSfx("great");
+                    rollCatchReward("great");
+                    splashes.push({ lane, age: 0, duration: 0.45, color: "#7cf3ff", label: "GREAT!" });
+                } else {
+                    goodCount++;
+                    score += Math.round(100 * mult);
+                    audio.playHitSfx("good");
+                    rollCatchReward("good");
+                    splashes.push({ lane, age: 0, duration: 0.42, color: "#86efac", label: "GOOD" });
+                }
+            }
+        };
+
+        const handleLaneRelease = (lane: 0 | 1 | 2 | 3): void => {
+            lanePressed[lane] = false;
+        };
+
+        const onKeyDown = (e: KeyboardEvent): void => {
+            if (e.repeat) return;
+            if (e.code === "Escape") {
+                togglePause();
+                return;
+            }
+            const lane = KEY_TO_LANE[e.code];
+            if (lane !== undefined) {
+                e.preventDefault();
+                handleLanePress(lane);
+            }
+        };
+
+        const onKeyUp = (e: KeyboardEvent): void => {
+            const lane = KEY_TO_LANE[e.code];
+            if (lane !== undefined) {
+                handleLaneRelease(lane);
+            }
+        };
+
+        const activePointers = new Map<number, 0 | 1 | 2 | 3>();
+        const onPointerDown = (e: PointerEvent): void => {
+            const target = e.target as HTMLElement | null;
+            const laneAttr = target?.dataset.lane;
+            if (laneAttr === undefined) return;
+            const lane = Number(laneAttr) as 0 | 1 | 2 | 3;
+            activePointers.set(e.pointerId, lane);
+            handleLanePress(lane);
+        };
+        const onPointerUp = (e: PointerEvent): void => {
+            const lane = activePointers.get(e.pointerId);
+            if (lane !== undefined) {
+                activePointers.delete(e.pointerId);
+                handleLaneRelease(lane);
+            }
+        };
+
+        const togglePause = (): void => {
+            if (!isStarted || isFinished) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                audio.pause();
+                pauseOverlayEl.classList.remove("is-hidden");
+            } else {
+                pauseOverlayEl.classList.add("is-hidden");
+                lastFrameTs = performance.now();
+                audio.resume();
+            }
+        };
+
+        container.querySelector("#rgPauseBtn")?.addEventListener("click", () => togglePause());
+        container.querySelector("#rgResumeBtn")?.addEventListener("click", () => togglePause());
+        container.querySelector("#rgRestartBtn")?.addEventListener("click", () => {
+            changeScene("rhythmGameScene");
+        });
+        container.querySelector("#GoRhythmResult")?.addEventListener("click", () => {
+            finishGame(false);
+        });
+        container.querySelector("#rgBackSelectBtn")?.addEventListener("click", () => {
+            changeScene("rhythmSelectScene");
+        });
+
+        window.addEventListener("keydown", onKeyDown);
+        window.addEventListener("keyup", onKeyUp);
+        window.addEventListener("resize", resizeCanvas);
+        touchLanesEl.addEventListener("pointerdown", onPointerDown);
+        window.addEventListener("pointerup", onPointerUp);
+        window.addEventListener("pointercancel", onPointerUp);
+
+        const tick = (nowTs: number): void => {
+            const dt = Math.min(0.05, (nowTs - lastFrameTs) / 1000);
+            lastFrameTs = nowTs;
+
+            if (!isPaused && !isFinished) {
+                visualTime += dt;
+                const songTime = isStarted ? audio.getSongTime() : -2.0;
+
+                // Update countdown overlay during lead-in
+                if (isStarted) {
+                    if (songTime < 0) {
+                        const secLeft = Math.ceil(Math.abs(songTime));
+                        readyTextEl.textContent = secLeft > 0 ? `${secLeft}` : "GO!";
+                        readyOverlayEl.classList.remove("is-hidden");
+                    } else if (songTime < 0.45) {
+                        readyTextEl.textContent = "FISHING START!";
+                        readyOverlayEl.classList.remove("is-hidden");
+                    } else {
+                        readyOverlayEl.classList.add("is-hidden");
+                    }
+                }
+
+                // Spawn enemy raids disguised as normal notes at the top of the track!
+                let warningText: string | null = null;
+                let suppressedSide: TrackSide | null = null;
+
+                for (const raid of raids) {
+                    if (songTime >= raid.spawnTime && !spawnedRaidIds.has(raid.id)) {
+                        spawnedRaidIds.add(raid.id);
+                        // Suppress any overlapping regular note on the exact same lane at spawn
+                        for (const note of notes) {
+                            if (
+                                !note.hit &&
+                                !note.missed &&
+                                note.lane === raid.disguiseLane &&
+                                Math.abs(note.time - (songTime + approachTime)) < 0.35
+                            ) {
+                                note.suppressed = true;
+                            }
+                        }
+                        activeEnemies.push({
+                            id: raid.id,
+                            kind: raid.kind,
+                            side: raid.side,
+                            disguiseLane: raid.disguiseLane,
+                            phase: "disguised",
+                            hp: raid.maxHp,
+                            maxHp: raid.maxHp,
+                            progress: 0.02,
+                            hitFlash: 0,
+                            transformFlash: 0,
+                            defeated: false,
+                        });
+                    }
+                }
+
+                // Update active enemies:
+                // - Disguised: descends just like a normal note until midpoint (0.47)
+                // - Midpoint: suddenly transforms with alarm & shockwave, clearing that side's notes!
+                // - Revealed: charges fast toward the aquarium!
+                for (const enemy of activeEnemies) {
+                    if (enemy.defeated) continue;
+                    const spec = raids.find((r) => r.id === enemy.id);
+
+                    if (enemy.phase === "disguised") {
+                        enemy.progress += (1 / approachTime) * dt;
+                        if (enemy.progress >= 0.47) {
+                            enemy.phase = "revealed";
+                            enemy.transformFlash = 1.0;
+                            audio.playEnemyAmbushSfx();
+                        }
+                        continue;
+                    }
+
+                    const spd = spec ? spec.advanceSpeed : 0.4;
+                    enemy.progress += spd * dt;
+                    enemy.hitFlash = Math.max(0, enemy.hitFlash - dt * 5);
+                    enemy.transformFlash = Math.max(0, enemy.transformFlash - dt * 2.2);
+                    suppressedSide = enemy.side;
+                    warningText = enemy.kind === "shark" ? "サメ急襲!! 連打で撃退!" : "プラ怪人急襲!! 連打で撃退!";
+
+                    // Suppress incoming notes on this side while enemy is revealed
+                    for (const note of notes) {
+                        if (note.hit || note.missed || note.suppressed) continue;
+                        const noteSide: TrackSide = note.lane < 2 ? "left" : "right";
+                        if (noteSide === enemy.side && note.time >= songTime - 0.1 && note.time <= songTime + approachTime + 0.5) {
+                            note.suppressed = true;
+                        }
+                    }
+
+                    // Enemy slams into the aquarium!
+                    if (enemy.progress >= 1.0) {
+                        const dmg = spec ? spec.tankDamage : 28;
+                        tankHp = Math.max(0, tankHp - dmg);
+                        tankDamageFlash = 1.0;
+                        audio.playTankDamageSfx();
+                        // Retreats only slightly so the threat stays urgent
+                        enemy.progress = 0.58;
+
+                        if (tankHp <= 0) {
+                            finishGame(true);
+                            return;
+                        }
+                    }
+                }
+
+                if (warningText) {
+                    alertTextEl.textContent = warningText;
+                    alertPillEl.classList.remove("is-hidden");
+                } else {
+                    alertPillEl.classList.add("is-hidden");
+                }
+
+                // Check missed notes
+                for (const note of notes) {
+                    if (note.hit || note.missed || note.suppressed) continue;
+                    if (songTime - note.time > MISS_CUTOFF) {
+                        note.missed = true;
+                        missCount++;
+                        combo = 0;
+                        audio.playMissSfx();
+                        splashes.push({
+                            lane: note.lane,
+                            age: 0,
+                            duration: 0.4,
+                            color: "#f87171",
+                            label: "MISS",
+                        });
+                    }
+                }
+
+                // Decay flashes & animate rods / particles
+                for (let i = 0; i < 4; i++) {
+                    lanePressFlash[i] = Math.max(0, lanePressFlash[i] - dt * 5.2);
+                }
+                tankDamageFlash = Math.max(0, tankDamageFlash - dt * 2.5);
+
+                leftRod.currentLanePos += (leftRod.targetLane - leftRod.currentLanePos) * Math.min(1, dt * 16);
+                rightRod.currentLanePos += (rightRod.targetLane - rightRod.currentLanePos) * Math.min(1, dt * 16);
+                leftRod.whipAge = Math.max(0, leftRod.whipAge - dt * 2.15);
+                rightRod.whipAge = Math.max(0, rightRod.whipAge - dt * 2.15);
+
+                for (let i = splashes.length - 1; i >= 0; i--) {
+                    splashes[i].age += dt;
+                    if (splashes[i].age >= splashes[i].duration) {
+                        splashes.splice(i, 1);
+                    }
+                }
+
+                for (let i = caughtFishes.length - 1; i >= 0; i--) {
+                    const cf = caughtFishes[i];
+                    cf.age += dt;
+                    if (!cf.landedSplashTriggered && cf.age / cf.duration >= 0.84) {
+                        cf.landedSplashTriggered = true;
+                        tankSplashes.push({
+                            ratioX: cf.targetTankRatioX,
+                            age: 0,
+                            duration: 0.55,
+                        });
+                    }
+                    if (cf.age >= cf.duration) {
+                        caughtFishes.splice(i, 1);
+                    }
+                }
+
+                for (let i = tankSplashes.length - 1; i >= 0; i--) {
+                    tankSplashes[i].age += dt;
+                    if (tankSplashes[i].age >= tankSplashes[i].duration) {
+                        tankSplashes.splice(i, 1);
+                    }
+                }
+
+                for (let i = shotBeams.length - 1; i >= 0; i--) {
+                    shotBeams[i].age += dt;
+                    if (shotBeams[i].age >= shotBeams[i].duration) {
+                        shotBeams.splice(i, 1);
+                    }
+                }
+
+                // Render frame
+                const rect = container.getBoundingClientRect();
+                renderRhythmFrame(ctx, rect.width, rect.height, {
+                    song,
+                    songTime,
+                    visualTime,
+                    approachTime,
+                    notes,
+                    lanePressed,
+                    lanePressFlash,
+                    leftRod,
+                    rightRod,
+                    activeEnemies,
+                    splashes,
+                    caughtFishes,
+                    tankSplashes,
+                    shotBeams,
+                    tankHp,
+                    tankDamageFlash,
+                    combo,
+                    suppressedSide,
+                });
+
+                updateHud(songTime);
+
+                // Check song end
+                if (isStarted && songTime >= totalDuration) {
+                    finishGame(false);
+                    return;
+                }
+            }
+
+            rafId = window.requestAnimationFrame(tick);
+        };
+
+        // Load MP3, generate chart, and start!
+        void audio.startSong(song, 2.2).then((actualDuration) => {
+            if (isFinished) return;
+            const chart = generateChart(song, difficulty, actualDuration);
+            notes = chart.notes;
+            raids = chart.raids;
+            totalDuration = chart.totalDuration;
+            isStarted = true;
+            lastFrameTs = performance.now();
+        });
+
+        rafId = window.requestAnimationFrame(tick);
+
+        cleanupFn = () => {
+            isFinished = true;
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            if (toastTimer !== null) {
+                window.clearTimeout(toastTimer);
+                toastTimer = null;
+            }
+            window.removeEventListener("keydown", onKeyDown);
+            window.removeEventListener("keyup", onKeyUp);
+            window.removeEventListener("resize", resizeCanvas);
+            touchLanesEl.removeEventListener("pointerdown", onPointerDown);
+            window.removeEventListener("pointerup", onPointerUp);
+            window.removeEventListener("pointercancel", onPointerUp);
+            audio.dispose();
+        };
     },
 
     exit(): void {
-        // 終了処理
-    }
+        if (cleanupFn) {
+            cleanupFn();
+            cleanupFn = null;
+        }
+    },
 };

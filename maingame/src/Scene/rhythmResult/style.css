@@ -1,0 +1,516 @@
+.rr-root {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    color: #f0f9ff;
+    background: linear-gradient(155deg, #0b5a8a 0%, #093860 52%, #051c38 100%);
+    user-select: none;
+    box-sizing: border-box;
+}
+
+.rr-root * {
+    box-sizing: border-box;
+}
+
+.rr-bg-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 60% 45% at 22% 18%, rgba(124, 243, 255, 0.22), transparent 68%),
+        radial-gradient(ellipse 50% 40% at 82% 80%, rgba(251, 191, 36, 0.16), transparent 68%);
+}
+
+.rr-header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.6% 2.8%;
+    background: rgba(5, 25, 48, 0.62);
+    border-bottom: 1px solid rgba(125, 211, 252, 0.3);
+}
+
+.rr-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    min-width: 0;
+}
+
+.rr-status-badge {
+    padding: 0.25em 0.8em;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff;
+    font-size: clamp(10px, 1.25vw, 14px);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    flex-shrink: 0;
+}
+
+.rr-status-badge.is-wiped {
+    background: linear-gradient(135deg, #dc2626, #991b1b);
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.6);
+}
+
+.rr-song-title {
+    margin: 0;
+    font-size: clamp(16px, 2.2vw, 26px);
+    font-weight: 900;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rr-diff-badge {
+    padding: 0.2em 0.65em;
+    border-radius: 8px;
+    background: rgba(14, 165, 233, 0.35);
+    border: 1px solid rgba(125, 211, 252, 0.65);
+    font-size: clamp(10px, 1.2vw, 13px);
+    font-weight: 800;
+}
+
+.rr-extra-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+}
+
+.rr-pill-badge {
+    padding: 0.25em 0.75em;
+    border-radius: 999px;
+    font-size: clamp(10px, 1.15vw, 13px);
+    font-weight: 900;
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    color: #451a03;
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+}
+
+.rr-main {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 48% 52%;
+    gap: 2.2%;
+    padding: 1.8% 2.8%;
+}
+
+.rr-score-panel,
+.rr-reward-panel {
+    background: rgba(7, 34, 64, 0.72);
+    border: 1.5px solid rgba(125, 211, 252, 0.32);
+    border-radius: 18px;
+    padding: 1.1em 1.25em;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.7em;
+    min-height: 0;
+}
+
+.rr-rank-row {
+    display: flex;
+    align-items: center;
+    gap: 1.1em;
+}
+
+.rr-rank-circle {
+    width: clamp(68px, 9.2vw, 110px);
+    height: clamp(68px, 9.2vw, 110px);
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fef08a 0%, #f59e0b 65%, #b45309 100%);
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 26px rgba(251, 191, 36, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.rr-rank-circle.rank-a {
+    background: radial-gradient(circle at 30% 30%, #7cf3ff 0%, #0284c7 70%, #0c4a6e 100%);
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.65);
+}
+
+.rr-rank-circle.rank-b {
+    background: radial-gradient(circle at 30% 30%, #86efac 0%, #16a34a 70%, #14532d 100%);
+    box-shadow: 0 0 20px rgba(74, 222, 128, 0.5);
+}
+
+.rr-rank-circle.rank-cd {
+    background: radial-gradient(circle at 30% 30%, #cbd5e1 0%, #64748b 70%, #334155 100%);
+    box-shadow: none;
+}
+
+.rr-rank-text {
+    font-size: clamp(28px, 4.2vw, 52px);
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+
+.rr-score-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+    min-width: 0;
+}
+
+.rr-score-label {
+    font-size: clamp(10px, 1.1vw, 12px);
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #7dd3fc;
+}
+
+.rr-score-num {
+    font-size: clamp(24px, 3.4vw, 42px);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+    text-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+.rr-sub-metrics {
+    display: flex;
+    gap: 1em;
+    font-size: clamp(11px, 1.3vw, 15px);
+    color: #bae6fd;
+}
+
+.rr-sub-metrics strong {
+    color: #fde047;
+}
+
+.rr-judge-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5em;
+}
+
+.rr-judge-cell {
+    background: rgba(4, 22, 44, 0.72);
+    border-radius: 10px;
+    padding: 0.5em 0.35em;
+    text-align: center;
+    border-top: 3px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15em;
+}
+
+.rr-j-perfect { border-top-color: #fde047; }
+.rr-j-great { border-top-color: #7cf3ff; }
+.rr-j-good { border-top-color: #86efac; }
+.rr-j-miss { border-top-color: #f87171; }
+
+.rr-j-label {
+    font-size: clamp(9px, 1vw, 11px);
+    font-weight: 800;
+    opacity: 0.85;
+}
+
+.rr-j-val {
+    font-size: clamp(15px, 2vw, 22px);
+    font-weight: 900;
+}
+
+.rr-defense-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6em;
+}
+
+.rr-defense-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5em 0.85em;
+    border-radius: 10px;
+    background: rgba(4, 22, 44, 0.65);
+    border: 1px solid rgba(125, 211, 252, 0.25);
+    font-size: clamp(11px, 1.3vw, 14px);
+}
+
+.rr-defense-item strong {
+    color: #7cf3ff;
+    font-size: clamp(13px, 1.5vw, 17px);
+}
+
+/* Rewards panel */
+.rr-section-title {
+    font-size: clamp(13px, 1.5vw, 17px);
+    font-weight: 900;
+    color: #fde047;
+    letter-spacing: 0.06em;
+}
+
+.rr-reward-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65em;
+}
+
+.rr-reward-card {
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+    padding: 0.6em 0.85em;
+    border-radius: 12px;
+    background: rgba(5, 26, 52, 0.8);
+    border: 1.5px solid rgba(125, 211, 252, 0.32);
+}
+
+.rr-reward-coin {
+    border-color: rgba(251, 191, 36, 0.55);
+}
+
+.rr-coin-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(26px, 3vw, 36px);
+    height: clamp(26px, 3vw, 36px);
+    border-radius: 50%;
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    color: #451a03;
+    font-size: clamp(15px, 1.8vw, 22px);
+    font-weight: 900;
+    flex-shrink: 0;
+}
+
+.rr-pack-icon {
+    font-size: clamp(20px, 2.5vw, 30px);
+}
+
+.rr-reward-label {
+    font-size: clamp(10px, 1.05vw, 12px);
+    color: #bae6fd;
+    font-weight: 700;
+}
+
+.rr-reward-big {
+    font-size: clamp(16px, 2.1vw, 25px);
+    font-weight: 900;
+    color: #fef08a;
+}
+
+.rr-pack-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em;
+}
+
+.rr-pack-chip {
+    padding: 0.2em 0.65em;
+    border-radius: 999px;
+    font-size: clamp(10px, 1.1vw, 12px);
+    font-weight: 800;
+    background: rgba(14, 74, 124, 0.72);
+    border: 1px solid rgba(125, 211, 252, 0.45);
+}
+
+.rr-pack-chip.is-rare {
+    background: rgba(180, 83, 9, 0.6);
+    border-color: #fde047;
+    color: #fef08a;
+}
+
+.rr-cards-section {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+}
+
+.rr-cards-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: clamp(11px, 1.2vw, 13px);
+    font-weight: 800;
+    color: #7dd3fc;
+}
+
+.rr-direct-cards {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+    overflow-x: auto;
+    padding: 0.25em 0.1em;
+}
+
+.rr-no-cards {
+    width: 100%;
+    text-align: center;
+    font-size: clamp(11px, 1.2vw, 13px);
+    color: #94a3b8;
+    padding: 0.8em;
+    border: 1px dashed rgba(148, 163, 184, 0.35);
+    border-radius: 10px;
+}
+
+/* Real Card Frame Rendering */
+.rr-root .rf-card {
+    position: relative;
+    height: 100%;
+    min-height: 112px;
+    max-height: 154px;
+    aspect-ratio: 2 / 3;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.rr-root .rf-card-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.rr-root .rf-card-hab-circle {
+    position: absolute;
+    top: 4.5%;
+    left: 6%;
+    width: 18%;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(8px, 0.9vw, 11px);
+    font-weight: 900;
+    color: #fde047;
+}
+
+.rr-root .rf-card-top-label {
+    position: absolute;
+    top: 5.5%;
+    left: 26%;
+    right: 26%;
+    text-align: center;
+    font-size: clamp(7px, 0.78vw, 9px);
+    font-weight: 800;
+    color: #e0f2fe;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rr-root .rf-card-art {
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    top: 18%;
+    bottom: 42%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rr-root .rf-card-fish-svg {
+    width: 92%;
+    height: auto;
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+}
+
+.rr-root .rf-card-name {
+    position: absolute;
+    left: 16%;
+    right: 16%;
+    top: 59.5%;
+    text-align: center;
+    font-size: clamp(8px, 0.85vw, 10px);
+    font-weight: 900;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rr-root .rf-card-effect {
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    top: 69.5%;
+    bottom: 12%;
+    font-size: clamp(6.5px, 0.7vw, 8.5px);
+    line-height: 1.25;
+    color: #e2e8f0;
+    overflow: hidden;
+}
+
+.rr-root .rf-card-bottom-hab {
+    position: absolute;
+    left: 28%;
+    right: 28%;
+    bottom: 2.5%;
+    text-align: center;
+    font-size: clamp(6.5px, 0.68vw, 8px);
+    font-weight: 800;
+    color: #bae6fd;
+}
+
+/* Footer actions */
+.rr-footer {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2%;
+    padding: 1.4% 2.8% 2%;
+}
+
+.rr-btn {
+    padding: 0.65em 1.4em;
+    border-radius: 12px;
+    border: 1.5px solid rgba(125, 211, 252, 0.55);
+    background: rgba(12, 58, 98, 0.85);
+    color: #f0f9ff;
+    font-size: clamp(12px, 1.45vw, 16px);
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.14s ease;
+}
+
+.rr-btn:hover {
+    background: rgba(14, 165, 233, 0.9);
+    transform: translateY(-2px);
+}
+
+.rr-btn-primary {
+    background: linear-gradient(135deg, #f59e0b, #fbbf24);
+    border-color: #fef08a;
+    color: #291303;
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.42);
+}
+
+.rr-btn-primary:hover {
+    background: linear-gradient(135deg, #fbbf24, #fde047);
+}
+
+.rr-btn-accent {
+    background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+    border-color: #bae6fd;
+    color: #041d36;
+}
+
+.rr-btn-ghost {
+    background: rgba(7, 30, 56, 0.72);
+    border-color: rgba(148, 163, 184, 0.45);
+}
