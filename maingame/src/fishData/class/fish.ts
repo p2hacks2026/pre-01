@@ -1,0 +1,19 @@
+import type { Rarity } from "../type/rarity.ts";
+import type { HabitatType } from "../type/habitType.ts";
+import type { Buff } from "../interface/buff.ts";
+
+export class Fish {
+    public readonly name: string;
+    public readonly rarity: Rarity;
+    public readonly habitat: HabitatType;
+    public readonly buffs: Buff[];
+    public level: number = 0;
+    public hunger: number = 0;
+    public isSick: boolean = false;
+    constructor(name:string,rarity:Rarity,habitat:HabitatType,buffs:Buff[]) {
+        this.name = name;
+        this.rarity = rarity;
+        this.habitat = habitat;
+        this.buffs = buffs;
+    }
+}
