@@ -6,7 +6,7 @@ export class Fish {
     public readonly name: string;
     public readonly rarity: Rarity;
     public readonly habitat: HabitatType;
-    public readonly buffs: Buff[];
+    public readonly buffs: readonly Buff[];
     public level: number = 0;
     public hunger: number = 0;
     public isSick: boolean = false;
@@ -16,7 +16,7 @@ export class Fish {
         this.habitat = habitat;
         this.buffs = buffs;
     }
-    get currentBuff(): Buff[]{
+    get currentBuff(): readonly Buff[]{
         return this.buffs;
     }
     get currentRarity(): Rarity{

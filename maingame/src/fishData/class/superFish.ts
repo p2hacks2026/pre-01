@@ -22,7 +22,7 @@ export class SuperFish extends Fish {
             this.playCount >= this.evolution.requiredPlayCount
         );
     }
-    override get currentBuff(): Buff[]{
+    override get currentBuff():readonly Buff[]{
         return this.isEvolved ? this.evolution.evolvedBuffs : super.currentBuff;
     }
     override get currentRarity(): Rarity{
