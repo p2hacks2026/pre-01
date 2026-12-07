@@ -4,9 +4,8 @@ import { cards } from "../../cards/cards.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
-import type { BuffType } from "../../fishData/type/buffType.ts";
-import type { HabitatType } from "../../fishData/type/habitType.ts";
-import { loadStoredRewards } from "../rhythmSelect/songs.ts";
+import { BUFF_LABELS, HABITAT_LABELS } from "../../fishData/fishLabels.ts";
+import { getCoins } from "../../coin/coin.ts";
 import { AquariumRenderer, drawFish } from "./aquariumRenderer.ts";
 import html from "./index.html?raw";
 import "./style.css";
@@ -24,24 +23,6 @@ const addMessages = {
     "not-owned": "この魚はまだ所持していません",
     "already-added": "この魚はすでに飼育中です",
     full: "水槽は満員です",
-};
-
-const habitats: Record<HabitatType, string> = {
-    river: "川",
-    sea: "通常海",
-    deepSea: "深海",
-    land: "陸上",
-};
-
-const buffNames: Record<BuffType, string> = {
-    coinAmount: "コイン獲得量",
-    coinChance: "コイン獲得確率",
-    packChance: "パック獲得確率",
-    rarePackChance: "レアパック獲得確率",
-    habitatHp: "飼育場所のHP",
-    habitatDefense: "飼育場所の防御力",
-    habitatRegeneration: "飼育場所の回復",
-    missCancel: "ミス無効化",
 };
 
 const toolDescriptions = {
@@ -115,7 +96,7 @@ export const aquariumScene: Scene = {
             config.querySelector("[data-config-card-level]")!.textContent = level;
             config.querySelector("[data-config-rarity]")!.textContent = rarity;
             config.querySelector("[data-config-card-rarity]")!.textContent = rarity;
-            config.querySelector("[data-config-habitat]")!.textContent = habitats[fish.habitat];
+            config.querySelector("[data-config-habitat]")!.textContent = HABITAT_LABELS[fish.habitat];
             const card = fishCards[index];
             const isPlaced = card ? aquarium.has(card.id) : aquarium.getFish().includes(fish);
             const placement = config.querySelector<HTMLElement>("[data-config-placement]")!;
@@ -149,7 +130,7 @@ export const aquariumScene: Scene = {
                 const label = document.createElement("span");
                 const values = document.createElement("strong");
                 const base = document.createElement("span");
-                label.textContent = buffNames[type];
+                label.textContent = BUFF_LABELS[type];
                 base.textContent = `基礎値 ${baseValue}`;
                 base.classList.toggle("aquarium__config-negative", baseValue < 0);
                 values.append(base, ` ／ レベル補正 ${levelBonus}`);
@@ -223,7 +204,7 @@ export const aquariumScene: Scene = {
                 menuTrigger = button;
                 toolPanel.querySelector("[data-aquarium-tool-title]")!.textContent = button.textContent?.trim() ?? "";
                 toolPanel.querySelector("[data-aquarium-tool-description]")!.textContent = description;
-                const coins = loadStoredRewards()?.totalCoins ?? 0;
+                const coins = getCoins();
                 toolPanel.querySelector("[data-aquarium-tool-coins]")!.textContent = coins.toLocaleString("ja-JP");
                 showPanel(toolPanel);
             }, { signal });

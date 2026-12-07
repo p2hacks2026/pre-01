@@ -49,7 +49,7 @@ export class Aquarium {
     getFish(): readonly Fish[] {
         return this.fishIds.flatMap(({ packId, fishId }) => {
             const fish = getCards(packId, fishId);
-            return fish ? [fish] : [];
+            return fish?.isOwned ? [fish] : [];
         });
     }
 

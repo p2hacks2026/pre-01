@@ -1,4 +1,5 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
+import { getCards } from "../../cards/getCard.ts";
 import html from "./index.html?raw";
 import "./style.css";
 import {
@@ -8,7 +9,7 @@ import {
     getSelectedSong,
 } from "../rhythmSelect/songs.ts";
 import type { RhythmPlayResult } from "../rhythmSelect/songs.ts";
-import { renderFishCardHtml } from "./cardAssets.ts";
+import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 
 function buildFallbackResult(): RhythmPlayResult {
     const song = getSelectedSong();
@@ -36,7 +37,7 @@ function buildFallbackResult(): RhythmPlayResult {
         remainingTankHp: 100,
         coinsEarned: 0,
         packsEarned: { normal: 0, R: 0, SR: 0, "?R": 0 },
-        directCards: [],
+        caughtFishIds: [],
     };
 }
 
@@ -140,11 +141,13 @@ export const rhythmResultScene: Scene = {
         }
         packBreakdownEl.innerHTML = breakdownChips.join("");
 
-        directCountEl.textContent = `${res.directCards.length}枚`;
-        if (res.directCards.length > 0) {
-            directCardsEl.innerHTML = res.directCards
-                .map((card) => renderFishCardHtml(card))
-                .join("");
+        const caughtCards = res.caughtFishIds.flatMap(({ packId, fishId }) => {
+            const fish = getCards(packId, fishId);
+            return fish ? [renderFishCardHtml(fish)] : [];
+        });
+        directCountEl.textContent = `${caughtCards.length}枚`;
+        if (caughtCards.length > 0) {
+            directCardsEl.innerHTML = caughtCards.join("");
         } else {
             directCardsEl.innerHTML = `<div class="rr-no-cards">今回は直接釣獲カードがありませんでした（高コンボでまた挑戦！）</div>`;
         }

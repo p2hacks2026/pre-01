@@ -1,11 +1,12 @@
-import type { Rarity } from "../../fishData/type/rarity.ts";
-import type { HabitatType } from "../../fishData/type/habitType.ts";
-import { HABITAT_LABELS } from "../rhythmSelect/songs.ts";
-import type { DirectCardDrop } from "../rhythmSelect/songs.ts";
-import cardCUrl from "./cards/card_C.jpg";
-import cardRUrl from "./cards/card_R.jpg";
-import cardSRUrl from "./cards/card_SR.jpg";
-import cardExRUrl from "./cards/card_exR.jpg";
+import "./cardAssets.css";
+import type { Fish } from "../fishData/class/fish.ts";
+import { BUFF_LABELS, HABITAT_LABELS } from "../fishData/fishLabels.ts";
+import type { Rarity } from "../fishData/type/rarity.ts";
+import type { HabitatType } from "../fishData/type/habitType.ts";
+import cardCUrl from "./frames/card_C.jpg";
+import cardRUrl from "./frames/card_R.jpg";
+import cardSRUrl from "./frames/card_SR.jpg";
+import cardExRUrl from "./frames/card_exR.jpg";
 
 export const CARD_FRAME_URLS: Record<Rarity, string> = {
     C: cardCUrl,
@@ -43,16 +44,24 @@ export function getFishSilhouetteColor(rarity: Rarity): string {
     }
 }
 
-export function renderFishCardHtml(card: DirectCardDrop, sizeClass = ""): string {
-    const frameUrl = CARD_FRAME_URLS[card.rarity];
+export function formatFishEffects(card: Fish): string {
+    return card.currentBuff
+        .map(({ type, baseValue }) => `${BUFF_LABELS[type]} ${baseValue}`)
+        .join(" / ");
+}
+
+export function renderFishCardHtml(card: Fish, sizeClass = ""): string {
+    const rarity = card.currentRarity;
+    const frameUrl = CARD_FRAME_URLS[rarity];
     const habIcon = getHabitatIcon(card.habitat);
     const habLabel = HABITAT_LABELS[card.habitat];
-    const fishColor = getFishSilhouetteColor(card.rarity);
-    const raritySlug = card.rarity === "?R" ? "qr" : card.rarity === "!R" ? "exr" : card.rarity.toLowerCase();
+    const fishColor = getFishSilhouetteColor(rarity);
+    const raritySlug = rarity === "?R" ? "qr" : rarity === "!R" ? "exr" : rarity.toLowerCase();
+    const effects = formatFishEffects(card);
     const gradId = `fg-${raritySlug}-${card.name.length}`;
     return `
         <div class="rf-card ${sizeClass} rf-card--${raritySlug}">
-            <img class="rf-card-frame" src="${frameUrl}" alt="${card.rarity} frame" />
+            <img class="rf-card-frame" src="${frameUrl}" alt="${rarity} frame" />
             <div class="rf-card-hab-circle">${habIcon}</div>
             <div class="rf-card-top-label">${habLabel}</div>
             <div class="rf-card-art">
@@ -71,7 +80,7 @@ export function renderFishCardHtml(card: DirectCardDrop, sizeClass = ""): string
                 </svg>
             </div>
             <div class="rf-card-name">${card.name}</div>
-            <div class="rf-card-effect">${card.effect}</div>
+            <div class="rf-card-effect">${effects}</div>
             <div class="rf-card-bottom-hab">${habLabel}</div>
         </div>
     `;

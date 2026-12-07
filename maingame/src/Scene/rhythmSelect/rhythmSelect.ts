@@ -1,4 +1,6 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
+import { getCoins } from "../../coin/coin.ts";
+import { getTotalUnopenedPacks } from "../../SaveDataManager/saveDataManager.ts";
 import html from "./index.html?raw";
 import "./style.css";
 import {
@@ -8,7 +10,6 @@ import {
     getSelectedDifficulty,
     getSelectedSong,
     isSoundMuted,
-    loadStoredRewards,
     setNoteSpeed,
     setSelectedDifficulty,
     setSelectedSongId,
@@ -43,9 +44,8 @@ export const rhythmSelectScene: Scene = {
         const diffButtons = Array.from(container.querySelectorAll<HTMLButtonElement>(".rs-diff-tab"));
 
         const updateWallet = (): void => {
-            const rewards = loadStoredRewards();
-            totalCoinsEl.textContent = rewards.totalCoins.toLocaleString();
-            totalPacksEl.textContent = `${rewards.totalPacks}`;
+            totalCoinsEl.textContent = getCoins().toLocaleString();
+            totalPacksEl.textContent = `${getTotalUnopenedPacks()}`;
         };
 
         const updateMuteButton = (): void => {
