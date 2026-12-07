@@ -69,9 +69,19 @@ interface Swimmer {
     entry?: { x: number; y: number; age: number };
 }
 
+interface FishHitRegion {
+    fish: Fish;
+    x: number;
+    y: number;
+    scale: number;
+    direction: number;
+    tilt: number;
+}
+
 export class AquariumRenderer {
     private readonly context: CanvasRenderingContext2D;
     private readonly resizeObserver: ResizeObserver;
+    private readonly hitRegions: FishHitRegion[] = [];
     private swimmers = new Map<Fish, Swimmer>();
     private width = 0;
     private height = 0;
@@ -109,12 +119,33 @@ export class AquariumRenderer {
         this.swimmers = swimmers;
     }
 
+    getFishAt(x: number, y: number): Fish | undefined {
+        if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
+
+        // 重なっているときは、手前に描いた魚から判定する。
+        for (let index = this.hitRegions.length - 1; index >= 0; index--) {
+            const region = this.hitRegions[index];
+            if (!this.swimmers.has(region.fish)) continue;
+
+            const dx = (x - region.x) * region.direction;
+            const dy = y - region.y;
+            const cos = Math.cos(region.tilt);
+            const sin = Math.sin(region.tilt);
+            const localX = dx * cos + dy * sin;
+            const localY = -dx * sin + dy * cos;
+            const radiusX = Math.max(22, 38 * region.scale);
+            const radiusY = Math.max(22, 20 * region.scale);
+            if ((localX / radiusX) ** 2 + (localY / radiusY) ** 2 <= 1) return region.fish;
+        }
+    }
+
     stop(): void {
         cancelAnimationFrame(this.frame);
         this.resizeObserver.disconnect();
     }
 
     private resize(width: number, height: number): void {
+        this.hitRegions.length = 0;
         this.width = width;
         this.height = height;
         const { canvas } = this.context;
@@ -154,6 +185,7 @@ export class AquariumRenderer {
         const elapsed = Math.min((time - (this.lastTime ?? time)) / 1000, 0.05);
         this.lastTime = time;
         this.context.clearRect(0, 0, this.width, this.height);
+        this.hitRegions.length = 0;
 
         const scale = Math.min(this.width, this.height, 510) / 300;
         const margin = fishMargin * scale;
@@ -173,16 +205,14 @@ export class AquariumRenderer {
             }
 
             const swimY = margin + swimmer.y * swimHeight;
-
-            drawFish(
-                this.context,
-                fish.currentRarity,
-                margin + swimmer.x * swimWidth,
-                dropY(drop, -margin, swimY),
-                scale,
-                Math.sign(swimmer.vx),
-                0.55 * (1 - drop),
-            );
+            const x = margin + swimmer.x * swimWidth;
+            const y = dropY(drop, -margin, swimY);
+            const direction = Math.sign(swimmer.vx);
+            const tilt = 0.55 * (1 - drop);
+            drawFish(this.context, fish.currentRarity, x, y, scale, direction, tilt);
+            if (scale > 0 && y + 22 * scale > 0) {
+                this.hitRegions.push({ fish, x, y, scale, direction, tilt });
+            }
             if (entry) {
                 this.drawEntryBubbles(margin + entry.x * swimWidth, margin + entry.y * swimHeight, entry.age, scale);
                 if (entry.age >= dropDuration + bubbleLifetime) swimmer.entry = undefined;
