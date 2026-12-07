@@ -22,6 +22,9 @@ export class Fish {
     get currentRarity(): Rarity{
         return this.rarity;
     }
+    get isOwned(): boolean {
+        return this.level > 0;
+    }
     say(){
         console.log("myNameIs",this.name);
         console.log("myRarityIs",this.rarity);
