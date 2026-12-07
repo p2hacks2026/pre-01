@@ -386,107 +386,12 @@
     border-radius: 16px;
 }
 
-/* Real Card Frame Rendering */
+/* Card sizing in the results list */
 .rr-root .rf-card {
-    position: relative;
     height: 100%;
     min-height: 112px;
     max-height: 154px;
-    aspect-ratio: 2 / 3;
-    border-radius: 10px;
-    overflow: hidden;
-    flex-shrink: 0;
     box-shadow: 0 6px 14px rgba(74, 59, 44, 0.28);
-}
-
-.rr-root .rf-card-frame {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.rr-root .rf-card-hab-circle {
-    position: absolute;
-    top: 4.5%;
-    left: 6%;
-    width: 18%;
-    aspect-ratio: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: clamp(8px, 0.9vw, 11px);
-    font-weight: 900;
-    color: #fde047;
-}
-
-.rr-root .rf-card-top-label {
-    position: absolute;
-    top: 5.5%;
-    left: 26%;
-    right: 26%;
-    text-align: center;
-    font-size: clamp(7px, 0.78vw, 9px);
-    font-weight: 800;
-    color: #e0f2fe;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.rr-root .rf-card-art {
-    position: absolute;
-    left: 14%;
-    right: 14%;
-    top: 18%;
-    bottom: 42%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.rr-root .rf-card-fish-svg {
-    width: 92%;
-    height: auto;
-    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
-}
-
-.rr-root .rf-card-name {
-    position: absolute;
-    left: 16%;
-    right: 16%;
-    top: 59.5%;
-    text-align: center;
-    font-size: clamp(8px, 0.85vw, 10px);
-    font-weight: 900;
-    color: #ffffff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.rr-root .rf-card-effect {
-    position: absolute;
-    left: 14%;
-    right: 14%;
-    top: 69.5%;
-    bottom: 12%;
-    font-size: clamp(6.5px, 0.7vw, 8.5px);
-    line-height: 1.25;
-    color: #e2e8f0;
-    overflow: hidden;
-}
-
-.rr-root .rf-card-bottom-hab {
-    position: absolute;
-    left: 28%;
-    right: 28%;
-    bottom: 2.5%;
-    text-align: center;
-    font-size: clamp(6.5px, 0.68vw, 8px);
-    font-weight: 800;
-    color: #bae6fd;
 }
 
 /* Footer actions: Bouncy Tactile Pills */

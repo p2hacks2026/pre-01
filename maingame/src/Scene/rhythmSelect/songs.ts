@@ -1,27 +1,8 @@
-import type { Rarity } from "../../fishData/type/rarity.ts";
+import type { PackCounts, PackId } from "../../SaveData/rewards.ts";
+import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { HabitatType } from "../../fishData/type/habitType.ts";
 
 export type Difficulty = "easy" | "normal" | "hard";
-
-export type PackId = "pack01" | "pack02" | "pack03" | "pack04" | "pack05";
-
-export type PackRarity = "normal" | "R" | "SR" | "?R";
-
-export type CardRarity = Rarity;
-
-export const HABITAT_LABELS: Record<HabitatType, string> = {
-    river: "川",
-    sea: "通常海",
-    deepSea: "深海",
-    land: "陸上",
-};
-
-export interface DirectCardDrop {
-    name: string;
-    habitat: HabitatType;
-    rarity: CardRarity;
-    effect: string;
-}
 
 export interface SongTheme {
     skyTop: string;
@@ -57,7 +38,6 @@ export interface SongInfo {
     levels: Record<Difficulty, number>;
     theme: SongTheme;
     music: SongMusicProfile;
-    directCards: DirectCardDrop[];
 }
 
 export interface RhythmPlayResult {
@@ -88,8 +68,8 @@ export interface RhythmPlayResult {
     enemiesTotal: number;
     remainingTankHp: number;
     coinsEarned: number;
-    packsEarned: Record<PackRarity, number>;
-    directCards: DirectCardDrop[];
+    packsEarned: PackCounts;
+    caughtFishIds: FishId[];
 }
 
 export interface HighScoreRecord {
@@ -140,12 +120,6 @@ export const SONGS: SongInfo[] = [
             wavePad: "sine",
             swing: 0,
         },
-        directCards: [
-            { name: "マダイ", habitat: "sea", rarity: "C", effect: "コイン獲得量 +5%" },
-            { name: "カクレクマノミ", habitat: "sea", rarity: "R", effect: "パック獲得確率 +3%" },
-            { name: "クロマグロ", habitat: "sea", rarity: "SR", effect: "コイン獲得量 +20%" },
-            { name: "リュウグウノツカイ", habitat: "sea", rarity: "?R", effect: "反転進化で全ステータス大上昇!" },
-        ],
     },
     {
         id: "river-breeze",
@@ -182,12 +156,6 @@ export const SONGS: SongInfo[] = [
             wavePad: "triangle",
             swing: 0.04,
         },
-        directCards: [
-            { name: "ヤマメ", habitat: "river", rarity: "C", effect: "飼育場HP +5%" },
-            { name: "ニジマス", habitat: "river", rarity: "R", effect: "飼育場HP自動回復" },
-            { name: "イトウ", habitat: "river", rarity: "SR", effect: "たまにミスが取り消される" },
-            { name: "ブラックバス", habitat: "river", rarity: "?R", effect: "外来種デバフ → !Rで防御力特大UP" },
-        ],
     },
     {
         id: "abyssal-pulse",
@@ -224,12 +192,6 @@ export const SONGS: SongInfo[] = [
             wavePad: "sine",
             swing: 0,
         },
-        directCards: [
-            { name: "チョウチンアンコウ", habitat: "deepSea", rarity: "C", effect: "レアパック確率 +2%" },
-            { name: "メンダコ", habitat: "deepSea", rarity: "R", effect: "たまにミスが取り消される" },
-            { name: "ダイオウイカ", habitat: "deepSea", rarity: "SR", effect: "飼育場防御力 +25%" },
-            { name: "シーラカンス", habitat: "deepSea", rarity: "?R", effect: "反転進化でレア確定パック率UP!" },
-        ],
     },
     {
         id: "coral-carnival",
@@ -266,12 +228,6 @@ export const SONGS: SongInfo[] = [
             wavePad: "triangle",
             swing: 0,
         },
-        directCards: [
-            { name: "ナンヨウハギ", habitat: "sea", rarity: "C", effect: "コイン獲得確率 +4%" },
-            { name: "チンアナゴ", habitat: "sea", rarity: "R", effect: "コイン獲得量 +10%" },
-            { name: "ジンベエザメ", habitat: "sea", rarity: "SR", effect: "飼育場HP +30%" },
-            { name: "オニヒトデ", habitat: "sea", rarity: "?R", effect: "反転進化でパック獲得率大UP!" },
-        ],
     },
     {
         id: "plastic-storm",
@@ -308,12 +264,6 @@ export const SONGS: SongInfo[] = [
             wavePad: "square",
             swing: 0,
         },
-        directCards: [
-            { name: "アオウミガメ", habitat: "land", rarity: "C", effect: "飼育場防御力 +8%" },
-            { name: "アシカ", habitat: "land", rarity: "R", effect: "飼育場HP自動回復" },
-            { name: "ホッキョクグマ", habitat: "land", rarity: "SR", effect: "敵への攻撃力 +25%" },
-            { name: "メガロドン", habitat: "land", rarity: "?R", effect: "反転進化でコイン爆発倍率UP!" },
-        ],
     },
 ];
 
@@ -335,7 +285,6 @@ const sessionState: RhythmSessionState = {
 };
 
 const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
-const INVENTORY_STORAGE_KEY = "rhythmFishing_rewards_v1";
 
 export function getSelectedSong(): SongInfo {
     return SONGS.find((s) => s.id === sessionState.selectedSongId) ?? SONGS[0];
@@ -424,78 +373,4 @@ export function saveHighScore(
         // Ignore storage quota errors
     }
     return isNewRecord;
-}
-
-export interface StoredRewards {
-    totalCoins: number;
-    totalPacks: number;
-    packsBySong: Record<string, Record<PackRarity, number>>;
-    packsByPackId?: Record<PackId, Record<PackRarity, number>>;
-    directCards: DirectCardDrop[];
-}
-
-export function loadStoredRewards(): StoredRewards {
-    try {
-        const raw = localStorage.getItem(INVENTORY_STORAGE_KEY);
-        if (raw) {
-            return JSON.parse(raw) as StoredRewards;
-        }
-    } catch {
-        // fallback
-    }
-    return {
-        totalCoins: 0,
-        totalPacks: 0,
-        packsBySong: {},
-        packsByPackId: {
-            pack01: { normal: 0, R: 0, SR: 0, "?R": 0 },
-            pack02: { normal: 0, R: 0, SR: 0, "?R": 0 },
-            pack03: { normal: 0, R: 0, SR: 0, "?R": 0 },
-            pack04: { normal: 0, R: 0, SR: 0, "?R": 0 },
-            pack05: { normal: 0, R: 0, SR: 0, "?R": 0 },
-        },
-        directCards: [],
-    };
-}
-
-export function recordEarnedRewards(result: RhythmPlayResult): StoredRewards {
-    const data = loadStoredRewards();
-    data.totalCoins += result.coinsEarned;
-    const packSum =
-        result.packsEarned.normal +
-        result.packsEarned.R +
-        result.packsEarned.SR +
-        result.packsEarned["?R"];
-    data.totalPacks += packSum;
-    if (!data.packsBySong[result.packName]) {
-        data.packsBySong[result.packName] = { normal: 0, R: 0, SR: 0, "?R": 0 };
-    }
-    data.packsBySong[result.packName].normal += result.packsEarned.normal;
-    data.packsBySong[result.packName].R += result.packsEarned.R;
-    data.packsBySong[result.packName].SR += result.packsEarned.SR;
-    data.packsBySong[result.packName]["?R"] += result.packsEarned["?R"];
-
-    if (!data.packsByPackId) {
-        data.packsByPackId = {
-            pack01: { normal: 0, R: 0, SR: 0, "?R": 0 },
-            pack02: { normal: 0, R: 0, SR: 0, "?R": 0 },
-            pack03: { normal: 0, R: 0, SR: 0, "?R": 0 },
-            pack04: { normal: 0, R: 0, SR: 0, "?R": 0 },
-            pack05: { normal: 0, R: 0, SR: 0, "?R": 0 },
-        };
-    }
-    data.packsByPackId[result.packId].normal += result.packsEarned.normal;
-    data.packsByPackId[result.packId].R += result.packsEarned.R;
-    data.packsByPackId[result.packId].SR += result.packsEarned.SR;
-    data.packsByPackId[result.packId]["?R"] += result.packsEarned["?R"];
-
-    if (result.directCards.length > 0) {
-        data.directCards = [...data.directCards, ...result.directCards].slice(-120);
-    }
-    try {
-        localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(data));
-    } catch {
-        // Ignore storage errors
-    }
-    return data;
 }

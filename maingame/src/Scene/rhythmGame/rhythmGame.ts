@@ -1,4 +1,8 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
+import { aquarium } from "../../Aquarium/Aquarium.ts";
+import { advanceSuperFishPlayCounts, computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
+import { grantRewards, saveRewards } from "../../SaveDataManager/saveDataManager.ts";
+import type { PackRarity } from "../../SaveData/rewards.ts";
 import html from "./index.html?raw";
 import "./style.css";
 import {
@@ -6,11 +10,14 @@ import {
     getNoteSpeed,
     getSelectedDifficulty,
     getSelectedSong,
-    recordEarnedRewards,
     saveHighScore,
     setLastResult,
 } from "../rhythmSelect/songs.ts";
-import type { DirectCardDrop, PackRarity, RhythmPlayResult } from "../rhythmSelect/songs.ts";
+import type { RhythmPlayResult } from "../rhythmSelect/songs.ts";
+import { getCards, getFishIdsByPack, getFishIdsByRarity } from "../../cards/getCard.ts";
+import type { Fish } from "../../fishData/class/fish.ts";
+import { SuperFish } from "../../fishData/class/superFish.ts";
+import type { FishId } from "../../fishData/interface/fishId.ts";
 import { RhythmAudioEngine } from "./audioEngine.ts";
 import { generateChart } from "./chartGenerator.ts";
 import type { ChartNote, EnemyRaidSpec, TrackSide } from "./chartGenerator.ts";
@@ -28,8 +35,7 @@ import type {
     SplashEffect,
     TankSplashAnim,
 } from "./renderer.ts";
-import { renderFishCardHtml } from "../rhythmResult/cardAssets.ts";
-import { advanceSuperFishPlayCounts, computeActiveFishBuffs } from "./buffSystem.ts";
+import { formatFishEffects, renderFishCardHtml } from "../../cards/cardAssets.ts";
 
 const PERFECT_WIN = 0.048;
 const GREAT_WIN = 0.095;
@@ -115,7 +121,7 @@ export const rhythmGameScene: Scene = {
         let lastFrameTs = performance.now();
         let visualTime = 0;
 
-        // Aggregate active buffs from owned Fish / SuperFish in `src/cards/cards.ts`
+        // Snapshot the stocked fish's buffs for this play.
         const fishBuffs = computeActiveFishBuffs();
         const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
         const defenseMult = Math.max(0.2, 1 - fishBuffs.habitatDefense);
@@ -135,7 +141,7 @@ export const rhythmGameScene: Scene = {
         let coinsEarned = 0;
         const lastEmptyTapTime: [number, number, number, number] = [-10, -10, -10, -10];
         const packsEarned: Record<PackRarity, number> = { normal: 0, R: 0, SR: 0, "?R": 0 };
-        const directCards: DirectCardDrop[] = [];
+        const caughtFishIds: FishId[] = [];
         let enemiesDefeated = 0;
         let tankHp = maxTankHp;
         let tankDamageFlash = 0;
@@ -169,7 +175,7 @@ export const rhythmGameScene: Scene = {
 
         resizeCanvas();
 
-        const showDropToast = (kicker: string, name: string, sub: string, card?: DirectCardDrop): void => {
+        const showDropToast = (kicker: string, name: string, sub: string, card?: Fish): void => {
             if (toastTimer !== null) {
                 window.clearTimeout(toastTimer);
             }
@@ -224,9 +230,12 @@ export const rhythmGameScene: Scene = {
             const totalWeight = coinWeight + packWeight + directWeight;
             const r = Math.random() * totalWeight;
 
-            if (r < coinWeight) {
+            const addCoinReward = (): void => {
                 const base = quality === "perfect" ? 18 : quality === "great" ? 12 : 7;
                 coinsEarned += Math.round(base * mult * coinAmountMult);
+            };
+            if (r < coinWeight) {
+                addCoinReward();
             } else if (r < coinWeight + packWeight) {
                 // Card pack drop; combo, difficulty & rarePackChance buff boost guaranteed-rarity packs
                 const rareBoost =
@@ -250,17 +259,25 @@ export const rhythmGameScene: Scene = {
                 // 5% Direct Card Catch!
                 const cr = Math.random();
                 const diffBonus = difficulty === "hard" ? 0.06 : difficulty === "normal" ? 0.03 : 0;
-                let picked = song.directCards[0];
-                if (cr < 0.04 + diffBonus * 0.4) picked = song.directCards[3] ?? song.directCards[0];
-                else if (cr < 0.16 + diffBonus) picked = song.directCards[2] ?? song.directCards[0];
-                else if (cr < 0.48) picked = song.directCards[1] ?? song.directCards[0];
+                const rarity = cr < 0.04 + diffBonus * 0.4 ? "?R"
+                    : cr < 0.16 + diffBonus ? "SR"
+                    : cr < 0.48 ? "R" : "C";
+                const matching = getFishIdsByRarity(song.packId, rarity);
+                const candidates = matching.length > 0 ? matching : getFishIdsByPack(song.packId);
+                if (candidates.length === 0) {
+                    addCoinReward();
+                    return;
+                }
+                const id = candidates[Math.floor(Math.random() * candidates.length)];
+                const picked = getCards(id.packId, id.fishId);
+                if (!picked) return;
 
-                directCards.push(picked);
+                caughtFishIds.push(id);
                 audio.playPackDropSfx(true);
                 showDropToast(
-                    `🎣 激レア直接釣獲! [${picked.rarity}]`,
+                    `🎣 激レア直接釣獲! [${picked.currentRarity}]`,
                     picked.name,
-                    picked.effect,
+                    formatFishEffects(picked),
                     picked
                 );
             }
@@ -290,8 +307,9 @@ export const rhythmGameScene: Scene = {
                 ? saveHighScore(song.id, difficulty, Math.round(score), rank, isFullCombo)
                 : false;
 
-            // Advance ?R -> !R SuperFish evolution play counts on stage completion
-            const newlyEvolvedFish = isCleared ? advanceSuperFishPlayCounts() : [];
+            const alreadyEvolved = new Set(aquarium.getFish().filter(
+                (fish) => fish instanceof SuperFish && fish.isEvolved
+            ));
 
             const result: RhythmPlayResult = {
                 songId: song.id,
@@ -316,16 +334,22 @@ export const rhythmGameScene: Scene = {
                     miss: missCount,
                 },
                 missCanceledCount,
-                newlyEvolvedFish,
+                newlyEvolvedFish: [],
                 enemiesDefeated,
                 enemiesTotal: raids.length,
                 remainingTankHp: Math.max(0, Math.round((tankHp / maxTankHp) * 100)),
                 coinsEarned,
                 packsEarned: { ...packsEarned },
-                directCards: [...directCards],
+                caughtFishIds: [...caughtFishIds],
             };
 
-            recordEarnedRewards(result);
+            grantRewards(result.coinsEarned, result.packId, result.packsEarned, result.caughtFishIds);
+            if (isCleared) {
+                advanceSuperFishPlayCounts();
+                saveRewards();
+            }
+            result.newlyEvolvedFish = aquarium.getFish().flatMap((fish) =>
+                fish instanceof SuperFish && fish.isEvolved && !alreadyEvolved.has(fish) ? [fish.name] : []);
             setLastResult(result);
             changeScene("rhythmResultScene");
         };
