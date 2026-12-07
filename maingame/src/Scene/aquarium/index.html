@@ -16,9 +16,55 @@
         <p data-aquarium-empty-inventory>所持している魚はまだいません</p>
         <footer class="aquarium__controls">
             <p role="status" data-aquarium-status></p>
+            <button type="button" data-aquarium-details aria-haspopup="dialog" disabled>魚の詳細</button>
             <button type="button" data-aquarium-action disabled>水槽に入れる</button>
         </footer>
     </section>
+
+    <dialog class="aquarium__config" data-aquarium-config aria-labelledby="aquarium-config-name">
+        <header class="aquarium__config-header">
+            <h2 id="aquarium-config-name" data-config-name aria-live="polite"></h2>
+            <span class="aquarium__config-position" data-config-position role="status" hidden></span>
+            <form method="dialog">
+                <button aria-label="閉じる" autofocus>×</button>
+            </form>
+        </header>
+
+        <div class="aquarium__config-body">
+            <button type="button" class="aquarium__config-nav" data-config-previous aria-label="前の魚" hidden>‹</button>
+
+            <div class="aquarium__config-card" aria-hidden="true">
+                <span class="aquarium__rarity aquarium__config-card-rarity" data-config-card-rarity></span>
+                <canvas width="320" height="200" data-config-art></canvas>
+                <strong class="aquarium__config-card-level" data-config-card-level></strong>
+            </div>
+
+            <div class="aquarium__config-info">
+                <dl class="aquarium__config-stats">
+                    <div><dt>レベル</dt><dd data-config-level></dd></div>
+                    <div><dt>レアリティ</dt><dd><span class="aquarium__rarity" data-config-rarity></span></dd></div>
+                    <div><dt>生息環境</dt><dd data-config-habitat></dd></div>
+                    <div><dt>飼育状況</dt><dd data-config-placement></dd></div>
+                    <div class="aquarium__config-evolution" data-config-evolution-row hidden>
+                        <dt>進化</dt>
+                        <dd data-config-evolution>
+                            <span data-config-evolution-complete hidden>進化済み</span>
+                            <span data-config-evolution-level></span>
+                            <span data-config-evolution-plays></span>
+                        </dd>
+                    </div>
+                </dl>
+
+                <section class="aquarium__config-effects" aria-labelledby="aquarium-config-effects">
+                    <h3 id="aquarium-config-effects">効果（バフ）</h3>
+                    <ul data-config-buffs></ul>
+                    <p data-config-no-buffs hidden>効果なし</p>
+                </section>
+            </div>
+
+            <button type="button" class="aquarium__config-nav" data-config-next aria-label="次の魚" hidden>›</button>
+        </div>
+    </dialog>
 
     <template data-aquarium-card>
         <button type="button" class="aquarium__fish" aria-pressed="false">
