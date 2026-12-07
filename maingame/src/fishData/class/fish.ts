@@ -16,6 +16,12 @@ export class Fish {
         this.habitat = habitat;
         this.buffs = buffs;
     }
+    get currentBuff(): Buff[]{
+        return this.buffs;
+    }
+    get currentRarity(): Rarity{
+        return this.rarity;
+    }
     say(){
         console.log("myNameIs",this.name);
         console.log("myRarityIs",this.rarity);
