@@ -3,6 +3,7 @@ import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { HabitatType } from "../../fishData/type/habitType.ts";
 
 export type Difficulty = "easy" | "normal" | "hard";
+export type SongAudioTrack = "seijaku" | "packC" | "main";
 
 export interface SongTheme {
     skyTop: string;
@@ -28,10 +29,12 @@ export interface SongMusicProfile {
 export interface SongInfo {
     id: string;
     packId: PackId;
+    audioTrack: SongAudioTrack;
     title: string;
     subtitle: string;
     bpm: number;
     durationSec: number;
+    previewStartSec: number;
     packName: string;
     packHabitat: HabitatType;
     enemyThreat: "低" | "中" | "高" | "極高";
@@ -86,12 +89,14 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
 
 export const SONGS: SongInfo[] = [
     {
-        id: "ocean-symphony",
+        id: "seijaku-no-soko-e",
         packId: "pack01",
-        title: "Ocean Symphony",
-        subtitle: "きらめく南国の海で釣り始め！",
-        bpm: 118,
-        durationSec: 90,
+        audioTrack: "seijaku",
+        title: "静寂の底へ",
+        subtitle: "静かな海の底へ沈む、蒼くきらめくグルーヴ",
+        bpm: 120,
+        durationSec: 147,
+        previewStartSec: 48.0,
         packName: "通常海パック",
         packHabitat: "sea",
         enemyThreat: "低",
@@ -124,10 +129,12 @@ export const SONGS: SongInfo[] = [
     {
         id: "river-breeze",
         packId: "pack02",
+        audioTrack: "main",
         title: "River Breeze",
         subtitle: "せせらぎと木漏れ日の清流フィッシング",
-        bpm: 108,
-        durationSec: 88,
+        bpm: 158,
+        durationSec: 95,
+        previewStartSec: 37.5,
         packName: "清流・川パック",
         packHabitat: "river",
         enemyThreat: "低",
@@ -160,10 +167,12 @@ export const SONGS: SongInfo[] = [
     {
         id: "abyssal-pulse",
         packId: "pack03",
-        title: "Abyssal Pulse",
-        subtitle: "光の届かぬ深海からの神秘的なビート",
+        audioTrack: "packC",
+        title: "나만의 Canvas",
+        subtitle: "暗闇の深海を光で描き出す、疾走ダンスビート",
         bpm: 128,
-        durationSec: 92,
+        durationSec: 121,
+        previewStartSec: 32.0,
         packName: "深海パック",
         packHabitat: "deepSea",
         enemyThreat: "中",
@@ -196,10 +205,12 @@ export const SONGS: SongInfo[] = [
     {
         id: "coral-carnival",
         packId: "pack04",
+        audioTrack: "main",
         title: "Coral Carnival!",
         subtitle: "カラフルなサンゴ礁を駆けるハイテンポ祭典",
-        bpm: 136,
-        durationSec: 90,
+        bpm: 158,
+        durationSec: 95,
+        previewStartSec: 37.5,
         packName: "サンゴ礁パック",
         packHabitat: "sea",
         enemyThreat: "高",
@@ -232,10 +243,12 @@ export const SONGS: SongInfo[] = [
     {
         id: "plastic-storm",
         packId: "pack05",
+        audioTrack: "main",
         title: "Plastic Storm!!",
         subtitle: "サメ＆プラ怪人襲来！海と水槽を守り抜け！",
-        bpm: 145,
-        durationSec: 92,
+        bpm: 158,
+        durationSec: 95,
+        previewStartSec: 37.5,
         packName: "海洋防衛パック",
         packHabitat: "land",
         enemyThreat: "極高",
@@ -286,7 +299,7 @@ const sessionState: RhythmSessionState = {
 
 const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
 const TANK_STAMINA_STORAGE_KEY = "rhythmFishing_tankStamina_v1";
-const BASE_TANK_REGEN_PER_SEC = 0.5; // Base off-play recovery: 0.5 HP/sec (~3m20s for 0 -> 100)
+const BASE_TANK_REGEN_PER_SEC = 0.2; // Base off-play recovery: 0.2 HP/sec (~8m20s for 0 -> 100)
 
 interface TankStaminaRecord {
     hp: number;

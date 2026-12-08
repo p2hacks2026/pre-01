@@ -10,6 +10,7 @@ import {
 } from "../rhythmSelect/songs.ts";
 import type { RhythmPlayResult } from "../rhythmSelect/songs.ts";
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { attachCardTilt } from "../../cards/cardTilt.ts";
 
 function buildFallbackResult(): RhythmPlayResult {
     const song = getSelectedSong();
@@ -148,6 +149,14 @@ export const rhythmResultScene: Scene = {
         directCountEl.textContent = `${caughtCards.length}枚`;
         if (caughtCards.length > 0) {
             directCardsEl.innerHTML = caughtCards.join("");
+            directCardsEl.querySelectorAll<HTMLElement>(".rf-card").forEach((cardEl) => {
+                cardEl.classList.add("card-tilt");
+                const shine = document.createElement("div");
+                shine.className = "card-tilt__shine";
+                shine.setAttribute("aria-hidden", "true");
+                cardEl.appendChild(shine);
+                attachCardTilt(cardEl);
+            });
         } else {
             directCardsEl.innerHTML = `<div class="rr-no-cards">今回は直接釣獲カードがありませんでした（高コンボでまた挑戦！）</div>`;
         }

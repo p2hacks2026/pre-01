@@ -80,6 +80,8 @@ export interface RodVisualState {
     pullStrength: number; // 0..1 (stronger for note catch vs empty tap)
     hp: number;
     maxHp: number;
+    reviveTimer: number; // seconds remaining until automatic revival when broken
+    reviveDuration: number; // total seconds for automatic revival (40s)
     brokenFlash: number; // 1 -> 0 right when rod breaks
     reviveFlash: number; // 1 -> 0 right when rod revives to full HP
 }
@@ -1450,8 +1452,9 @@ function drawRodHpBadge(
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = isBroken ? "#fecdd3" : "#f6f1e3";
+    const secLeft = Math.ceil(rod.reviveTimer);
     const label = isBroken
-        ? `${side === "left" ? "左竿" : "右竿"} 破損中`
+        ? `${side === "left" ? "左竿" : "右竿"} 復活 ${secLeft}s`
         : `${side === "left" ? "左竿" : "右竿"} ${rod.hp}/${rod.maxHp}`;
     ctx.fillText(label, bx + badgeW * 0.5, by + badgeH * 0.36);
 
@@ -1464,7 +1467,15 @@ function drawRodHpBadge(
     roundRectPath(ctx, barX, barY, barW, barH, barH * 0.5);
     ctx.fill();
 
-    if (!isBroken) {
+    if (isBroken) {
+        const recoverRatio =
+            rod.reviveDuration > 0
+                ? Math.max(0, Math.min(1, 1 - rod.reviveTimer / rod.reviveDuration))
+                : 0;
+        ctx.fillStyle = "#f4d37e";
+        roundRectPath(ctx, barX, barY, barW * recoverRatio, barH, barH * 0.5);
+        ctx.fill();
+    } else {
         const ratio = Math.max(0, Math.min(1, rod.hp / rod.maxHp));
         ctx.fillStyle = ratio > 0.5 ? "#56dfd0" : ratio > 0.25 ? "#f4d37e" : "#fb7185";
         roundRectPath(ctx, barX, barY, barW * ratio, barH, barH * 0.5);
