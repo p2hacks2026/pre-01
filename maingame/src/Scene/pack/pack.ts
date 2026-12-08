@@ -1,226 +1,45 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
 import { getCoins } from "../../coin/coin.ts";
-import { formatFishEffects, renderFishCardHtml } from "../../cards/cardAssets.ts";
-import { getCards, getFishIdsByPack, getFishIdsByRarity } from "../../cards/getCard.ts";
-import type { Fish } from "../../fishData/class/fish.ts";
+import { formatFishEffects } from "../../cards/cardAssets.ts";
+import { getCards, getFishIdsByPack } from "../../cards/getCard.ts";
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
-import type { HabitatType } from "../../fishData/type/habitType.ts";
-import type { Rarity } from "../../fishData/type/rarity.ts";
 import { PACK_RARITIES } from "../../SaveData/rewards.ts";
-import type { PackCounts, PackId, PackRarity } from "../../SaveData/rewards.ts";
+import type { PackRarity } from "../../SaveData/rewards.ts";
 import {
     consumeUnopenedPacks,
     getTotalUnopenedPacks,
-    getUnopenedPackCount,
     grantFish,
     initSaveData,
 } from "../../SaveDataManager/saveDataManager.ts";
+import {
+    attachCardTilt,
+    buildPackCoverSvg,
+    escapeHtml,
+    renderDrawnCardHtml,
+    renderFoilPackHtml,
+} from "./packArtwork.ts";
+import { createPackAudio } from "./packAudio.ts";
+import {
+    GRADE_META,
+    PACK_DEFS,
+    RARITY_COLOR,
+    RARITY_RANK,
+    getPackCounts,
+    getPackTotal,
+    rollPackFishIds,
+} from "./packCatalog.ts";
+import type { DrawnCard, OpenMode, OpeningSession, ResultFilter } from "./packCatalog.ts";
+import {
+    buildPromotionSteps,
+    renderPromotionPipsHtml,
+    renderPromotionSymbolHtml,
+} from "./packPromotion.ts";
+import { createPackVfx, startMenuBackdropLoop } from "./packVfx.ts";
 import html from "./index.html?raw";
 import "./style.css";
 
-interface PackMeta {
-    packId: PackId;
-    packName: string;
-    habitat: HabitatType;
-    bg: string;
-    glow: string;
-    accent: string;
-    accent2: string;
-}
-
-interface DrawnCard {
-    id: FishId;
-    fish: Fish;
-    rarity: Rarity;
-    isNew: boolean;
-    newLevel: number;
-}
-
-interface OpeningSession {
-    pack: PackMeta;
-    mode: "single" | "ten";
-    gradeLabel: string;
-    cards: DrawnCard[];
-    revealCards: DrawnCard[];
-    revealIdx: number;
-    maxRank: number;
-}
-
-interface VfxParticle {
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    size: number;
-    color: string;
-    tint?: string;
-    life: number;
-    decay: number;
-    wobble?: number;
-    wobbleSpeed?: number;
-    shape: "spark" | "diamond" | "star" | "bubble";
-}
-
-interface VfxRing {
-    x: number;
-    y: number;
-    r: number;
-    maxR: number;
-    color: string;
-    life: number;
-}
-
-const GRADE_META: Record<PackRarity, { label: string; full: string; desc: string }> = {
-    normal: { label: "通常", full: "通常パック", desc: "5枚入り・5枚目はR以上確定" },
-    R: { label: "R確定", full: "R確定パック", desc: "5枚入り・R以上が必ず1枚以上出現" },
-    SR: { label: "SR確定", full: "SR確定パック", desc: "5枚入り・SR以上が必ず1枚以上出現" },
-    "?R": { label: "?R確定", full: "?R確定パック", desc: "5枚入り・激レア?Rが必ず出現" },
-};
-
-const PACK_DEFS: readonly PackMeta[] = [
-    {
-        packId: "pack01",
-        packName: "通常海パック",
-        habitat: "sea",
-        bg: "linear-gradient(155deg, #38bdf8 0%, #0284c7 46%, #1e3a8a 100%)",
-        glow: "rgba(56, 189, 248, 0.5)",
-        accent: "#7cf3ff",
-        accent2: "#fef08a",
-    },
-    {
-        packId: "pack02",
-        packName: "清流・川パック",
-        habitat: "river",
-        bg: "linear-gradient(155deg, #34d399 0%, #0d9488 50%, #064e3b 100%)",
-        glow: "rgba(52, 211, 153, 0.48)",
-        accent: "#6ee7b7",
-        accent2: "#bef264",
-    },
-    {
-        packId: "pack03",
-        packName: "深海パック",
-        habitat: "deepSea",
-        bg: "linear-gradient(155deg, #6366f1 0%, #312e81 52%, #090d26 100%)",
-        glow: "rgba(129, 140, 248, 0.52)",
-        accent: "#c4b5fd",
-        accent2: "#38bdf8",
-    },
-    {
-        packId: "pack04",
-        packName: "サンゴ礁パック",
-        habitat: "sea",
-        bg: "linear-gradient(155deg, #fb7185 0%, #0ea5e9 54%, #075985 100%)",
-        glow: "rgba(251, 113, 133, 0.5)",
-        accent: "#fda4af",
-        accent2: "#fde047",
-    },
-    {
-        packId: "pack05",
-        packName: "海洋防衛パック",
-        habitat: "land",
-        bg: "linear-gradient(155deg, #f97316 0%, #b91c1c 50%, #1e293b 100%)",
-        glow: "rgba(249, 115, 22, 0.5)",
-        accent: "#fdba74",
-        accent2: "#fef08a",
-    },
-];
-
-const RARITY_COLOR: Record<Rarity, string> = {
-    C: "#38bdf8",
-    R: "#34d399",
-    SR: "#fbbf24",
-    "?R": "#c084fc",
-    "!R": "#f472b6",
-};
-
-const RARITY_RANK: Record<Rarity, number> = {
-    C: 1,
-    R: 2,
-    SR: 3,
-    "?R": 4,
-    "!R": 5,
-};
-
 let cleanupActiveScene: (() => void) | undefined;
-
-function escapeHtml(text: string): string {
-    return text.replace(/[&<>"']/g, (ch) => {
-        switch (ch) {
-            case "&": return "&amp;";
-            case "<": return "&lt;";
-            case ">": return "&gt;";
-            case '"': return "&quot;";
-            case "'": return "&#39;";
-            default: return ch;
-        }
-    });
-}
-
-function getPackCounts(packId: PackId): PackCounts {
-    return {
-        normal: getUnopenedPackCount(packId, "normal"),
-        R: getUnopenedPackCount(packId, "R"),
-        SR: getUnopenedPackCount(packId, "SR"),
-        "?R": getUnopenedPackCount(packId, "?R"),
-    };
-}
-
-function getPackTotal(packId: PackId): number {
-    const counts = getPackCounts(packId);
-    return counts.normal + counts.R + counts.SR + counts["?R"];
-}
-
-function rollRarity(weights: readonly [Rarity, number][]): Rarity {
-    const r = Math.random();
-    let acc = 0;
-    for (const [rar, weight] of weights) {
-        acc += weight;
-        if (r < acc) return rar;
-    }
-    return weights[weights.length - 1][0];
-}
-
-function pickFishIdFromPack(packId: PackId, rarity: Rarity): FishId | undefined {
-    const matching = getFishIdsByRarity(packId, rarity);
-    const pool = matching.length > 0 ? matching : getFishIdsByPack(packId);
-    if (pool.length === 0) return undefined;
-    return pool[Math.floor(Math.random() * pool.length)];
-}
-
-function rollPackFishIds(packId: PackId, grade: PackRarity): FishId[] {
-    const godChance = grade === "normal" ? 0.008 : 0.02;
-    const pickedIds: FishId[] = [];
-
-    if (Math.random() < godChance) {
-        for (let slot = 0; slot < 5; slot++) {
-            const id = pickFishIdFromPack(packId, Math.random() < 0.35 ? "?R" : "SR");
-            if (id) pickedIds.push(id);
-        }
-        return pickedIds;
-    }
-
-    for (let slot = 0; slot < 5; slot++) {
-        let rarity: Rarity = "C";
-        if (grade === "normal") {
-            if (slot < 3) rarity = rollRarity([["C", 0.80], ["R", 0.16], ["SR", 0.032], ["?R", 0.008]]);
-            else if (slot === 3) rarity = rollRarity([["C", 0.48], ["R", 0.40], ["SR", 0.10], ["?R", 0.02]]);
-            else rarity = rollRarity([["R", 0.72], ["SR", 0.22], ["?R", 0.06]]);
-        } else if (grade === "R") {
-            if (slot < 4) rarity = rollRarity([["C", 0.45], ["R", 0.42], ["SR", 0.10], ["?R", 0.03]]);
-            else rarity = rollRarity([["R", 0.65], ["SR", 0.27], ["?R", 0.08]]);
-        } else if (grade === "SR") {
-            if (slot < 4) rarity = rollRarity([["C", 0.30], ["R", 0.45], ["SR", 0.20], ["?R", 0.05]]);
-            else rarity = rollRarity([["SR", 0.82], ["?R", 0.18]]);
-        } else {
-            if (slot < 4) rarity = rollRarity([["R", 0.55], ["SR", 0.35], ["?R", 0.10]]);
-            else rarity = "?R";
-        }
-        const id = pickFishIdFromPack(packId, rarity);
-        if (id) pickedIds.push(id);
-    }
-    return pickedIds;
-}
 
 export const packScene: Scene = {
     enter(container: HTMLElement, changeScene): void {
@@ -241,17 +60,16 @@ export const packScene: Scene = {
             changeScene("menuScene");
         });
 
+        const audio = createPackAudio();
+        const stopBackdrop = startMenuBackdropLoop(root, q<HTMLCanvasElement>("#pkMenuBgCanvas"));
+        const vfx = createPackVfx(root, q<HTMLCanvasElement>("#pkVfxCanvas"));
+
         let selectedIdx = 0;
         let selectedGrade: PackRarity = "normal";
-        let muted = false;
-        let pendingConfirm: { mode: "single" | "ten" } | null = null;
+        let pendingConfirm: { mode: OpenMode } | null = null;
         let openingSession: OpeningSession | null = null;
-        let resultFilter: "all" | "rare" | "high" | "new" = "all";
+        let resultFilter: ResultFilter = "all";
         let isConsuming = false;
-        let svgUid = 0;
-
-        let bgRafId = 0;
-        let vfxRafId = 0;
         let ringRafId = 0;
         const activeTimers: number[] = [];
 
@@ -270,762 +88,6 @@ export const packScene: Scene = {
                 const id = activeTimers.pop();
                 if (id !== undefined) window.clearTimeout(id);
             }
-        }
-
-        // ================= AUDIO SFX =================
-        let audioCtx: AudioContext | null = null;
-        function ensureAudio(): AudioContext | null {
-            if (muted) return null;
-            if (!audioCtx) {
-                const AudioCtor = window.AudioContext
-                    ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-                if (AudioCtor) audioCtx = new AudioCtor();
-            }
-            if (audioCtx && audioCtx.state === "suspended") {
-                void audioCtx.resume().catch(() => {});
-            }
-            return audioCtx;
-        }
-
-        function playTone(
-            freq: number,
-            dur: number,
-            type: OscillatorType = "sine",
-            vol = 0.08,
-            delay = 0,
-        ): void {
-            const ctx = ensureAudio();
-            if (!ctx) return;
-            const now = ctx.currentTime + delay;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = type;
-            osc.frequency.setValueAtTime(freq, now);
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.exponentialRampToValueAtTime(vol, now + 0.014);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now);
-            osc.stop(now + dur + 0.02);
-        }
-
-        function playClickSfx(): void { playTone(760, 0.05, "triangle", 0.055); }
-        function playTickSfx(): void { playTone(1040, 0.025, "sine", 0.035); }
-        function playWhooshSfx(): void {
-            playTone(380, 0.09, "sine", 0.05);
-            playTone(560, 0.08, "triangle", 0.04, 0.03);
-        }
-
-        function playRipStepSfx(progress: number): void {
-            const ctx = ensureAudio();
-            if (!ctx) return;
-            const len = Math.floor(ctx.sampleRate * 0.045);
-            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-            const data = buf.getChannelData(0);
-            for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-            const src = ctx.createBufferSource();
-            src.buffer = buf;
-            const filter = ctx.createBiquadFilter();
-            filter.type = "bandpass";
-            filter.Q.value = 3.2;
-            const baseFreq = 2200 + progress * 2400;
-            filter.frequency.setValueAtTime(baseFreq, ctx.currentTime);
-            filter.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, ctx.currentTime + 0.04);
-            const gain = ctx.createGain();
-            gain.gain.setValueAtTime(0.085, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
-            src.connect(filter);
-            filter.connect(gain);
-            gain.connect(ctx.destination);
-            src.start();
-        }
-
-        function playTearSnapSfx(): void {
-            const ctx = ensureAudio();
-            if (!ctx) return;
-            const len = Math.floor(ctx.sampleRate * 0.14);
-            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-            const data = buf.getChannelData(0);
-            for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
-            const src = ctx.createBufferSource();
-            src.buffer = buf;
-            const filter = ctx.createBiquadFilter();
-            filter.type = "highpass";
-            filter.frequency.setValueAtTime(2800, ctx.currentTime);
-            const gain = ctx.createGain();
-            gain.gain.setValueAtTime(0.2, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
-            src.connect(filter);
-            filter.connect(gain);
-            gain.connect(ctx.destination);
-            src.start();
-            playTone(1320, 0.14, "sine", 0.09, 0);
-            playTone(1760, 0.18, "triangle", 0.07, 0.02);
-        }
-
-        function playBubbleBurstSfx(): void {
-            const ctx = ensureAudio();
-            if (!ctx) return;
-            const freqs = [340, 440, 560, 680, 820, 980, 1180];
-            freqs.forEach((f, idx) => {
-                const start = ctx.currentTime + idx * 0.032 + Math.random() * 0.015;
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = "sine";
-                osc.frequency.setValueAtTime(f * 0.85, start);
-                osc.frequency.exponentialRampToValueAtTime(f * 1.65, start + 0.07);
-                gain.gain.setValueAtTime(0.0001, start);
-                gain.gain.exponentialRampToValueAtTime(0.055, start + 0.014);
-                gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.08);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(start);
-                osc.stop(start + 0.09);
-            });
-        }
-
-        function playTearSfx(maxRank: number): void {
-            const chord = maxRank >= 4 ? [523, 659, 784, 1046, 1318, 1568] : [523, 659, 784, 1046];
-            chord.forEach((f, i) => playTone(f, 0.36, "triangle", 0.09, i * 0.045));
-        }
-
-        function playRevealSfx(rarity: Rarity): void {
-            if (rarity === "?R" || rarity === "!R") {
-                [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => playTone(f, 0.3, "sine", 0.09, i * 0.045));
-            } else if (rarity === "SR") {
-                [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.28, "triangle", 0.09, i * 0.05));
-            } else if (rarity === "R") {
-                playTone(587, 0.16, "triangle", 0.08, 0);
-                playTone(880, 0.22, "triangle", 0.08, 0.07);
-            } else {
-                playTone(523, 0.09, "sine", 0.05, 0);
-            }
-        }
-
-        // ================= MENU-MATCHED UNDERWATER TANK BACKGROUND =================
-        const menuBgCanvas = q<HTMLCanvasElement>("#pkMenuBgCanvas");
-        const menuBgCtx = menuBgCanvas.getContext("2d");
-
-        function startMenuBackdropLoop(): void {
-            if (!menuBgCtx) return;
-            const ctx = menuBgCtx;
-            let width = 0;
-            let height = 0;
-            let lastTime = performance.now();
-            let elapsedTotal = 0;
-
-            const bgBubbles = Array.from({ length: 22 }, () => ({
-                x: Math.random(),
-                y: Math.random(),
-                r: 1.4 + Math.random() * 3.8,
-                vy: 0.02 + Math.random() * 0.04,
-                wobble: Math.random() * Math.PI * 2,
-                wobbleAmp: 0.002 + Math.random() * 0.005,
-            }));
-            const bgMotes = Array.from({ length: 34 }, () => ({
-                x: Math.random(),
-                y: Math.random(),
-                r: 0.9 + Math.random() * 2.1,
-                vx: (Math.random() - 0.5) * 0.008,
-                vy: -0.003 - Math.random() * 0.007,
-                phase: Math.random() * Math.PI * 2,
-            }));
-
-            function resizeBg(): void {
-                const rect = root!.getBoundingClientRect();
-                width = Math.max(1, rect.width);
-                height = Math.max(1, rect.height);
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                menuBgCanvas.width = Math.round(width * dpr);
-                menuBgCanvas.height = Math.round(height * dpr);
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            }
-            resizeBg();
-
-            function drawBg(now: number): void {
-                if (!root!.isConnected) return;
-                const rect = root!.getBoundingClientRect();
-                if (rect.width > 0 && rect.height > 0 && (Math.abs(rect.width - width) > 2 || Math.abs(rect.height - height) > 2)) {
-                    resizeBg();
-                }
-
-                const dt = Math.min((now - lastTime) / 1000, 0.05);
-                lastTime = now;
-                elapsedTotal += dt;
-                const t = elapsedTotal;
-
-                // 1. Luminous tank water gradient (matches menuScene)
-                const waterGrad = ctx.createLinearGradient(0, 0, 0, height);
-                waterGrad.addColorStop(0, "#2b9eb3");
-                waterGrad.addColorStop(0.45, "#14617a");
-                waterGrad.addColorStop(1, "#093145");
-                ctx.fillStyle = waterGrad;
-                ctx.fillRect(0, 0, width, height);
-
-                // 2. Snell's window glow, surface caustic ribbons, and diagonal god rays
-                const sunOriginX = width * 0.62;
-                const surfaceGlow = ctx.createRadialGradient(
-                    sunOriginX, -height * 0.08, 10,
-                    sunOriginX, height * 0.04, width * 0.65,
-                );
-                surfaceGlow.addColorStop(0, "rgba(240, 253, 255, 0.9)");
-                surfaceGlow.addColorStop(0.35, "rgba(255, 251, 235, 0.17)");
-                surfaceGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-
-                ctx.save();
-                ctx.globalCompositeOperation = "screen";
-                ctx.fillStyle = surfaceGlow;
-                ctx.fillRect(0, 0, width, height * 0.65);
-
-                for (let r = 0; r < 3; r++) {
-                    ctx.beginPath();
-                    const yBase = height * (0.024 + r * 0.025);
-                    ctx.moveTo(0, 0);
-                    for (let x = 0; x <= width + 16; x += 16) {
-                        const wave =
-                            Math.sin(x * 0.015 + t * (1.2 + r * 0.35) + r * 2) * (5 + r * 2) +
-                            Math.cos(x * 0.028 - t * 0.9) * 3;
-                        ctx.lineTo(x, yBase + wave);
-                    }
-                    ctx.lineTo(width, 0);
-                    ctx.closePath();
-                    ctx.fillStyle = "rgba(240, 253, 255, 0.92)";
-                    ctx.globalAlpha = (0.27 - r * 0.08) * 1.05;
-                    ctx.fill();
-                }
-
-                const rayCount = 7;
-                for (let i = 0; i < rayCount; i++) {
-                    const frac = i / (rayCount - 1);
-                    const topX = width * (0.14 + frac * 0.78) + Math.sin(t * 0.42 + i * 1.3) * 20;
-                    const spreadAngle = (frac - 0.52) * 0.48 - 0.16;
-                    const topW = width * (0.028 + (i % 3) * 0.015);
-                    const botW = topW * (2.6 + (i % 2) * 0.9);
-                    const rayLen = height * (0.78 + (i % 3) * 0.14);
-                    const botX = topX + Math.sin(spreadAngle) * rayLen;
-
-                    const shimmer = 0.55 + 0.45 * Math.sin(t * 0.75 + i * 1.9);
-                    const rayGrad = ctx.createLinearGradient(topX, 0, botX, rayLen);
-                    rayGrad.addColorStop(0, i % 2 === 0 ? "rgba(255, 251, 235, 0.17)" : "rgba(207, 250, 254, 0.19)");
-                    rayGrad.addColorStop(0.55, "rgba(207, 250, 254, 0.15)");
-                    rayGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-
-                    ctx.fillStyle = rayGrad;
-                    ctx.globalAlpha = shimmer * 1.05;
-                    ctx.beginPath();
-                    ctx.moveTo(topX - topW * 0.5, -10);
-                    ctx.lineTo(topX + topW * 0.5, -10);
-                    ctx.lineTo(botX + botW * 0.5, rayLen);
-                    ctx.lineTo(botX - botW * 0.5, rayLen);
-                    ctx.closePath();
-                    ctx.fill();
-                }
-                ctx.restore();
-
-                // 3. Soft tank floor contour, swaying aquatic plants, and glass sheen
-                ctx.save();
-                ctx.fillStyle = "#0b384c";
-                ctx.globalAlpha = 0.58;
-                ctx.beginPath();
-                ctx.moveTo(0, height);
-                ctx.quadraticCurveTo(width * 0.48, height * 0.92, width, height * 0.96);
-                ctx.lineTo(width, height);
-                ctx.closePath();
-                ctx.fill();
-
-                ctx.strokeStyle = "#0d4a5e";
-                ctx.lineWidth = Math.max(2.5, width * 0.003);
-                ctx.lineCap = "round";
-                [0.06, 0.1, 0.84, 0.89, 0.94].forEach((px, idx) => {
-                    const x = px * width;
-                    const plantH = height * (0.18 + (idx % 3) * 0.07);
-                    const sway = Math.sin(t * 1.35 + idx * 1.15) * 10;
-                    ctx.beginPath();
-                    ctx.moveTo(x, height + 2);
-                    ctx.quadraticCurveTo(x + sway * 0.4, height - plantH * 0.55, x + sway, height - plantH);
-                    ctx.stroke();
-                });
-
-                ctx.globalCompositeOperation = "screen";
-                const glassGrad = ctx.createLinearGradient(width * 0.86, 0, width * 0.96, height);
-                glassGrad.addColorStop(0, "rgba(255, 255, 255, 0.09)");
-                glassGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.02)");
-                glassGrad.addColorStop(1, "rgba(255, 255, 255, 0.07)");
-                ctx.fillStyle = glassGrad;
-                ctx.globalAlpha = 1;
-                ctx.beginPath();
-                ctx.moveTo(width * 0.88, 0);
-                ctx.lineTo(width * 0.93, 0);
-                ctx.lineTo(width * 0.84, height);
-                ctx.lineTo(width * 0.79, height);
-                ctx.closePath();
-                ctx.fill();
-                ctx.restore();
-
-                // 4. Floating luminous motes
-                ctx.save();
-                ctx.globalCompositeOperation = "screen";
-                for (const mote of bgMotes) {
-                    mote.x += mote.vx * dt;
-                    mote.y += mote.vy * dt;
-                    if (mote.y < -0.02) { mote.y = 1.02; mote.x = Math.random(); }
-                    if (mote.x < -0.02) mote.x = 1.02;
-                    if (mote.x > 1.02) mote.x = -0.02;
-                    const pulse = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.8 + mote.phase));
-                    ctx.globalAlpha = pulse;
-                    ctx.fillStyle = mote.phase > Math.PI ? "#fde68a" : "#e0f2fe";
-                    ctx.beginPath();
-                    ctx.arc(mote.x * width, mote.y * height, mote.r, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-                ctx.restore();
-
-                // 5. Rising translucent ambient bubbles
-                ctx.save();
-                for (const b of bgBubbles) {
-                    b.y -= b.vy * dt;
-                    b.wobble += dt * 2.2;
-                    if (b.y < -0.03) { b.y = 1.03; b.x = Math.random(); }
-                    const bx = (b.x + Math.sin(b.wobble) * b.wobbleAmp) * width;
-                    const by = b.y * height;
-                    ctx.strokeStyle = "rgba(224, 247, 255, 0.42)";
-                    ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-                    ctx.stroke();
-
-                    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
-                    ctx.beginPath();
-                    ctx.arc(bx - b.r * 0.3, by - b.r * 0.3, Math.max(0.6, b.r * 0.28), 0, Math.PI * 2);
-                    ctx.fill();
-                }
-                ctx.restore();
-
-                bgRafId = requestAnimationFrame(drawBg);
-            }
-            bgRafId = requestAnimationFrame(drawBg);
-        }
-
-        // ================= 60FPS CANVAS VFX ENGINE =================
-        const vfxCanvas = q<HTMLCanvasElement>("#pkVfxCanvas");
-        const vfxCtx = vfxCanvas.getContext("2d");
-        const vfxParticles: VfxParticle[] = [];
-        const vfxRings: VfxRing[] = [];
-
-        function resizeVfxCanvas(): void {
-            if (!vfxCtx) return;
-            const rect = root!.getBoundingClientRect();
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            if (rect.width > 0 && rect.height > 0) {
-                vfxCanvas.width = Math.round(rect.width * dpr);
-                vfxCanvas.height = Math.round(rect.height * dpr);
-                vfxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            }
-        }
-
-        function emitCutSparks(
-            clientX: number,
-            clientY: number,
-            count = 6,
-            maxRank = 1,
-            dir: "ltr" | "rtl" = "ltr",
-        ): void {
-            const rect = root!.getBoundingClientRect();
-            const x = clientX - rect.left;
-            const y = clientY - rect.top;
-            const accent = maxRank >= 4 ? "#f0abfc" : maxRank >= 3 ? "#fde047" : "#7dd3fc";
-            const dirSign = dir === "rtl" ? 1 : -1;
-            for (let i = 0; i < count; i++) {
-                const spreadY = (Math.random() - 0.5) * 4.2;
-                const spdX = dirSign * (1.4 + Math.random() * 4.5) + (Math.random() - 0.5) * 1.8;
-                vfxParticles.push({
-                    x, y,
-                    vx: spdX,
-                    vy: spreadY - 1.2,
-                    size: 1.8 + Math.random() * 3.2,
-                    color: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? accent : "#e2e8f0",
-                    life: 1,
-                    decay: 0.036 + Math.random() * 0.028,
-                    shape: i % 2 === 0 ? "diamond" : "spark",
-                });
-            }
-            for (let b = 0; b < 2; b++) {
-                vfxParticles.push({
-                    x: x + (Math.random() - 0.5) * 10,
-                    y: y + (Math.random() - 0.5) * 6,
-                    vx: (Math.random() - 0.5) * 1.4,
-                    vy: -1.1 - Math.random() * 2.0,
-                    size: 2.5 + Math.random() * 4.2,
-                    color: "#e0f7ff",
-                    tint: accent,
-                    life: 1,
-                    decay: 0.013 + Math.random() * 0.008,
-                    wobble: Math.random() * Math.PI * 2,
-                    wobbleSpeed: 0.1 + Math.random() * 0.08,
-                    shape: "bubble",
-                });
-            }
-        }
-
-        function emitBubbleBurst(
-            packRect: DOMRect,
-            maxRank = 1,
-            count = 46,
-            spreadFullScreen = false,
-        ): void {
-            const rect = root!.getBoundingClientRect();
-            const leftX = packRect.left - rect.left;
-            const width = packRect.width;
-            const slitY = packRect.top - rect.top + packRect.height * 0.18;
-            const tint = maxRank >= 4 ? "#f0abfc" : maxRank >= 3 ? "#fef08a" : "#7dd3fc";
-
-            for (let i = 0; i < count; i++) {
-                const fromSlit = !spreadFullScreen || i < count * 0.72;
-                const t = Math.random();
-                const x = fromSlit
-                    ? leftX + width * (0.04 + t * 0.92) + (Math.random() - 0.5) * 26
-                    : Math.random() * rect.width;
-                const y = fromSlit
-                    ? slitY + (Math.random() - 0.5) * 18
-                    : rect.height * (0.55 + Math.random() * 0.48);
-                const radius = fromSlit
-                    ? 3.2 + Math.pow(Math.random(), 1.35) * 15.5
-                    : 3.0 + Math.random() * 11.0;
-                const vx = fromSlit
-                    ? (t - 0.5) * 6.4 + (Math.random() - 0.5) * 2.2
-                    : (Math.random() - 0.5) * 1.8;
-                const vy = fromSlit
-                    ? -1.8 - Math.random() * 6.8
-                    : -1.6 - Math.random() * 3.8;
-
-                vfxParticles.push({
-                    x, y, vx, vy,
-                    size: radius,
-                    color: "#e0f7ff",
-                    tint: i % 3 === 0 ? tint : "#bae6fd",
-                    life: 1,
-                    decay: 0.0065 + Math.random() * 0.0065,
-                    wobble: Math.random() * Math.PI * 2,
-                    wobbleSpeed: 0.08 + Math.random() * 0.09,
-                    shape: "bubble",
-                });
-            }
-        }
-
-        function emitSlitLineBurst(packRect: DOMRect, maxRank = 1): void {
-            const rect = root!.getBoundingClientRect();
-            const leftX = packRect.left - rect.left;
-            const width = packRect.width;
-            const y = packRect.top - rect.top + packRect.height * 0.18;
-            const palette = maxRank >= 4
-                ? ["#ffffff", "#f0abfc", "#38bdf8", "#fde047"]
-                : maxRank >= 3
-                ? ["#ffffff", "#fef08a", "#fbbf24"]
-                : ["#ffffff", "#e0f2fe", "#7dd3fc"];
-            for (let i = 0; i < 42; i++) {
-                const t = i / 41;
-                vfxParticles.push({
-                    x: leftX + width * t,
-                    y: y + (Math.random() - 0.5) * 4,
-                    vx: (t - 0.5) * 5.2 + (Math.random() - 0.5) * 1.6,
-                    vy: -1.6 - Math.random() * 5.4,
-                    size: 2.2 + Math.random() * 4.2,
-                    color: palette[i % palette.length],
-                    life: 1,
-                    decay: 0.022 + Math.random() * 0.018,
-                    shape: i % 2 === 0 ? "star" : "diamond",
-                });
-            }
-        }
-
-        function emitBurstExplosion(tier: Rarity): void {
-            const rect = root!.getBoundingClientRect();
-            const cx = rect.width * 0.5;
-            const cy = rect.height * 0.46;
-            const palette = tier === "?R" || tier === "!R"
-                ? ["#f472b6", "#38bdf8", "#fde047", "#c084fc", "#ffffff"]
-                : tier === "SR"
-                ? ["#fef08a", "#fbbf24", "#f59e0b", "#ffffff"]
-                : tier === "R"
-                ? ["#6ee7b7", "#34d399", "#ffffff"]
-                : ["#bae6fd", "#38bdf8", "#ffffff"];
-
-            vfxRings.push({ x: cx, y: cy, r: 24, maxR: Math.max(rect.width, rect.height) * 0.55, color: palette[0], life: 1 });
-            if (tier === "SR" || tier === "?R" || tier === "!R") {
-                vfxRings.push({ x: cx, y: cy, r: 8, maxR: Math.max(rect.width, rect.height) * 0.7, color: palette[1], life: 1 });
-            }
-
-            const num = tier === "?R" || tier === "!R" ? 85 : tier === "SR" ? 65 : tier === "R" ? 32 : 20;
-            for (let i = 0; i < num; i++) {
-                const ang = Math.random() * Math.PI * 2;
-                const spd = 3 + Math.random() * (tier === "?R" || tier === "!R" || tier === "SR" ? 11 : 6.5);
-                vfxParticles.push({
-                    x: cx, y: cy,
-                    vx: Math.cos(ang) * spd,
-                    vy: Math.sin(ang) * spd,
-                    size: 2.5 + Math.random() * 5,
-                    color: palette[i % palette.length],
-                    life: 1,
-                    decay: 0.014 + Math.random() * 0.016,
-                    shape: i % 3 === 0 ? "diamond" : "star",
-                });
-            }
-        }
-
-        function startVfxLoop(): void {
-            if (!vfxCtx) return;
-            const ctx = vfxCtx;
-            resizeVfxCanvas();
-            function frame(): void {
-                if (!root!.isConnected) return;
-                const w = vfxCanvas.clientWidth;
-                const h = vfxCanvas.clientHeight;
-                if (w > 0 && h > 0 && Math.abs(vfxCanvas.width - Math.round(w * Math.min(window.devicePixelRatio || 1, 2))) > 4) {
-                    resizeVfxCanvas();
-                }
-                ctx.clearRect(0, 0, w, h);
-
-                if (root!.classList.contains("is-gacha-mode") && Math.random() < 0.25 && vfxParticles.length < 120) {
-                    vfxParticles.push({
-                        x: Math.random() * w,
-                        y: h + 10,
-                        vx: (Math.random() - 0.5) * 0.5,
-                        vy: -0.6 - Math.random() * 1.1,
-                        size: 2 + Math.random() * 3.5,
-                        color: "rgba(255,255,255,0.85)",
-                        life: 1,
-                        decay: 0.005,
-                        shape: "diamond",
-                    });
-                }
-
-                for (let i = vfxRings.length - 1; i >= 0; i--) {
-                    const rg = vfxRings[i];
-                    rg.r += (rg.maxR - rg.r) * 0.11;
-                    rg.life -= 0.032;
-                    if (rg.life <= 0) { vfxRings.splice(i, 1); continue; }
-                    ctx.save();
-                    ctx.globalAlpha = rg.life * 0.75;
-                    ctx.strokeStyle = rg.color;
-                    ctx.lineWidth = 5 * rg.life;
-                    ctx.beginPath();
-                    ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.restore();
-                }
-
-                for (let i = vfxParticles.length - 1; i >= 0; i--) {
-                    const p = vfxParticles[i];
-                    if (p.shape === "bubble") {
-                        p.wobble = (p.wobble ?? 0) + (p.wobbleSpeed ?? 0.09);
-                        p.vx *= 0.965;
-                        p.vy = p.vy * 0.975 - 0.085;
-                        p.x += p.vx + Math.sin(p.wobble) * 0.85;
-                        p.y += p.vy;
-                    } else {
-                        p.x += p.vx;
-                        p.y += p.vy;
-                        if (p.shape === "spark") p.vy += 0.16;
-                        else { p.vx *= 0.97; p.vy *= 0.97; }
-                    }
-                    p.life -= p.decay;
-                    if (p.life <= 0 || (p.shape === "bubble" && p.y < -30)) {
-                        vfxParticles.splice(i, 1);
-                        continue;
-                    }
-
-                    ctx.save();
-                    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
-                    ctx.translate(p.x, p.y);
-                    if (p.shape === "bubble") {
-                        const r = p.size;
-                        const fillGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
-                        fillGrad.addColorStop(0, "rgba(255, 255, 255, 0.42)");
-                        fillGrad.addColorStop(0.55, "rgba(186, 230, 253, 0.14)");
-                        fillGrad.addColorStop(1, "rgba(224, 247, 255, 0.36)");
-                        ctx.fillStyle = fillGrad;
-                        ctx.beginPath();
-                        ctx.arc(0, 0, r, 0, Math.PI * 2);
-                        ctx.fill();
-
-                        ctx.strokeStyle = p.tint ?? "rgba(224, 247, 255, 0.85)";
-                        ctx.lineWidth = Math.max(1, r * 0.13);
-                        ctx.stroke();
-
-                        ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
-                        ctx.beginPath();
-                        ctx.ellipse(-r * 0.34, -r * 0.34, Math.max(0.9, r * 0.28), Math.max(0.6, r * 0.17), -Math.PI / 4, 0, Math.PI * 2);
-                        ctx.fill();
-
-                        ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
-                        ctx.beginPath();
-                        ctx.arc(r * 0.32, r * 0.34, Math.max(0.5, r * 0.1), 0, Math.PI * 2);
-                        ctx.fill();
-                    } else if (p.shape === "diamond") {
-                        ctx.fillStyle = p.color;
-                        ctx.rotate(Math.PI / 4);
-                        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
-                    } else if (p.shape === "star") {
-                        ctx.fillStyle = p.color;
-                        ctx.beginPath();
-                        const r1 = p.size;
-                        const r2 = p.size * 0.35;
-                        for (let k = 0; k < 8; k++) {
-                            const rad = k % 2 === 0 ? r1 : r2;
-                            const a = (k * Math.PI) / 4;
-                            if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-                            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-                        }
-                        ctx.closePath();
-                        ctx.fill();
-                    } else {
-                        ctx.fillStyle = p.color;
-                        ctx.beginPath();
-                        ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                    ctx.restore();
-                }
-
-                vfxRafId = requestAnimationFrame(frame);
-            }
-            vfxRafId = requestAnimationFrame(frame);
-        }
-
-        // ================= BOOSTER PACK ARTWORKS & SHARED CARD RENDERING =================
-        function buildPackCoverSvg(pack: PackMeta): string {
-            const uid = ++svgUid;
-            if (pack.packId === "pack02") {
-                return `<svg class="pk-foil-art-svg" viewBox="0 0 200 280" preserveAspectRatio="xMidYMid slice">
-                    <defs>
-                        <radialGradient id="pbg${uid}" cx="50%" cy="35%" r="70%"><stop offset="0%" stop-color="#a7f3d0"/><stop offset="48%" stop-color="#0d9488"/><stop offset="100%" stop-color="#042f2e"/></radialGradient>
-                        <linearGradient id="pfish${uid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="#6ee7b7"/><stop offset="100%" stop-color="#047857"/></linearGradient>
-                    </defs>
-                    <rect width="200" height="280" fill="url(#pbg${uid})"/>
-                    <polygon points="30,0 75,0 130,280 70,280" fill="rgba(255,255,255,0.14)"/>
-                    <polygon points="110,0 150,0 190,280 155,280" fill="rgba(167,243,208,0.16)"/>
-                    <circle cx="100" cy="130" r="68" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
-                    <path d="M12 182 Q65 152 105 178 T192 168" fill="none" stroke="#a7f3d0" stroke-width="5" opacity="0.7"/>
-                    <path d="M35 155 C62 96, 134 86, 168 124 C144 166, 78 178, 35 155 Z" fill="url(#pfish${uid})" stroke="#022c22" stroke-width="3"/>
-                    <path d="M40 152 L14 134 L25 156 L16 178 Z" fill="#6ee7b7" stroke="#022c22" stroke-width="2.5"/>
-                    <path d="M84 102 C102 74, 126 78, 124 104 Z" fill="#a7f3d0" stroke="#022c22" stroke-width="2"/>
-                    <circle cx="144" cy="122" r="6" fill="#fff"/><circle cx="146" cy="122" r="3" fill="#022c22"/>
-                    <circle cx="52" cy="76" r="5" fill="#fff" opacity="0.8"/><circle cx="152" cy="84" r="3.5" fill="#fef08a"/>
-                </svg>`;
-            }
-            if (pack.packId === "pack03") {
-                return `<svg class="pk-foil-art-svg" viewBox="0 0 200 280" preserveAspectRatio="xMidYMid slice">
-                    <defs>
-                        <radialGradient id="pbg${uid}" cx="50%" cy="38%" r="72%"><stop offset="0%" stop-color="#818cf8"/><stop offset="45%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="#030712"/></radialGradient>
-                        <linearGradient id="pfish${uid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f0abfc"/><stop offset="50%" stop-color="#6366f1"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>
-                    </defs>
-                    <rect width="200" height="280" fill="url(#pbg${uid})"/>
-                    <circle cx="100" cy="126" r="74" fill="rgba(192,132,252,0.18)" stroke="rgba(196,181,253,0.42)" stroke-width="2"/>
-                    <path d="M100 54 C132 76, 136 128, 100 158 C64 128, 68 76, 100 54 Z" fill="url(#pfish${uid})" stroke="#090d26" stroke-width="3"/>
-                    <path d="M84 148 Q64 186 48 214 M94 154 Q84 196 76 226 M106 154 Q116 196 124 226 M116 148 Q136 186 152 214" fill="none" stroke="#c4b5fd" stroke-width="5" stroke-linecap="round"/>
-                    <circle cx="88" cy="118" r="7" fill="#fef08a"/><circle cx="112" cy="118" r="7" fill="#fef08a"/>
-                    <circle cx="88" cy="118" r="3" fill="#090d26"/><circle cx="112" cy="118" r="3" fill="#090d26"/>
-                    <circle cx="36" cy="82" r="5" fill="#fef08a"/><circle cx="164" cy="96" r="4" fill="#38bdf8"/><circle cx="152" cy="172" r="6" fill="#f0abfc" opacity="0.7"/>
-                </svg>`;
-            }
-            if (pack.packId === "pack04") {
-                return `<svg class="pk-foil-art-svg" viewBox="0 0 200 280" preserveAspectRatio="xMidYMid slice">
-                    <defs>
-                        <radialGradient id="pbg${uid}" cx="50%" cy="32%" r="72%"><stop offset="0%" stop-color="#fda4af"/><stop offset="48%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#075985"/></radialGradient>
-                        <linearGradient id="pfish${uid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/></linearGradient>
-                    </defs>
-                    <rect width="200" height="280" fill="url(#pbg${uid})"/>
-                    <path d="M24 230 L24 166 M24 190 L8 172 M176 230 L176 158 M176 184 L192 164" stroke="#fb7185" stroke-width="10" stroke-linecap="round"/>
-                    <circle cx="100" cy="128" r="68" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
-                    <path d="M28 144 C56 88, 138 86, 174 134 C146 174, 68 178, 28 144 Z" fill="url(#pfish${uid})" stroke="#082f49" stroke-width="3"/>
-                    <path d="M32 142 L8 118 L18 144 L10 168 Z" fill="#38bdf8" stroke="#082f49" stroke-width="2.5"/>
-                    <circle cx="90" cy="118" r="4" fill="#fff"/><circle cx="106" cy="114" r="3.5" fill="#fff"/><circle cx="118" cy="126" r="4" fill="#fff"/>
-                    <circle cx="152" cy="130" r="6" fill="#fff"/><circle cx="154" cy="130" r="3" fill="#082f49"/>
-                </svg>`;
-            }
-            if (pack.packId === "pack05") {
-                return `<svg class="pk-foil-art-svg" viewBox="0 0 200 280" preserveAspectRatio="xMidYMid slice">
-                    <defs>
-                        <radialGradient id="pbg${uid}" cx="50%" cy="35%" r="72%"><stop offset="0%" stop-color="#fef08a"/><stop offset="42%" stop-color="#dc2626"/><stop offset="100%" stop-color="#0f172a"/></radialGradient>
-                        <linearGradient id="pfish${uid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="48%" stop-color="#f97316"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient>
-                    </defs>
-                    <rect width="200" height="280" fill="url(#pbg${uid})"/>
-                    <polygon points="100,48 164,84 152,174 100,208 48,174 36,84" fill="rgba(15,23,42,0.45)" stroke="#fde047" stroke-width="3"/>
-                    <path d="M30 144 C64 88, 144 92, 174 134 L148 144 L168 160 C138 178, 66 178, 30 144 Z" fill="url(#pfish${uid})" stroke="#1e293b" stroke-width="3"/>
-                    <path d="M84 102 L106 64 L118 102 Z" fill="#fef08a" stroke="#1e293b" stroke-width="2.5"/>
-                    <circle cx="144" cy="124" r="6" fill="#fef08a"/><circle cx="146" cy="124" r="3" fill="#0f172a"/>
-                </svg>`;
-            }
-            return `<svg class="pk-foil-art-svg" viewBox="0 0 200 280" preserveAspectRatio="xMidYMid slice">
-                <defs>
-                    <radialGradient id="pbg${uid}" cx="50%" cy="30%" r="75%"><stop offset="0%" stop-color="#bae6fd"/><stop offset="44%" stop-color="#0284c7"/><stop offset="100%" stop-color="#0c1d4a"/></radialGradient>
-                    <linearGradient id="pfish${uid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="42%" stop-color="#7cf3ff"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient>
-                </defs>
-                <rect width="200" height="280" fill="url(#pbg${uid})"/>
-                <polygon points="20,0 74,0 132,280 62,280" fill="rgba(255,255,255,0.16)"/>
-                <polygon points="108,0 154,0 198,280 156,280" fill="rgba(124,243,255,0.18)"/>
-                <circle cx="100" cy="128" r="70" fill="rgba(255,255,255,0.12)" stroke="rgba(186,230,253,0.55)" stroke-width="2.5"/>
-                <path d="M26 146 C58 92, 132 88, 168 122 L192 114 L166 134 C138 172, 66 178, 26 146 Z" fill="url(#pfish${uid})" stroke="#082f49" stroke-width="3"/>
-                <path d="M30 144 L6 116 L18 144 L8 174 Z" fill="#7cf3ff" stroke="#082f49" stroke-width="2.5"/>
-                <path d="M74 102 C92 64, 128 66, 134 104 Z" fill="#e0f2fe" stroke="#082f49" stroke-width="2.5"/>
-                <circle cx="146" cy="122" r="6" fill="#ffffff"/><circle cx="148" cy="122" r="3" fill="#082f49"/>
-                <path d="M44 74 L48 82 L56 83 L50 88 L51 96 L44 92 L37 96 L38 88 L32 83 L40 82 Z" fill="#fef08a"/>
-                <circle cx="158" cy="78" r="4" fill="#ffffff" opacity="0.85"/>
-            </svg>`;
-        }
-
-        function renderFoilPackHtml(pack: PackMeta, subText = "5 CARDS"): string {
-            return `
-                <div class="pk-foil-pack" style="--pack-bg:${pack.bg}; --pack-glow:${pack.glow};">
-                    <div class="pk-foil-shell">
-                        <div class="pk-crimp-bar is-top"></div>
-                        <div class="pk-foil-gloss"></div>
-                        <div class="pk-foil-art-layer">
-                            ${buildPackCoverSvg(pack)}
-                            <div class="pk-pack-header-strip">${escapeHtml(HABITAT_LABELS[pack.habitat])}</div>
-                            <div class="pk-pack-title-plate">
-                                <div class="pk-pack-title-main">${escapeHtml(pack.packName)}</div>
-                                <div class="pk-pack-title-sub">${escapeHtml(subText)}</div>
-                            </div>
-                        </div>
-                        <div class="pk-crimp-bar is-bottom"></div>
-                    </div>
-                </div>
-            `;
-        }
-
-        function renderDrawnCardHtml(card: DrawnCard, interactive = true): string {
-            const rarity = card.fish.currentRarity;
-            const rClass = rarity === "?R" || rarity === "!R"
-                ? "rarity-exr"
-                : `rarity-${rarity.toLowerCase()}`;
-            return `
-                <div class="pk-tcg-card ${rClass} ${interactive ? "is-interactive" : ""}">
-                    ${renderFishCardHtml(card.fish)}
-                    <div class="pk-tcg-holo"></div>
-                    ${card.isNew ? `<div class="pk-new-badge">NEW</div>` : ""}
-                </div>
-            `;
-        }
-
-        function attachCardTilt(cardEl: HTMLElement): void {
-            cardEl.addEventListener("pointermove", (e) => {
-                const rect = cardEl.getBoundingClientRect();
-                if (rect.width <= 0 || rect.height <= 0) return;
-                const px = (e.clientX - rect.left) / rect.width;
-                const py = (e.clientY - rect.top) / rect.height;
-                cardEl.style.setProperty("--rx", `${((0.5 - py) * 24).toFixed(1)}deg`);
-                cardEl.style.setProperty("--ry", `${((px - 0.5) * 24).toFixed(1)}deg`);
-                cardEl.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
-                cardEl.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
-            });
-            cardEl.addEventListener("pointerleave", () => {
-                cardEl.style.setProperty("--rx", "0deg");
-                cardEl.style.setProperty("--ry", "0deg");
-                cardEl.style.setProperty("--mx", "50%");
-                cardEl.style.setProperty("--my", "50%");
-            });
         }
 
         // ================= VIEW HELPERS =================
@@ -1102,7 +164,7 @@ export const packScene: Scene = {
                 slot.addEventListener("click", () => {
                     const idx = Number(slot.dataset.idx);
                     if (idx !== selectedIdx) {
-                        playClickSfx();
+                        audio.playClick();
                         selectedIdx = idx;
                         renderAllSelect();
                     }
@@ -1114,7 +176,7 @@ export const packScene: Scene = {
             ).join("");
             carouselDotsEl.querySelectorAll<HTMLButtonElement>(".pk-cdot").forEach((dot) => {
                 dot.addEventListener("click", () => {
-                    playClickSfx();
+                    audio.playClick();
                     selectedIdx = Number(dot.dataset.idx);
                     renderAllSelect();
                 });
@@ -1133,7 +195,7 @@ export const packScene: Scene = {
 
             gradePillsEl.querySelectorAll<HTMLButtonElement>(".pk-grade-pill").forEach((btn) => {
                 btn.addEventListener("click", () => {
-                    playClickSfx();
+                    audio.playClick();
                     selectedGrade = btn.dataset.grade as PackRarity;
                     renderAllSelect();
                 });
@@ -1167,7 +229,7 @@ export const packScene: Scene = {
         const confirmModal = q<HTMLElement>("#pkConfirmModal");
         const confirmOkBtn = q<HTMLButtonElement>("#pkConfirmOkBtn");
 
-        function openConfirmModal(mode: "single" | "ten"): void {
+        function openConfirmModal(mode: OpenMode): void {
             const pack = PACK_DEFS[selectedIdx];
             if (getFishIdsByPack(pack.packId).length === 0) return;
             const counts = getPackCounts(pack.packId);
@@ -1197,7 +259,7 @@ export const packScene: Scene = {
         }
 
         q("#pkConfirmCancelBtn").addEventListener("click", () => {
-            playClickSfx();
+            audio.playClick();
             pendingConfirm = null;
             confirmModal.classList.remove("is-open");
         });
@@ -1209,8 +271,8 @@ export const packScene: Scene = {
         });
         confirmOkBtn.addEventListener("click", () => {
             if (!pendingConfirm || isConsuming) return;
-            ensureAudio();
-            playClickSfx();
+            audio.ensure();
+            audio.playClick();
             const { mode } = pendingConfirm;
             pendingConfirm = null;
             confirmModal.classList.remove("is-open");
@@ -1218,7 +280,7 @@ export const packScene: Scene = {
         });
 
         // ================= CONSUME & DRAW VIA SHARED SAVE API =================
-        function consumeAndOpen(mode: "single" | "ten"): void {
+        function consumeAndOpen(mode: OpenMode): void {
             if (isConsuming) return;
             const pack = PACK_DEFS[selectedIdx];
             if (getFishIdsByPack(pack.packId).length === 0) return;
@@ -1296,6 +358,7 @@ export const packScene: Scene = {
                     pack,
                     mode,
                     gradeLabel: mode === "single" ? GRADE_META[usedGrades[0]].full : "10連プレミアム開封",
+                    hasRainbowCutBubbles: maxRank >= 4 && Math.random() < 0.2,
                     cards: drawn,
                     revealCards,
                     revealIdx: 0,
@@ -1321,6 +384,55 @@ export const packScene: Scene = {
         let ringDragMoved = 0;
         let ringLastFrontIdx = 0;
         let ringItems: HTMLElement[] = [];
+
+        function getFrontRingIndex(): number {
+            const step = (Math.PI * 2) / RING_COUNT;
+            const norm = ((-ringAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+            return Math.round(norm / step) % RING_COUNT;
+        }
+
+        function ringLoop(): void {
+            if (!root!.isConnected || !ringViewEl.classList.contains("is-active")) return;
+            if (!ringDragging) {
+                ringAngle += ringVel;
+                ringVel *= 0.93;
+                if (Math.abs(ringVel) < 0.0008) {
+                    const step = (Math.PI * 2) / RING_COUNT;
+                    const snapped = Math.round(ringAngle / step) * step;
+                    ringAngle += (snapped - ringAngle) * 0.14;
+                }
+            }
+
+            const frontIdx = getFrontRingIndex();
+            if (frontIdx !== ringLastFrontIdx) {
+                ringLastFrontIdx = frontIdx;
+                audio.playTick();
+            }
+
+            const stageW = ringStageEl.clientWidth || 960;
+            const radiusX = Math.min(stageW * 0.36, 390);
+            const radiusZ = 240;
+
+            for (let i = 0; i < RING_COUNT; i++) {
+                const theta = ringAngle + (i / RING_COUNT) * Math.PI * 2;
+                const sinT = Math.sin(theta);
+                const cosT = Math.cos(theta);
+                const x = sinT * radiusX;
+                const z = (cosT - 1) * radiusZ;
+                const scale = 0.62 + (cosT + 1) * 0.24;
+                const y = (1 - cosT) * 18 - (i === frontIdx ? 10 : 0);
+                const rotY = -sinT * 28;
+                const opacity = 0.35 + (cosT + 1) * 0.325;
+
+                const el = ringItems[i];
+                el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) scale(${scale.toFixed(3)}) rotateY(${rotY.toFixed(1)}deg)`;
+                el.style.zIndex = String(Math.round((cosT + 1) * 50));
+                el.style.opacity = opacity.toFixed(2);
+                el.classList.toggle("is-front-highlight", i === frontIdx);
+            }
+
+            ringRafId = requestAnimationFrame(ringLoop);
+        }
 
         function startRingStage(): void {
             const s = openingSession;
@@ -1363,53 +475,11 @@ export const packScene: Scene = {
             ringLoop();
         }
 
-        function getFrontRingIndex(): number {
-            const step = (Math.PI * 2) / RING_COUNT;
-            const norm = ((-ringAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-            return Math.round(norm / step) % RING_COUNT;
-        }
-
-        function ringLoop(): void {
-            if (!root!.isConnected || !ringViewEl.classList.contains("is-active")) return;
-            if (!ringDragging) {
-                ringAngle += ringVel;
-                ringVel *= 0.93;
-                if (Math.abs(ringVel) < 0.0008) {
-                    const step = (Math.PI * 2) / RING_COUNT;
-                    const snapped = Math.round(ringAngle / step) * step;
-                    ringAngle += (snapped - ringAngle) * 0.14;
-                }
-            }
-
-            const frontIdx = getFrontRingIndex();
-            if (frontIdx !== ringLastFrontIdx) {
-                ringLastFrontIdx = frontIdx;
-                playTickSfx();
-            }
-
-            const stageW = ringStageEl.clientWidth || 960;
-            const radiusX = Math.min(stageW * 0.36, 390);
-            const radiusZ = 240;
-
-            for (let i = 0; i < RING_COUNT; i++) {
-                const theta = ringAngle + (i / RING_COUNT) * Math.PI * 2;
-                const sinT = Math.sin(theta);
-                const cosT = Math.cos(theta);
-                const x = sinT * radiusX;
-                const z = (cosT - 1) * radiusZ;
-                const scale = 0.62 + (cosT + 1) * 0.24;
-                const y = (1 - cosT) * 18 - (i === frontIdx ? 10 : 0);
-                const rotY = -sinT * 28;
-                const opacity = 0.35 + (cosT + 1) * 0.325;
-
-                const el = ringItems[i];
-                el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) scale(${scale.toFixed(3)}) rotateY(${rotY.toFixed(1)}deg)`;
-                el.style.zIndex = String(Math.round((cosT + 1) * 50));
-                el.style.opacity = opacity.toFixed(2);
-                el.classList.toggle("is-front-highlight", i === frontIdx);
-            }
-
-            ringRafId = requestAnimationFrame(ringLoop);
+        function selectPackFromRing(): void {
+            cancelAnimationFrame(ringRafId);
+            audio.playClick();
+            vfx.emitBurstExplosion("C");
+            startTearStage();
         }
 
         ringViewEl.addEventListener("pointerdown", (e) => {
@@ -1430,18 +500,10 @@ export const packScene: Scene = {
         });
 
         ringViewEl.addEventListener("pointerup", () => { ringDragging = false; });
-
-        function selectPackFromRing(): void {
-            cancelAnimationFrame(ringRafId);
-            playClickSfx();
-            emitBurstExplosion("C");
-            startTearStage();
-        }
-
         q("#pkRingChooseBtn").addEventListener("click", selectPackFromRing);
         q("#pkRingSkipBtn").addEventListener("click", () => {
             cancelAnimationFrame(ringRafId);
-            playClickSfx();
+            audio.playClick();
             showResultSummary();
         });
 
@@ -1461,6 +523,9 @@ export const packScene: Scene = {
         const tearGuideProgressEl = q<HTMLElement>("#pkTearGuideProgress");
         const tearFingerDotEl = q<HTMLElement>("#pkTearFingerDot");
         const tearHintPillEl = q<HTMLElement>("#pkTearHintPill");
+        const promoOverlayEl = q<HTMLElement>("#pkPromoOverlay");
+        const promoSymbolEl = q<HTMLElement>("#pkPromoSymbol");
+        const promoChancesEl = q<HTMLElement>("#pkPromoChances");
 
         let tearProgress = 0;
         let tearLastAudioProgress = 0;
@@ -1487,6 +552,27 @@ export const packScene: Scene = {
             tearPackWrapEl.classList.remove("is-tearing");
         }
 
+        function hidePromotionOverlay(): void {
+            promoOverlayEl.className = "pk-promo-overlay";
+            promoSymbolEl.className = "pk-promo-symbol";
+        }
+
+        function applyTearRarityVisual(tier: number): void {
+            setGachaMode(true, tier);
+            tearInnerStackEl.className = "pk-tear-inner-stack";
+            tearLightCurtainEl.className = "pk-tear-light-curtain";
+            tearSlitLayerEl.className = "pk-tear-slit-layer";
+            if (tier >= 4) {
+                tearInnerStackEl.classList.add("tier-exr");
+                tearLightCurtainEl.classList.add("tier-exr");
+                tearSlitLayerEl.classList.add("tier-exr");
+            } else if (tier >= 3) {
+                tearInnerStackEl.classList.add("tier-sr");
+                tearLightCurtainEl.classList.add("tier-sr");
+                tearSlitLayerEl.classList.add("tier-sr");
+            }
+        }
+
         function startTearStage(): void {
             clearAllTimers();
             const s = openingSession;
@@ -1498,25 +584,14 @@ export const packScene: Scene = {
             tearCompleted = false;
             isPackFlippedBack = false;
 
-            setGachaMode(true, s.maxRank);
+            // Keep neutral water tone until promotion steps reveal the rarity
+            hidePromotionOverlay();
+            applyTearRarityVisual(1);
 
             tearCameraEl.classList.remove("is-zoom-out", "is-pullback");
             tearPackWrapEl.classList.remove("is-tearing", "is-cap-off", "is-opened", "is-ten-mode", "is-flipped-back");
             tearPackWrapEl.style.transform = "";
             if (s.mode === "ten") tearPackWrapEl.classList.add("is-ten-mode");
-
-            tearInnerStackEl.className = "pk-tear-inner-stack";
-            tearLightCurtainEl.className = "pk-tear-light-curtain";
-            tearSlitLayerEl.className = "pk-tear-slit-layer";
-            if (s.maxRank >= 4) {
-                tearInnerStackEl.classList.add("tier-exr");
-                tearLightCurtainEl.classList.add("tier-exr");
-                tearSlitLayerEl.classList.add("tier-exr");
-            } else if (s.maxRank >= 3) {
-                tearInnerStackEl.classList.add("tier-sr");
-                tearLightCurtainEl.classList.add("tier-sr");
-                tearSlitLayerEl.classList.add("tier-sr");
-            }
 
             tearTopCapEl.classList.remove("is-detaching-ltr", "is-detaching-rtl");
             tearTopCapEl.style.transform = "";
@@ -1542,6 +617,65 @@ export const packScene: Scene = {
             switchView("pkTearView");
         }
 
+        function runPromotionSequence(maxRank: number, onFinish: () => void): void {
+            const steps = buildPromotionSteps(maxRank);
+
+            const renderStep = (idx: number): void => {
+                if (!root!.isConnected || !openingSession) return;
+                const step = steps[idx];
+                promoOverlayEl.className = `pk-promo-overlay is-visible tier-${step.tier}`;
+                promoSymbolEl.innerHTML = renderPromotionSymbolHtml(step.symbol, step.tier);
+                promoChancesEl.innerHTML = renderPromotionPipsHtml(steps, idx);
+
+                promoSymbolEl.className = "pk-promo-symbol";
+                void promoSymbolEl.offsetWidth;
+
+                if (idx === 0) {
+                    promoSymbolEl.classList.add("is-pulse-hold");
+                } else if (step.tier === 4) {
+                    promoSymbolEl.classList.add("is-pulse-question");
+                    applyTearRarityVisual(4);
+                    audio.playPromoQuestion(Boolean(step.isFourthAwaken));
+                    vfx.emitBurstExplosion("?R");
+                    vfx.emitBubbleBurst(tearPackWrapEl.getBoundingClientRect(), 4, 48, true);
+                    triggerWhiteFlash();
+                } else if (step.upgraded) {
+                    promoSymbolEl.classList.add("is-pulse-up");
+                    applyTearRarityVisual(step.tier);
+                    audio.playPromoUpgrade(step.tier as 1 | 2 | 3);
+                    if (step.tier >= 3) {
+                        vfx.emitBurstExplosion("SR");
+                    } else if (step.tier === 2) {
+                        vfx.emitBurstExplosion("R");
+                    }
+                } else {
+                    promoSymbolEl.classList.add("is-pulse-hold");
+                    audio.playPromoHold(step.chanceIndex);
+                }
+
+                const nextIdx = idx + 1;
+                if (nextIdx < steps.length) {
+                    const nextStep = steps[nextIdx];
+                    if (nextStep.isFeintAwaken || nextStep.isFourthAwaken) {
+                        const darkDelay = Math.max(220, nextStep.delayBeforeMs - 340);
+                        scheduleTimer(() => {
+                            if (!root!.isConnected || !openingSession) return;
+                            promoOverlayEl.classList.add("is-feint-dark");
+                        }, darkDelay);
+                    }
+                    scheduleTimer(() => renderStep(nextIdx), nextStep.delayBeforeMs);
+                } else {
+                    scheduleTimer(() => {
+                        if (!root!.isConnected || !openingSession) return;
+                        hidePromotionOverlay();
+                        onFinish();
+                    }, step.tier === 4 ? 1250 : 960);
+                }
+            };
+
+            renderStep(0);
+        }
+
         function completeTear(): void {
             if (tearCompleted) return;
             tearCompleted = true;
@@ -1550,6 +684,7 @@ export const packScene: Scene = {
 
             const s = openingSession;
             const maxRank = s ? s.maxRank : 1;
+            const postCutBubbleTier = s?.hasRainbowCutBubbles ? 4 : 1;
             const packRect = tearPackWrapEl.getBoundingClientRect();
 
             // Phase 1 (0ms): Slit completes 100% end-to-end + horizontal light slash + bubble burst
@@ -1567,35 +702,42 @@ export const packScene: Scene = {
             void tearSnapSlashEl.offsetWidth;
             tearSnapSlashEl.classList.add("is-firing");
 
-            playTearSnapSfx();
-            playBubbleBurstSfx();
-            emitSlitLineBurst(packRect, maxRank);
-            emitBubbleBurst(packRect, maxRank, 44, false);
+            audio.playTearSnap();
+            audio.playBubbleBurst();
+            vfx.emitSlitLineBurst(packRect, 1);
+            vfx.emitBubbleBurst(packRect, postCutBubbleTier, 46, false);
 
-            // Phase 2 (140ms): Pull camera back & detach top cap + bubble torrent
+            // Phase 2 (200ms): Pull camera back & detach top cap + bubble torrent
             scheduleTimer(() => {
                 if (!root!.isConnected || !openingSession) return;
                 tearSlitCutEl.style.opacity = "0";
                 tearCameraEl.classList.add("is-pullback");
                 tearPackWrapEl.classList.add("is-cap-off");
                 tearTopCapEl.classList.add(tearDir === "rtl" ? "is-detaching-rtl" : "is-detaching-ltr");
-                emitBubbleBurst(tearPackWrapEl.getBoundingClientRect(), maxRank, 56, true);
-                playTearSfx(maxRank);
-            }, 140);
+                vfx.emitBubbleBurst(tearPackWrapEl.getBoundingClientRect(), postCutBubbleTier, 58, true);
+            }, 200);
 
-            // Phase 3 (560ms): Drop pack body & elevate 5-card stack
+            // Phase 3 (680ms): Rarity promotion sequence (... -> ..! -> .!! -> !!! / ?)
             scheduleTimer(() => {
                 if (!root!.isConnected || !openingSession) return;
-                tearPackWrapEl.classList.add("is-opened");
-                emitBurstExplosion(maxRank >= 4 ? "?R" : maxRank >= 3 ? "SR" : "R");
-                triggerWhiteFlash();
-            }, 560);
+                runPromotionSequence(maxRank, () => {
+                    // Phase 4: Drop pack body & elevate 5-card stack
+                    applyTearRarityVisual(maxRank);
+                    tearPackWrapEl.classList.add("is-opened");
+                    audio.playTearChime(maxRank);
+                    if (maxRank >= 4) {
+                        vfx.emitBubbleBurst(tearPackWrapEl.getBoundingClientRect(), 4, 42, true);
+                    }
+                    vfx.emitBurstExplosion(maxRank >= 4 ? "?R" : maxRank >= 3 ? "SR" : maxRank === 2 ? "R" : "C");
+                    triggerWhiteFlash();
 
-            // Phase 4 (1220ms): Transition to edge-peek card stack reveal
-            scheduleTimer(() => {
-                if (!root!.isConnected || !openingSession) return;
-                startRevealStage();
-            }, 1220);
+                    // Phase 5: Transition to edge-peek card stack reveal
+                    scheduleTimer(() => {
+                        if (!root!.isConnected || !openingSession) return;
+                        startRevealStage();
+                    }, 860);
+                });
+            }, 680);
         }
 
         function updateTearPointer(clientX: number): void {
@@ -1626,11 +768,10 @@ export const packScene: Scene = {
             if (delta > 0.004) {
                 const cutClientX = packRect.left + packRect.width * (tearDir === "rtl" ? 1 - tearProgress : tearProgress);
                 const cutClientY = packRect.top + packRect.height * 0.18;
-                const maxRank = openingSession ? openingSession.maxRank : 1;
-                emitCutSparks(cutClientX, cutClientY, Math.min(8, Math.max(2, Math.round(delta * 85))), maxRank, tearDir);
+                vfx.emitCutSparks(cutClientX, cutClientY, Math.min(8, Math.max(2, Math.round(delta * 85))), 1, tearDir);
                 if (tearProgress - tearLastAudioProgress >= 0.045) {
                     tearLastAudioProgress = tearProgress;
-                    playRipStepSfx(tearProgress);
+                    audio.playRipStep(tearProgress);
                 }
             }
 
@@ -1639,7 +780,7 @@ export const packScene: Scene = {
 
         tearSeamEl.addEventListener("pointerdown", (e) => {
             if (tearCompleted || isPackFlippedBack) return;
-            ensureAudio();
+            audio.ensure();
             const packRect = tearPackWrapEl.getBoundingClientRect();
             const rawX = (e.clientX - packRect.left) / packRect.width;
             tearDir = rawX > 0.62 ? "rtl" : "ltr";
@@ -1683,7 +824,7 @@ export const packScene: Scene = {
 
         q("#pkTearFlipBtn").addEventListener("click", () => {
             if (tearCompleted) return;
-            playClickSfx();
+            audio.playClick();
             isPackFlippedBack = !isPackFlippedBack;
             tearPackWrapEl.classList.toggle("is-flipped-back", isPackFlippedBack);
             tearCameraEl.classList.toggle("is-zoom-out", isPackFlippedBack);
@@ -1691,7 +832,8 @@ export const packScene: Scene = {
 
         q("#pkTearSkipResultBtn").addEventListener("click", () => {
             clearAllTimers();
-            playClickSfx();
+            hidePromotionOverlay();
+            audio.playClick();
             showResultSummary();
         });
 
@@ -1721,7 +863,7 @@ export const packScene: Scene = {
             switchView("pkRevealView");
             scheduleTimer(() => {
                 if (root!.isConnected) stackDeckEl.classList.remove("is-edge-peek");
-            }, 680);
+            }, 820);
         }
 
         function renderCurrentStackCard(): void {
@@ -1745,9 +887,9 @@ export const packScene: Scene = {
                 }
             }
 
-            playRevealSfx(card.rarity);
+            audio.playReveal(card.rarity);
             if (card.rarity === "?R" || card.rarity === "!R" || card.rarity === "SR" || card.rarity === "R") {
-                emitBurstExplosion(card.rarity);
+                vfx.emitBurstExplosion(card.rarity);
             }
 
             activeCardHolderEl.className = "pk-active-card-holder is-entering";
@@ -1765,7 +907,7 @@ export const packScene: Scene = {
             if (isAnimatingNext || !openingSession) return;
             const s = openingSession;
             isAnimatingNext = true;
-            playWhooshSfx();
+            audio.playWhoosh();
 
             activeCardHolderEl.classList.remove("is-dragging", "is-entering");
             activeCardHolderEl.classList.add(
@@ -1814,7 +956,7 @@ export const packScene: Scene = {
         });
 
         q("#pkRevealSkipBtn").addEventListener("click", () => {
-            playClickSfx();
+            audio.playClick();
             showResultSummary();
         });
 
@@ -1879,7 +1021,7 @@ export const packScene: Scene = {
                 const cardEl = slot.querySelector<HTMLElement>(".pk-tcg-card");
                 if (cardEl) attachCardTilt(cardEl);
                 slot.addEventListener("click", () => {
-                    playClickSfx();
+                    audio.playClick();
                     openInspector(filtered[i]);
                 });
             });
@@ -1887,7 +1029,7 @@ export const packScene: Scene = {
 
         root.querySelectorAll<HTMLButtonElement>(".pk-filter-btn").forEach((btn) => {
             btn.addEventListener("click", () => {
-                playClickSfx();
+                audio.playClick();
                 const filter = btn.dataset.filter;
                 if (filter === "all" || filter === "rare" || filter === "high" || filter === "new") {
                     resultFilter = filter;
@@ -1900,7 +1042,7 @@ export const packScene: Scene = {
         });
 
         q("#pkResultBackSelectBtn").addEventListener("click", () => {
-            playClickSfx();
+            audio.playClick();
             setGachaMode(false);
             renderAllSelect();
             switchView("pkSelectView");
@@ -1908,7 +1050,7 @@ export const packScene: Scene = {
 
         resultAgainBtn.addEventListener("click", () => {
             if (!openingSession) return;
-            playClickSfx();
+            audio.playClick();
             openConfirmModal(openingSession.mode);
         });
 
@@ -1932,7 +1074,7 @@ export const packScene: Scene = {
         }
 
         q("#pkInspectorCloseBtn").addEventListener("click", () => {
-            playClickSfx();
+            audio.playClick();
             inspectorModal.classList.remove("is-open");
         });
         inspectorModal.addEventListener("click", (e) => {
@@ -1941,7 +1083,7 @@ export const packScene: Scene = {
 
         const ratesModal = q<HTMLElement>("#pkRatesModal");
         q("#pkRatesBtn").addEventListener("click", () => {
-            playClickSfx();
+            audio.playClick();
             const pack = PACK_DEFS[selectedIdx];
             q("#pkRatesTitle").textContent = `${pack.packName} — 提供割合・収録カード`;
 
@@ -1979,7 +1121,7 @@ export const packScene: Scene = {
             ratesModal.classList.add("is-open");
         });
         q("#pkRatesCloseBtn").addEventListener("click", () => {
-            playClickSfx();
+            audio.playClick();
             ratesModal.classList.remove("is-open");
         });
         ratesModal.addEventListener("click", (e) => {
@@ -1988,21 +1130,21 @@ export const packScene: Scene = {
 
         // ================= NAVIGATION & CONTROLS =================
         q("#pkPrevPackBtn").addEventListener("click", () => {
-            playClickSfx();
+            audio.playClick();
             selectedIdx = (selectedIdx - 1 + PACK_DEFS.length) % PACK_DEFS.length;
             renderAllSelect();
         });
         q("#pkNextPackBtn").addEventListener("click", () => {
-            playClickSfx();
+            audio.playClick();
             selectedIdx = (selectedIdx + 1) % PACK_DEFS.length;
             renderAllSelect();
         });
-        openOneBtn.addEventListener("click", () => { ensureAudio(); playClickSfx(); openConfirmModal("single"); });
-        openTenBtn.addEventListener("click", () => { ensureAudio(); playClickSfx(); openConfirmModal("ten"); });
+        openOneBtn.addEventListener("click", () => { audio.ensure(); audio.playClick(); openConfirmModal("single"); });
+        openTenBtn.addEventListener("click", () => { audio.ensure(); audio.playClick(); openConfirmModal("ten"); });
         q("#pkMuteBtn").addEventListener("click", () => {
-            muted = !muted;
-            q("#pkMuteBtn").textContent = muted ? "🔇" : "🔊";
-            if (!muted) playClickSfx();
+            const isMuted = audio.toggleMute();
+            q("#pkMuteBtn").textContent = isMuted ? "🔇" : "🔊";
+            if (!isMuted) audio.playClick();
         });
 
         const onKeyDown = (e: KeyboardEvent): void => {
@@ -2020,18 +1162,13 @@ export const packScene: Scene = {
         cleanupActiveScene = () => {
             clearAllTimers();
             window.removeEventListener("keydown", onKeyDown);
-            cancelAnimationFrame(bgRafId);
-            cancelAnimationFrame(vfxRafId);
             cancelAnimationFrame(ringRafId);
-            if (audioCtx) {
-                void audioCtx.close().catch(() => {});
-                audioCtx = null;
-            }
+            stopBackdrop();
+            vfx.dispose();
+            audio.dispose();
             cleanupActiveScene = undefined;
         };
 
-        startMenuBackdropLoop();
-        startVfxLoop();
         renderAllSelect();
     },
 
