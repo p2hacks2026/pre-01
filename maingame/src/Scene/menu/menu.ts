@@ -1,7 +1,11 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { aquarium } from "../../Aquarium/Aquarium.ts";
-import { computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
-import { formatFishEffects, renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { aquarium, MAX_WATER_QUALITY } from "../../Aquarium/Aquarium.ts";
+import {
+    computeActiveFishBuffs,
+    getFishBuffValue,
+    SICKNESS_BUFF_PENALTY,
+} from "../../Aquarium/fishEffects.ts";
+import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 import { cards } from "../../cards/cards.ts";
 import { getCoins } from "../../coin/coin.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
@@ -35,7 +39,13 @@ const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
 const LEGACY_INVENTORY_STORAGE_KEY = "rhythmFishing_rewards_v1";
 const DEFAULT_VOLUME = 80;
 const LOW_VITAL_RATIO = 0.25;
-const CARE_POLL_INTERVAL_MS = 5_000;
+const LOW_WATER_QUALITY_THRESHOLD = 50;
+
+const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
+const buffValueFormat = new Intl.NumberFormat("ja-JP", {
+    maximumFractionDigits: 4,
+    signDisplay: "exceptZero",
+});
 
 const BUFF_TYPES: readonly BuffType[] = [
     "coinAmount",
@@ -459,9 +469,17 @@ export const menuScene: Scene = {
         container.innerHTML = html;
 
         const ambientCanvas = container.querySelector<HTMLCanvasElement>("[data-menu-ambient-canvas]")!;
+        const buffToggleBtn = container.querySelector<HTMLButtonElement>("[data-menu-buff-toggle]")!;
+        const buffCountEl = container.querySelector<HTMLElement>("[data-menu-buff-count]")!;
+        const buffBodyEl = container.querySelector<HTMLElement>("[data-menu-buff-body]")!;
+        const buffListEl = container.querySelector<HTMLElement>("[data-menu-buff-list]")!;
+        const buffEmptyEl = container.querySelector<HTMLElement>("[data-menu-buff-empty]")!;
+        const buffSickNoteEl = container.querySelector<HTMLElement>("[data-menu-buff-sick-note]")!;
         const coinsEl = container.querySelector<HTMLElement>("[data-menu-coins]")!;
         const packsEl = container.querySelector<HTMLElement>("[data-menu-packs]")!;
         const topTankEl = container.querySelector<HTMLElement>("[data-menu-top-tank]")!;
+        const waterPillEl = container.querySelector<HTMLElement>("[data-menu-water-pill]")!;
+        const waterQualityEl = container.querySelector<HTMLElement>("[data-menu-water-quality]")!;
         const careAlertBtn = container.querySelector<HTMLButtonElement>("[data-menu-care-alert]")!;
         const careTextEl = container.querySelector<HTMLElement>("[data-menu-care-text]")!;
         const topPackBtn = container.querySelector<HTMLButtonElement>("[data-menu-top-pack]")!;
@@ -507,16 +525,8 @@ export const menuScene: Scene = {
         let activeInfoKind: "encyclopedia" | "detail" | null = null;
         let activeDetailFish: Fish | null = null;
 
-        const careCheckTimer = window.setInterval(() => {
-            updateCareAlert();
-            if (!infoModal.hidden && activeInfoKind === "detail" && activeDetailFish?.isOwned) {
-                openFishDetail(activeDetailFish, lastInfoTrigger);
-            }
-        }, CARE_POLL_INTERVAL_MS);
-
         dispose = () => {
             events.abort();
-            window.clearInterval(careCheckTimer);
             ambientBackdrop?.stop();
             renderer?.stop();
             if (previewAudioCtx) {
@@ -575,6 +585,11 @@ export const menuScene: Scene = {
             const fishInTank = aquarium.getFish();
             const sickCount = fishInTank.filter((fish) => fish.isSick).length;
             const weakCount = fishInTank.filter((fish) => isFishWeakened(fish)).length;
+            const quality = aquarium.waterQuality;
+
+            waterQualityEl.textContent = `${waterQualityFormat.format(quality)}%`;
+            waterPillEl.classList.toggle("menu-pill--water-low", quality <= LOW_WATER_QUALITY_THRESHOLD);
+
             careAlertBtn.hidden = weakCount === 0;
             if (sickCount > 0) {
                 careTextEl.textContent = `病気 ${sickCount}匹`;
@@ -596,7 +611,8 @@ export const menuScene: Scene = {
                 `コイン: ${totalCoins.toLocaleString("ja-JP")} ! / ` +
                 `未開封パック: ${totalPacks.toLocaleString("ja-JP")} / ` +
                 `所持カード: ${ownedCount} 枚 / ` +
-                `飼育中: ${stockedCount} 匹`;
+                `飼育中: ${stockedCount} 匹 / ` +
+                `水質: ${waterQualityFormat.format(aquarium.waterQuality)} / ${MAX_WATER_QUALITY}`;
             updateCareAlert();
         };
 
@@ -720,10 +736,13 @@ export const menuScene: Scene = {
                 addRow("レベル", `Lv.${fish.level}`);
                 addRow("生息環境", HABITAT_LABELS[fish.habitat]);
                 addRow("飼育状態", aquarium.getFish().includes(fish) ? "飼育中" : "未配置");
+                const effectiveEffects = fish.currentBuff
+                    .map((buff) => `${BUFF_LABELS[buff.type]} ${buffValueFormat.format(getFishBuffValue(fish, buff))}`)
+                    .join(" / ");
                 addRow("HP", `${fish.hp} / ${fish.maxHp}`, fish.hp <= fish.maxHp * LOW_VITAL_RATIO);
                 addRow("満腹度", `${fish.hunger} / ${fish.maxHunger}`, fish.hunger <= fish.maxHunger * LOW_VITAL_RATIO);
-                addRow("体調", fish.isSick ? "病気（要治療）" : "元気", fish.isSick);
-                addRow("効果", formatFishEffects(fish) || "なし");
+                addRow("体調", fish.isSick ? `病気（全バフ -${SICKNESS_BUFF_PENALTY}）` : "元気", fish.isSick);
+                addRow("現在効果", effectiveEffects || "なし", fish.isSick);
 
                 if (fish instanceof SuperFish) {
                     const { requiredLevel, requiredPlayCount } = fish.evolution;
@@ -758,8 +777,7 @@ export const menuScene: Scene = {
                 if (Math.abs(value) <= 1e-9) continue;
                 const pill = document.createElement("span");
                 pill.className = value < 0 ? "menu-buff-pill menu-buff-pill--negative" : "menu-buff-pill";
-                const formatted = Math.round(value * 100) / 100;
-                pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${formatted >= 0 ? `+${formatted}` : formatted}`;
+                pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${buffValueFormat.format(value)}`;
                 buffPills.append(pill);
             }
             if (buffPills.childElementCount > 0) {
@@ -809,6 +827,46 @@ export const menuScene: Scene = {
             body.append(grid);
         };
 
+        const renderActiveBuffsPanel = (): void => {
+            const fishInTank = aquarium.getFish();
+            const activeBuffs = computeActiveFishBuffs();
+            const items: HTMLLIElement[] = [];
+
+            for (const type of BUFF_TYPES) {
+                const rawValue = activeBuffs[type];
+                if (Math.abs(rawValue) <= 1e-9) continue;
+
+                const li = document.createElement("li");
+                li.className = rawValue < 0
+                    ? "menu-buff-panel-item menu-buff-panel-item--negative"
+                    : "menu-buff-panel-item";
+
+                const name = document.createElement("span");
+                name.className = "menu-buff-panel-name";
+                name.textContent = BUFF_LABELS[type];
+
+                const val = document.createElement("span");
+                val.className = "menu-buff-panel-val";
+                val.textContent = buffValueFormat.format(rawValue);
+
+                li.append(name, val);
+                items.push(li);
+            }
+
+            buffListEl.replaceChildren(...items);
+            buffCountEl.textContent = `${items.length}`;
+            buffEmptyEl.hidden = items.length > 0;
+            if (items.length === 0) {
+                buffEmptyEl.textContent = fishInTank.length === 0
+                    ? "魚を水槽に入れると効果が発動します"
+                    : "発動中のバフはありません";
+            }
+            buffSickNoteEl.hidden = !fishInTank.some((fish) => fish.isSick);
+            if (!buffSickNoteEl.hidden) {
+                buffSickNoteEl.textContent = `※ 病気の魚によるペナルティ（-${SICKNESS_BUFF_PENALTY}）適用中`;
+            }
+        };
+
         const renderAquariumPreview = (): void => {
             const fishInTank = aquarium.getFish();
             navTankBadge.textContent = `${fishInTank.length}/${aquarium.capacity}`;
@@ -816,6 +874,7 @@ export const menuScene: Scene = {
             emptyTankEl.hidden = fishInTank.length > 0;
             renderer?.setFish(fishInTank);
             updateCareAlert();
+            renderActiveBuffsPanel();
         };
 
         aquariumFishEvents.addEventListener(
@@ -826,6 +885,22 @@ export const menuScene: Scene = {
                 if (!infoModal.hidden) {
                     if (activeInfoKind === "detail" && !activeDetailFish?.isOwned) {
                         closeInfoModal();
+                    } else if (activeInfoKind === "encyclopedia") {
+                        openInfoModal("図鑑", lastInfoTrigger, "encyclopedia", buildEncyclopedia);
+                    }
+                }
+            },
+            { signal },
+        );
+
+        aquariumFishEvents.addEventListener(
+            "care-updated",
+            () => {
+                renderHeaderStats();
+                renderActiveBuffsPanel();
+                if (!infoModal.hidden) {
+                    if (activeInfoKind === "detail" && activeDetailFish?.isOwned) {
+                        openFishDetail(activeDetailFish, lastInfoTrigger);
                     } else if (activeInfoKind === "encyclopedia") {
                         openInfoModal("図鑑", lastInfoTrigger, "encyclopedia", buildEncyclopedia);
                     }
@@ -889,6 +964,16 @@ export const menuScene: Scene = {
         careAlertBtn.addEventListener(
             "click",
             () => changeScene("aquariumScene"),
+            { signal },
+        );
+
+        buffToggleBtn.addEventListener(
+            "click",
+            () => {
+                const expanded = buffToggleBtn.getAttribute("aria-expanded") !== "true";
+                buffToggleBtn.setAttribute("aria-expanded", String(expanded));
+                buffBodyEl.hidden = !expanded;
+            },
             { signal },
         );
 

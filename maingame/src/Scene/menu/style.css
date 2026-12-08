@@ -96,8 +96,152 @@
     gap: clamp(8px, 2cqw, 24px);
 }
 
-.menu-brand {
+.menu-brand-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: clamp(8px, 1.15cqw, 14px);
     max-width: 44%;
+    min-width: 0;
+}
+
+.menu-brand {
+    max-width: 100%;
+}
+
+/* Active Buffs Panel (Frosted Glass matching AQUA NOTE) */
+.menu-buff-panel {
+    pointer-events: auto;
+    width: clamp(190px, 24cqw, 290px);
+    border-radius: 12px;
+    background: rgba(4, 18, 34, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 8px 22px rgba(2, 12, 26, 0.28);
+    overflow: hidden;
+}
+
+.menu-buff-panel-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: clamp(5px, 0.65cqw, 8px) clamp(9px, 1.1cqw, 13px);
+    border: none;
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(240, 249, 255, 0.94);
+    font-family: inherit;
+    font-size: clamp(9.5px, 1.08cqw, 12.5px);
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: background-color 160ms ease;
+}
+
+.menu-buff-panel-header:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.menu-buff-panel-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: clamp(5px, 0.6cqw, 7px);
+}
+
+.menu-buff-panel-count {
+    padding: 0.08em 0.55em;
+    border-radius: 9999px;
+    background: rgba(253, 230, 138, 0.16);
+    border: 1px solid rgba(253, 230, 138, 0.42);
+    color: #fef08a;
+    font-size: clamp(8.5px, 0.95cqw, 11px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.menu-buff-panel-chevron {
+    font-size: clamp(10px, 1.1cqw, 13px);
+    color: rgba(186, 230, 253, 0.8);
+    transition: transform 180ms ease;
+}
+
+.menu-buff-panel-header[aria-expanded="false"] .menu-buff-panel-chevron {
+    transform: rotate(-90deg);
+}
+
+.menu-buff-panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(4px, 0.45cqw, 6px);
+    padding: clamp(6px, 0.7cqw, 9px) clamp(9px, 1.1cqw, 13px);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    max-height: clamp(92px, 18cqw, 200px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.menu-buff-panel-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3px, 0.4cqw, 5px);
+}
+
+.menu-buff-panel-list:empty {
+    display: none;
+}
+
+.menu-buff-panel-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: clamp(3px, 0.35cqw, 5px) clamp(6px, 0.7cqw, 9px);
+    border-radius: 8px;
+    background: rgba(2, 14, 28, 0.38);
+    border: 1px solid rgba(186, 230, 253, 0.16);
+    font-size: clamp(9px, 1.02cqw, 12px);
+}
+
+.menu-buff-panel-name {
+    color: rgba(224, 242, 254, 0.9);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.menu-buff-panel-val {
+    color: #fde68a;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.menu-buff-panel-item--negative {
+    border-color: rgba(248, 113, 113, 0.32);
+    background: rgba(68, 16, 32, 0.32);
+}
+
+.menu-buff-panel-item--negative .menu-buff-panel-val {
+    color: #fda4af;
+}
+
+.menu-buff-panel-empty {
+    margin: 0;
+    font-size: clamp(9px, 1cqw, 11.5px);
+    color: rgba(186, 230, 253, 0.72);
+    line-height: 1.45;
+}
+
+.menu-buff-panel-note {
+    margin: 0;
+    font-size: clamp(8.5px, 0.92cqw, 10.5px);
+    color: #fda4af;
+    line-height: 1.35;
 }
 
 .menu-subtitle {
@@ -217,6 +361,21 @@
 .menu-pill-dot--sky {
     background: #7dd3fc;
     box-shadow: 0 0 8px rgba(125, 211, 252, 0.7);
+}
+
+.menu-pill-dot--water {
+    background: #67e8f9;
+    box-shadow: 0 0 8px rgba(103, 232, 249, 0.7);
+}
+
+.menu-pill--water-low {
+    border-color: rgba(253, 224, 71, 0.55);
+    color: #fef08a;
+}
+
+.menu-pill--water-low .menu-pill-dot--water {
+    background: #fde047;
+    box-shadow: 0 0 8px rgba(253, 224, 71, 0.8);
 }
 
 .menu-pill-dot--gold {
