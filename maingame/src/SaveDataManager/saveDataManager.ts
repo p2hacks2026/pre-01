@@ -1,4 +1,4 @@
-import { aquarium } from "../Aquarium/Aquarium.ts";
+import { aquarium, MAX_WATER_QUALITY } from "../Aquarium/Aquarium.ts";
 import { addCoins, consumeCoins, getCoins, setCoins } from "../coin/coin.ts";
 import { cards } from "../cards/cards.ts";
 import { acquireFish, getCards } from "../cards/getCard.ts";
@@ -16,9 +16,13 @@ let aquariumUpdatedAt: number | undefined;
 
 const coinsPerFishLevel = 100;
 const millisecondsPerMinute = 60_000;
+const filterWaterQualityPoints = 30;
+export const AQUARIUM_TOOL_PRICES = { medicine: 100, filter: 100 } as const;
+export type AquariumTool = keyof typeof AQUARIUM_TOOL_PRICES;
 export const aquariumFishEvents = new EventTarget();
 
 type FishLevelUpResult = "leveled-up" | "not-owned" | "insufficient-coins" | "level-limit";
+type AquariumToolResult = "used" | "no-sick-fish" | "water-already-clean" | "insufficient-coins";
 
 export function initSaveData(): void {
     if (initialized) return;
@@ -27,6 +31,7 @@ export function initSaveData(): void {
     setCoins(saved.totalCoins);
     packsByPackId = saved.packsByPackId;
     aquariumUpdatedAt = saved.aquariumUpdatedAt;
+    aquarium.restoreWaterQuality(saved.aquariumWaterQuality);
     for (const progress of saved.fishProgress ?? []) {
         const fish = getCards(progress.packId, progress.fishId);
         if (!fish) continue;
@@ -68,6 +73,7 @@ export function saveRewards(): void {
         fishProgress,
         aquariumFishIds: aquarium.getFishIds(),
         aquariumUpdatedAt: aquarium.count > 0 ? aquariumUpdatedAt : undefined,
+        aquariumWaterQuality: aquarium.waterQuality,
     });
 }
 
@@ -89,22 +95,30 @@ function advanceAquariumVitals(now: number): void {
     aquariumUpdatedAt += elapsedMinutes * millisecondsPerMinute;
 
     let fishRemoved = false;
-    for (const id of aquarium.getFishIds()) {
-        const fish = getCards(id.packId, id.fishId);
-        if (fish?.isOwned) {
-            const minutesBeforeStarvation = Math.min(fish.hunger, elapsedMinutes);
-            fish.hunger -= minutesBeforeStarvation;
-            const starvationDamage = elapsedMinutes - minutesBeforeStarvation;
-            const sicknessDamage = fish.isSick ? elapsedMinutes : 0;
-            fish.hp -= starvationDamage + sicknessDamage;
-        }
-        if (!fish?.isOwned) {
-            aquarium.remove(id);
-            fishRemoved = true;
+    // Apply existing damage before each roll, including when catching up after a reload.
+    for (let minute = 0; minute < elapsedMinutes && aquarium.count > 0; minute++) {
+        aquarium.degradeWaterQuality();
+        const sicknessChance = aquarium.sicknessChance;
+        for (const id of aquarium.getFishIds()) {
+            const fish = getCards(id.packId, id.fishId);
+            if (fish?.isOwned) {
+                const starvationDamage = fish.hunger > 0 ? 0 : 1;
+                const sicknessDamage = fish.isSick ? 1 : 0;
+                fish.hunger -= 1;
+                fish.hp -= starvationDamage + sicknessDamage;
+                if (fish.isOwned && !fish.isSick && Math.random() < sicknessChance) {
+                    fish.isSick = true;
+                }
+            }
+            if (!fish?.isOwned) {
+                aquarium.remove(id);
+                fishRemoved = true;
+            }
         }
     }
     saveRewards();
     if (fishRemoved) aquariumFishEvents.dispatchEvent(new Event("fish-died"));
+    aquariumFishEvents.dispatchEvent(new Event("care-updated"));
 }
 
 export function addFishToAquarium(id: FishId): ReturnType<typeof aquarium.add> {
@@ -133,6 +147,22 @@ export function spendCoins(amount: number): boolean {
     if (!consumeCoins(amount)) return false;
     saveRewards();
     return true;
+}
+
+export function useAquariumTool(tool: AquariumTool): AquariumToolResult {
+    initSaveData();
+    advanceAquariumVitals(Date.now());
+
+    const sickFish = tool === "medicine" ? aquarium.getFish().filter((fish) => fish.isSick) : [];
+    if (tool === "medicine" && sickFish.length === 0) return "no-sick-fish";
+    if (tool === "filter" && aquarium.waterQuality === MAX_WATER_QUALITY) return "water-already-clean";
+    if (!consumeCoins(AQUARIUM_TOOL_PRICES[tool])) return "insufficient-coins";
+
+    if (tool === "filter") aquarium.improveWaterQuality(filterWaterQualityPoints);
+    for (const fish of sickFish) fish.isSick = false;
+    saveRewards();
+    aquariumFishEvents.dispatchEvent(new Event("care-updated"));
+    return "used";
 }
 
 export function grantFish(id: FishId): Fish | undefined {

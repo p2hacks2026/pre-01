@@ -123,10 +123,11 @@ export const rhythmGameScene: Scene = {
 
         // Snapshot the stocked fish's buffs for this play.
         const fishBuffs = computeActiveFishBuffs();
+        const { sicknessProbabilityMultiplier } = fishBuffs;
         const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
         const defenseMult = Math.max(0.2, 1 - fishBuffs.habitatDefense);
         const regenPerSec = Math.max(0, fishBuffs.habitatRegeneration * 3.0);
-        const missCancelChance = Math.max(0, Math.min(0.6, fishBuffs.missCancel));
+        const missCancelChance = Math.max(0, Math.min(0.6, fishBuffs.missCancel)) * sicknessProbabilityMultiplier;
 
         // Score, combo & rewards
         let score = 0;
@@ -227,16 +228,18 @@ export const rhythmGameScene: Scene = {
             const coinWeight = Math.max(0.1, 0.80 + fishBuffs.coinChance);
             const packWeight = Math.max(0.05, 0.15 + fishBuffs.packChance);
             const directWeight = 0.05;
-            const totalWeight = coinWeight + packWeight + directWeight;
+            const directStart = coinWeight + packWeight;
+            const totalWeight = directStart + directWeight;
             const r = Math.random() * totalWeight;
 
             const addCoinReward = (): void => {
                 const base = quality === "perfect" ? 18 : quality === "great" ? 12 : 7;
                 coinsEarned += Math.round(base * mult * coinAmountMult);
             };
-            if (r < coinWeight) {
+            // Keep the original draw range and direct-card interval. The penalized portions award nothing.
+            if (r < coinWeight * sicknessProbabilityMultiplier) {
                 addCoinReward();
-            } else if (r < coinWeight + packWeight) {
+            } else if (r >= coinWeight && r < coinWeight + packWeight * sicknessProbabilityMultiplier) {
                 // Card pack drop; combo, difficulty & rarePackChance buff boost guaranteed-rarity packs
                 const rareBoost =
                     Math.min(0.18, combo * 0.002) +
@@ -244,9 +247,9 @@ export const rhythmGameScene: Scene = {
                     Math.max(0, fishBuffs.rarePackChance);
                 const pr = Math.random();
                 let rarity: PackRarity = "normal";
-                if (pr < 0.01 + rareBoost * 0.15) rarity = "?R";
-                else if (pr < 0.04 + rareBoost * 0.35) rarity = "SR";
-                else if (pr < 0.09 + rareBoost * 0.65) rarity = "R";
+                if (pr < Math.min(1, 0.01 + rareBoost * 0.15) * sicknessProbabilityMultiplier) rarity = "?R";
+                else if (pr < Math.min(1, 0.04 + rareBoost * 0.35) * sicknessProbabilityMultiplier) rarity = "SR";
+                else if (pr < Math.min(1, 0.09 + rareBoost * 0.65) * sicknessProbabilityMultiplier) rarity = "R";
 
                 packsEarned[rarity]++;
                 if (rarity !== "normal") {
@@ -255,7 +258,7 @@ export const rhythmGameScene: Scene = {
                 } else {
                     audio.playPackDropSfx(false);
                 }
-            } else {
+            } else if (r >= directStart) {
                 // 5% Direct Card Catch!
                 const cr = Math.random();
                 const diffBonus = difficulty === "hard" ? 0.06 : difficulty === "normal" ? 0.03 : 0;
@@ -265,7 +268,7 @@ export const rhythmGameScene: Scene = {
                 const matching = getFishIdsByRarity(song.packId, rarity);
                 const candidates = matching.length > 0 ? matching : getFishIdsByPack(song.packId);
                 if (candidates.length === 0) {
-                    addCoinReward();
+                    if (r < directStart + directWeight * sicknessProbabilityMultiplier) addCoinReward();
                     return;
                 }
                 const id = candidates[Math.floor(Math.random() * candidates.length)];

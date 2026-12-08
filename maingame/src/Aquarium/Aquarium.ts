@@ -4,9 +4,15 @@ import type { FishId } from "../fishData/interface/fishId.ts";
 
 type AddFishResult = "added" | "not-found" | "not-owned" | "already-added" | "full";
 
+export const MAX_WATER_QUALITY = 100;
+const minutesToDepleteWaterQuality = 7 * 24 * 60;
+const maxSicknessChance = 0.8;
+
 export class Aquarium {
     readonly capacity: number;
     private readonly fishIds: FishId[] = [];
+    // Keep decay in whole minutes so saving and restoring never accumulates rounding error.
+    private cleanMinutes = minutesToDepleteWaterQuality;
 
     constructor(capacity: number) {
         if (!Number.isSafeInteger(capacity) || capacity < 0) {
@@ -21,6 +27,26 @@ export class Aquarium {
 
     get isFull(): boolean {
         return this.count >= this.capacity;
+    }
+
+    get waterQuality(): number {
+        return MAX_WATER_QUALITY * this.cleanMinutes / minutesToDepleteWaterQuality;
+    }
+
+    get sicknessChance(): number {
+        return maxSicknessChance * (minutesToDepleteWaterQuality - this.cleanMinutes) / minutesToDepleteWaterQuality;
+    }
+
+    restoreWaterQuality(quality = MAX_WATER_QUALITY): void {
+        this.cleanMinutes = Math.round(quality / MAX_WATER_QUALITY * minutesToDepleteWaterQuality);
+    }
+
+    degradeWaterQuality(): void {
+        this.cleanMinutes = Math.max(0, this.cleanMinutes - 1);
+    }
+
+    improveWaterQuality(points: number): void {
+        this.restoreWaterQuality(Math.min(MAX_WATER_QUALITY, this.waterQuality + points));
     }
 
     has(id: FishId): boolean {

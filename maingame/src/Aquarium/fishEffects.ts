@@ -2,9 +2,12 @@ import { aquarium } from "./Aquarium.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
 import type { BuffType } from "../fishData/type/buffType.ts";
 
+const probabilityPenaltyPerSickFish = 0.1;
+
 export type ActiveBuffSummary = Record<BuffType, number> & {
     stockedFishCount: number;
     evolvedCount: number;
+    sicknessProbabilityMultiplier: number;
 };
 
 /**
@@ -23,7 +26,9 @@ export function computeActiveFishBuffs(): ActiveBuffSummary {
         missCancel: 0,
         stockedFishCount: 0,
         evolvedCount: 0,
+        sicknessProbabilityMultiplier: 1,
     };
+    let sickFishCount = 0;
 
     for (const fish of aquarium.getFish()) {
         totals.stockedFishCount++;
@@ -35,8 +40,10 @@ export function computeActiveFishBuffs(): ActiveBuffSummary {
             const value = buff.baseValue + buff.levelBonus * lvlExtra;
             totals[buff.type] += value;
         }
+        if (fish.isSick) sickFishCount++;
     }
 
+    totals.sicknessProbabilityMultiplier = Math.max(0, 1 - sickFishCount * probabilityPenaltyPerSickFish);
     return totals;
 }
 
