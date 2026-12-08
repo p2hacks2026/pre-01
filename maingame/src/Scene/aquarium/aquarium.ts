@@ -84,7 +84,9 @@ export const aquariumScene: Scene = {
         const action = container.querySelector<HTMLButtonElement>("[data-aquarium-action]")!;
         const details = container.querySelector<HTMLButtonElement>("[data-aquarium-details]")!;
         const config = container.querySelector<HTMLDialogElement>("[data-aquarium-config]")!;
-        const configInfo = config.querySelector<HTMLElement>("[data-config-info]")!;
+        const configBody = config.querySelector<HTMLElement>(".aquarium__config-body")!;
+        const configTabs = Array.from(config.querySelectorAll<HTMLButtonElement>("[role='tab']"));
+        const configPanels = Array.from(config.querySelectorAll<HTMLElement>("[role='tabpanel']"));
         const configFullness = config.querySelector<HTMLElement>("[data-config-fullness]")!;
         const configHp = config.querySelector<HTMLElement>("[data-config-hp]")!;
         const configSickness = config.querySelector<HTMLElement>("[data-config-sickness]")!;
@@ -97,6 +99,7 @@ export const aquariumScene: Scene = {
         const evolve = config.querySelector<HTMLButtonElement>("[data-config-evolve]")!;
         const evolutionComplete = config.querySelector<HTMLElement>("[data-config-evolution-complete]")!;
         const configCard = config.querySelector<HTMLElement>("[data-config-card]")!;
+        const configNavigation = config.querySelector<HTMLElement>(".aquarium__config-navigation")!;
         const configPosition = config.querySelector<HTMLElement>("[data-config-position]")!;
         const previousFish = config.querySelector<HTMLButtonElement>("[data-config-previous]")!;
         const nextFish = config.querySelector<HTMLButtonElement>("[data-config-next]")!;
@@ -166,13 +169,23 @@ export const aquariumScene: Scene = {
             configSicknessPenalty.textContent = `病気により各効果の基礎値が ${SICKNESS_BUFF_PENALTY} 低下`;
         }
 
+        function selectConfigTab(tab: HTMLButtonElement): void {
+            for (const item of configTabs) {
+                const active = item === tab;
+                item.setAttribute("aria-selected", String(active));
+                item.tabIndex = active ? 0 : -1;
+            }
+            for (const panel of configPanels) {
+                panel.hidden = panel.id !== tab.getAttribute("aria-controls");
+                panel.scrollTop = 0;
+            }
+        }
+
         function openConfig(fish: Fish, index = fishCards.findIndex((card) => card.fish === fish)): void {
             const switchedFish = !config.open || configIndex !== index;
             configIndex = index;
             const canBrowse = index >= 0 && fishCards.length > 1;
-            previousFish.hidden = !canBrowse;
-            nextFish.hidden = !canBrowse;
-            configPosition.hidden = !canBrowse;
+            configNavigation.hidden = !canBrowse;
             configPosition.textContent = canBrowse ? `${index + 1} / ${fishCards.length}` : "";
 
             const rarity = fish.currentRarity;
@@ -217,8 +230,14 @@ export const aquariumScene: Scene = {
             }
 
             updateFishCondition(fish);
-            if (!config.open) config.showModal();
-            if (switchedFish) configInfo.scrollTop = 0;
+            if (!config.open) {
+                selectConfigTab(configTabs[0]);
+                config.showModal();
+            }
+            if (switchedFish) {
+                configBody.scrollTop = 0;
+                configPanels.find((panel) => !panel.hidden)?.scrollTo(0, 0);
+            }
         }
 
         function browseFish(offset: -1 | 1): void {
@@ -344,6 +363,23 @@ export const aquariumScene: Scene = {
         }, { signal });
         previousFish.addEventListener("click", () => browseFish(-1), { signal });
         nextFish.addEventListener("click", () => browseFish(1), { signal });
+        for (const [index, tab] of configTabs.entries()) {
+            tab.addEventListener("click", () => selectConfigTab(tab), { signal });
+            tab.addEventListener("keydown", (event) => {
+                const last = configTabs.length - 1;
+                let target: number;
+                switch (event.key) {
+                    case "ArrowLeft": target = (index + last) % configTabs.length; break;
+                    case "ArrowRight": target = (index + 1) % configTabs.length; break;
+                    case "Home": target = 0; break;
+                    case "End": target = last; break;
+                    default: return;
+                }
+                event.preventDefault();
+                selectConfigTab(configTabs[target]);
+                configTabs[target].focus();
+            }, { signal });
+        }
         evolve.addEventListener("click", () => {
             const card = fishCards[configIndex];
             if (!card) return;
