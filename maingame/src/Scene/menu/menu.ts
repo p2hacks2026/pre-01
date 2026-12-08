@@ -6,6 +6,7 @@ import {
     SICKNESS_BUFF_PENALTY,
 } from "../../Aquarium/fishEffects.ts";
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { attachCardTilt } from "../../cards/cardTilt.ts";
 import { cards } from "../../cards/cards.ts";
 import { getCoins } from "../../coin/coin.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
@@ -27,7 +28,9 @@ import {
 import { AquariumRenderer } from "../aquarium/aquariumRenderer.ts";
 import { createAmbientBackdrop } from "../ambientBackdrop.ts";
 import {
+    getCurrentTankHp,
     getNoteSpeed,
+    getTankRegenRatePerSec,
     isSoundMuted,
     setNoteSpeed,
     setSoundMuted,
@@ -37,10 +40,13 @@ import "./style.css";
 
 const SETTINGS_STORAGE_KEY = "rhythmFishing_settings_v1";
 const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
+const TANK_STAMINA_STORAGE_KEY = "rhythmFishing_tankStamina_v1";
 const LEGACY_INVENTORY_STORAGE_KEY = "rhythmFishing_rewards_v1";
 const DEFAULT_VOLUME = 80;
 const LOW_VITAL_RATIO = 0.25;
 const LOW_WATER_QUALITY_THRESHOLD = 50;
+const HP_RING_CIRCUMFERENCE = 2 * Math.PI * 23;
+const HP_REFRESH_INTERVAL_MS = 250;
 
 const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
 const buffValueFormat = new Intl.NumberFormat("ja-JP", {
@@ -158,6 +164,7 @@ function resetAllSaveData(): void {
 
     try {
         localStorage.removeItem(SCORE_STORAGE_KEY);
+        localStorage.removeItem(TANK_STAMINA_STORAGE_KEY);
         localStorage.removeItem(LEGACY_INVENTORY_STORAGE_KEY);
     } catch {
         // Ignore storage errors
@@ -172,6 +179,10 @@ export const menuScene: Scene = {
         container.innerHTML = html;
 
         const ambientCanvas = container.querySelector<HTMLCanvasElement>("[data-menu-ambient-canvas]")!;
+        const hpWidgetEl = container.querySelector<HTMLElement>("[data-menu-hp-widget]")!;
+        const hpRingEl = container.querySelector<SVGCircleElement>("[data-menu-hp-ring]")!;
+        const hpValueEl = container.querySelector<HTMLElement>("[data-menu-hp-value]")!;
+        const hpStatusEl = container.querySelector<HTMLElement>("[data-menu-hp-status]")!;
         const buffToggleBtn = container.querySelector<HTMLButtonElement>("[data-menu-buff-toggle]")!;
         const buffCountEl = container.querySelector<HTMLElement>("[data-menu-buff-count]")!;
         const buffBodyEl = container.querySelector<HTMLElement>("[data-menu-buff-body]")!;
@@ -228,8 +239,30 @@ export const menuScene: Scene = {
         let activeInfoKind: "encyclopedia" | "detail" | null = null;
         let activeDetailFish: Fish | null = null;
 
+        hpRingEl.style.strokeDasharray = `${HP_RING_CIRCUMFERENCE}`;
+
+        const updateTankHpUi = (): void => {
+            const fishBuffs = computeActiveFishBuffs();
+            const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
+            const regenRate = getTankRegenRatePerSec(fishBuffs.habitatRegeneration);
+            const hp = getCurrentTankHp(maxTankHp, fishBuffs.habitatRegeneration);
+            const ratio = maxTankHp > 0 ? Math.max(0, Math.min(1, hp / maxTankHp)) : 0;
+            const pct = ratio * 100;
+            const rounded = Math.floor(hp);
+            const isFull = hp >= maxTankHp - 0.05;
+
+            hpRingEl.style.strokeDashoffset = `${HP_RING_CIRCUMFERENCE * (1 - ratio)}`;
+            hpValueEl.textContent = `${rounded} / ${maxTankHp}`;
+            hpWidgetEl.classList.toggle("is-low", pct <= 25);
+            hpWidgetEl.classList.toggle("is-recovering", !isFull);
+            hpStatusEl.textContent = isFull ? "MAX" : `回復 +${regenRate.toFixed(1)}/秒`;
+        };
+
+        const hpTimer = window.setInterval(updateTankHpUi, HP_REFRESH_INTERVAL_MS);
+
         dispose = () => {
             events.abort();
+            window.clearInterval(hpTimer);
             ambientBackdrop?.stop();
             renderer?.stop();
             if (previewAudioCtx) {
@@ -416,7 +449,14 @@ export const menuScene: Scene = {
                 detail.className = "menu-fish-detail";
 
                 const cardWrap = document.createElement("div");
-                cardWrap.innerHTML = renderFishCardHtml(fish, "menu-detail-card");
+                cardWrap.innerHTML = `
+                    <div class="card-tilt menu-detail-tilt">
+                        ${renderFishCardHtml(fish, "menu-detail-card")}
+                        <div class="card-tilt__shine"></div>
+                    </div>
+                `;
+                const tiltCard = cardWrap.querySelector<HTMLElement>(".card-tilt");
+                if (tiltCard) attachCardTilt(tiltCard);
 
                 const info = document.createElement("div");
                 info.className = "menu-fish-detail-info";
@@ -578,6 +618,7 @@ export const menuScene: Scene = {
             renderer?.setFish(fishInTank);
             updateCareAlert();
             renderActiveBuffsPanel();
+            updateTankHpUi();
         };
 
         aquariumFishEvents.addEventListener(
@@ -602,6 +643,7 @@ export const menuScene: Scene = {
             () => {
                 renderHeaderStats();
                 renderActiveBuffsPanel();
+                updateTankHpUi();
                 if (!infoModal.hidden) {
                     if (activeInfoKind === "detail" && activeDetailFish?.isOwned) {
                         openFishDetail(activeDetailFish, lastInfoTrigger);

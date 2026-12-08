@@ -105,8 +105,115 @@
     min-width: 0;
 }
 
-.menu-brand {
-    max-width: 100%;
+/* Tank HP Circular Ring Gauge (replaces top-left title block) */
+.menu-hp-widget {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: clamp(10px, 1.25cqw, 16px);
+    padding: clamp(7px, 0.85cqw, 11px) clamp(13px, 1.55cqw, 19px) clamp(7px, 0.85cqw, 11px) clamp(9px, 1.05cqw, 13px);
+    border-radius: 9999px;
+    background: rgba(4, 18, 34, 0.48);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 8px 22px rgba(2, 12, 26, 0.3);
+}
+
+.menu-hp-ring-wrap {
+    width: clamp(38px, 4.4cqw, 54px);
+    height: clamp(38px, 4.4cqw, 54px);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.menu-hp-ring-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+    overflow: visible;
+}
+
+.menu-hp-ring-track {
+    fill: none;
+    stroke: rgba(20, 26, 36, 0.82);
+    stroke-width: 9.5;
+}
+
+.menu-hp-ring-fill {
+    fill: none;
+    stroke: #f6b90e;
+    stroke-width: 9.5;
+    stroke-linecap: butt;
+    filter: drop-shadow(0 0 6px rgba(246, 185, 14, 0.55));
+    transition: stroke-dashoffset 220ms linear, stroke 200ms ease, filter 200ms ease;
+}
+
+.menu-hp-widget.is-low .menu-hp-ring-fill {
+    stroke: #fb7185;
+    filter: drop-shadow(0 0 8px rgba(251, 113, 133, 0.72));
+}
+
+.menu-hp-info {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(2px, 0.25cqw, 4px);
+    min-width: 0;
+}
+
+.menu-hp-label-row {
+    display: flex;
+    align-items: center;
+    gap: clamp(6px, 0.7cqw, 9px);
+}
+
+.menu-hp-label {
+    font-size: clamp(9.5px, 1.05cqw, 12.5px);
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: rgba(254, 243, 199, 0.88);
+    white-space: nowrap;
+}
+
+.menu-hp-status {
+    padding: 0.08em 0.55em;
+    border-radius: 9999px;
+    background: rgba(246, 185, 14, 0.16);
+    border: 1px solid rgba(253, 224, 71, 0.45);
+    color: #fde68a;
+    font-size: clamp(8px, 0.88cqw, 10.5px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.menu-hp-widget.is-recovering .menu-hp-status {
+    background: rgba(125, 211, 252, 0.16);
+    border-color: rgba(125, 211, 252, 0.48);
+    color: #bae6fd;
+}
+
+.menu-hp-widget.is-low .menu-hp-status {
+    background: rgba(251, 113, 133, 0.2);
+    border-color: rgba(251, 113, 133, 0.58);
+    color: #fecdd3;
+}
+
+.menu-hp-value {
+    font-size: clamp(13px, 1.65cqw, 20px);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    line-height: 1.1;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 10px rgba(2, 16, 32, 0.75);
+    white-space: nowrap;
+}
+
+.menu-hp-widget.is-low .menu-hp-value {
+    color: #fda4af;
 }
 
 /* Active Buffs Panel (Frosted Glass matching AQUA NOTE) */
@@ -242,59 +349,6 @@
     font-size: clamp(8.5px, 0.92cqw, 10.5px);
     color: #fda4af;
     line-height: 1.35;
-}
-
-.menu-subtitle {
-    display: flex;
-    align-items: center;
-    gap: clamp(5px, 0.7cqw, 9px);
-    font-size: clamp(9px, 1.15cqw, 13px);
-    font-weight: 500;
-    letter-spacing: 0.24em;
-    color: rgba(254, 243, 199, 0.9);
-    text-shadow: 0 2px 10px rgba(2, 16, 32, 0.7);
-}
-
-.menu-note-icon {
-    width: clamp(12px, 1.45cqw, 16px);
-    height: clamp(12px, 1.45cqw, 16px);
-    flex-shrink: 0;
-}
-
-.menu-logo {
-    margin: clamp(3px, 0.55cqw, 6px) 0 0;
-    font-size: clamp(17px, 2.75cqw, 32px);
-    font-weight: 300;
-    letter-spacing: 0.22em;
-    line-height: 1;
-    color: #f8fafc;
-    text-shadow:
-        0 4px 22px rgba(2, 18, 36, 0.75),
-        0 0 22px rgba(125, 211, 252, 0.45);
-    white-space: nowrap;
-}
-
-.menu-staff {
-    margin-top: clamp(5px, 0.8cqw, 9px);
-    display: flex;
-    align-items: center;
-    gap: clamp(5px, 0.7cqw, 9px);
-}
-
-.menu-staff-line {
-    display: block;
-    height: 1px;
-    width: clamp(64px, 10cqw, 118px);
-    background: linear-gradient(90deg, rgba(253, 224, 71, 0.85), rgba(186, 230, 253, 0.45), transparent);
-}
-
-.menu-staff-dot {
-    display: inline-block;
-    width: clamp(4px, 0.55cqw, 6px);
-    height: clamp(4px, 0.55cqw, 6px);
-    border-radius: 9999px;
-    background: #fde68a;
-    box-shadow: 0 0 8px #fde68a;
 }
 
 .menu-top-controls {
@@ -1172,6 +1226,15 @@
 .menu-fish-detail > div:first-child {
     width: 100%;
     min-width: 0;
+}
+
+.menu-detail-tilt {
+    position: relative;
+    width: 100%;
+    border-radius: 10px;
+    overflow: hidden;
+    transition: transform 0.2s ease;
+    will-change: transform;
 }
 
 .menu-detail-card {

@@ -18,19 +18,26 @@
         <!-- Top Row: Brand (Left) + Status & Settings Pills (Right) -->
         <header class="menu-top">
             <div class="menu-brand-col">
-                <div class="menu-brand">
-                    <div class="menu-subtitle">
-                        <svg class="menu-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                            <path d="M9 17V6l10-2v11" stroke-linecap="round" stroke-linejoin="round" />
-                            <circle cx="6.5" cy="17.5" r="2.5" fill="currentColor" stroke="none" />
-                            <circle cx="16.5" cy="15.5" r="2.5" fill="currentColor" stroke="none" />
+                <!-- Rhythm Game Tank HP Circular Gauge -->
+                <div class="menu-hp-widget" data-menu-hp-widget aria-label="音ゲーの水槽HP">
+                    <div class="menu-hp-ring-wrap" aria-hidden="true">
+                        <svg class="menu-hp-ring-svg" viewBox="0 0 64 64">
+                            <circle class="menu-hp-ring-track" cx="32" cy="32" r="23" />
+                            <circle
+                                class="menu-hp-ring-fill"
+                                data-menu-hp-ring
+                                cx="32"
+                                cy="32"
+                                r="23"
+                            />
                         </svg>
-                        <span>水音と光の箱庭</span>
                     </div>
-                    <h1 class="menu-logo">AQUA NOTE</h1>
-                    <div class="menu-staff" aria-hidden="true">
-                        <span class="menu-staff-line"></span>
-                        <span class="menu-staff-dot"></span>
+                    <div class="menu-hp-info">
+                        <div class="menu-hp-label-row">
+                            <span class="menu-hp-label">水槽 HP</span>
+                            <span class="menu-hp-status" data-menu-hp-status>MAX</span>
+                        </div>
+                        <div class="menu-hp-value" data-menu-hp-value>100 / 100</div>
                     </div>
                 </div>
 
