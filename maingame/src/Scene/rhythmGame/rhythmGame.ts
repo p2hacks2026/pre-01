@@ -95,6 +95,7 @@ export const rhythmGameScene: Scene = {
         const noteSpeed = getNoteSpeed();
         const approachTime = 2.0 / noteSpeed; // Higher speed = shorter approach time
 
+        const rootEl = container.querySelector<HTMLElement>(".rg-root")!;
         const canvas = container.querySelector<HTMLCanvasElement>("#rgCanvas")!;
         const ctx = canvas.getContext("2d")!;
 
@@ -610,6 +611,7 @@ export const rhythmGameScene: Scene = {
             const target = e.target as HTMLElement | null;
             const laneAttr = target?.dataset.lane;
             if (laneAttr === undefined) return;
+            e.preventDefault();
             const lane = Number(laneAttr) as 0 | 1 | 2 | 3;
             activePointers.set(e.pointerId, lane);
             handleLanePress(lane);
@@ -621,6 +623,15 @@ export const rhythmGameScene: Scene = {
                 handleLaneRelease(lane);
             }
         };
+
+        // Prevent iOS/iPadOS Safari double-tap zoom & pinch zoom during rapid lane tapping
+        const preventZoom = (e: Event): void => {
+            e.preventDefault();
+        };
+        const prevHtmlTouchAction = document.documentElement.style.touchAction;
+        const prevBodyTouchAction = document.body.style.touchAction;
+        document.documentElement.style.touchAction = "manipulation";
+        document.body.style.touchAction = "manipulation";
 
         const togglePause = (): void => {
             if (!isStarted || isFinished) return;
@@ -650,7 +661,14 @@ export const rhythmGameScene: Scene = {
         window.addEventListener("keydown", onKeyDown);
         window.addEventListener("keyup", onKeyUp);
         window.addEventListener("resize", resizeCanvas);
+        document.addEventListener("fullscreenchange", resizeCanvas);
         touchLanesEl.addEventListener("pointerdown", onPointerDown);
+        touchLanesEl.addEventListener("touchend", preventZoom, { passive: false });
+        canvas.addEventListener("touchend", preventZoom, { passive: false });
+        rootEl.addEventListener("dblclick", preventZoom, { passive: false });
+        rootEl.addEventListener("gesturestart", preventZoom, { passive: false });
+        rootEl.addEventListener("gesturechange", preventZoom, { passive: false });
+        rootEl.addEventListener("gestureend", preventZoom, { passive: false });
         window.addEventListener("pointerup", onPointerUp);
         window.addEventListener("pointercancel", onPointerUp);
 
@@ -987,9 +1005,18 @@ export const rhythmGameScene: Scene = {
             window.removeEventListener("keydown", onKeyDown);
             window.removeEventListener("keyup", onKeyUp);
             window.removeEventListener("resize", resizeCanvas);
+            document.removeEventListener("fullscreenchange", resizeCanvas);
             touchLanesEl.removeEventListener("pointerdown", onPointerDown);
+            touchLanesEl.removeEventListener("touchend", preventZoom);
+            canvas.removeEventListener("touchend", preventZoom);
+            rootEl.removeEventListener("dblclick", preventZoom);
+            rootEl.removeEventListener("gesturestart", preventZoom);
+            rootEl.removeEventListener("gesturechange", preventZoom);
+            rootEl.removeEventListener("gestureend", preventZoom);
             window.removeEventListener("pointerup", onPointerUp);
             window.removeEventListener("pointercancel", onPointerUp);
+            document.documentElement.style.touchAction = prevHtmlTouchAction;
+            document.body.style.touchAction = prevBodyTouchAction;
             audio.dispose();
         };
     },

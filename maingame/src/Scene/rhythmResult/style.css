@@ -20,7 +20,11 @@
         radial-gradient(ellipse at 25% -28%, #3f819b, transparent 72%),
         linear-gradient(180deg, #1a5b7c 0%, #162b3c 100%);
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
     box-sizing: border-box;
+    container-type: size;
 }
 
 .rr-root * {
@@ -458,4 +462,163 @@
 
 .rr-btn-ghost {
     background: rgba(16, 38, 58, 0.85);
+}
+
+.rr-btn {
+    touch-action: manipulation;
+    white-space: nowrap;
+}
+
+/* Responsive layout for smartphone landscape & portrait (16:9 letterboxed container) */
+@container (max-width: 760px) {
+    .rr-header {
+        padding: 0.9% 2%;
+        gap: 0.4em;
+    }
+
+    .rr-header-left {
+        gap: 0.45em;
+    }
+
+    .rr-status-badge,
+    .rr-diff-badge,
+    .rr-pill-badge {
+        font-size: clamp(7.5px, 1.3cqw, 11px);
+        padding: 0.18em 0.6em;
+    }
+
+    .rr-song-title {
+        font-size: clamp(10.5px, 2.2cqw, 18px);
+    }
+
+    .rr-main {
+        gap: 1.6%;
+        padding: 1.2% 2%;
+    }
+
+    .rr-score-panel,
+    .rr-reward-panel {
+        border-radius: 12px;
+        padding: 0.6em 0.72em;
+        gap: 0.4em;
+        overflow-y: auto;
+    }
+
+    .rr-rank-row {
+        gap: 0.65em;
+    }
+
+    .rr-rank-circle {
+        width: clamp(36px, 8.8cqw, 72px);
+        height: clamp(36px, 8.8cqw, 72px);
+        border-width: 2px;
+    }
+
+    .rr-rank-text {
+        font-size: clamp(16px, 4cqw, 34px);
+    }
+
+    .rr-score-label {
+        font-size: clamp(7px, 1.15cqw, 10px);
+    }
+
+    .rr-score-num {
+        font-size: clamp(13px, 3.2cqw, 26px);
+    }
+
+    .rr-sub-metrics {
+        gap: 0.6em;
+        font-size: clamp(8px, 1.35cqw, 12px);
+        flex-wrap: wrap;
+    }
+
+    .rr-judge-grid {
+        gap: 0.25em;
+    }
+
+    .rr-judge-cell {
+        padding: 0.3em 0.15em;
+        border-radius: 8px;
+        border-top-width: 2.5px;
+    }
+
+    .rr-j-label {
+        font-size: clamp(6.5px, 1.05cqw, 9.5px);
+    }
+
+    .rr-j-val {
+        font-size: clamp(9.5px, 1.85cqw, 16px);
+    }
+
+    .rr-defense-bar {
+        gap: 0.35em;
+    }
+
+    .rr-defense-item {
+        padding: 0.3em 0.55em;
+        border-radius: 8px;
+        font-size: clamp(7.5px, 1.3cqw, 11.5px);
+    }
+
+    .rr-defense-item strong {
+        font-size: clamp(9px, 1.55cqw, 13.5px);
+    }
+
+    .rr-section-title {
+        font-size: clamp(9px, 1.6cqw, 13.5px);
+    }
+
+    .rr-reward-summary {
+        gap: 0.35em;
+    }
+
+    .rr-reward-card {
+        padding: 0.35em 0.55em;
+        gap: 0.42em;
+        border-radius: 9px;
+    }
+
+    .rr-coin-badge {
+        width: clamp(16px, 2.8cqw, 26px);
+        height: clamp(16px, 2.8cqw, 26px);
+        font-size: clamp(9.5px, 1.7cqw, 16px);
+    }
+
+    .rr-pack-icon {
+        font-size: clamp(13px, 2.4cqw, 22px);
+    }
+
+    .rr-reward-label {
+        font-size: clamp(7px, 1.1cqw, 10px);
+    }
+
+    .rr-reward-big {
+        font-size: clamp(10.5px, 2cqw, 18px);
+    }
+
+    .rr-pack-chip {
+        font-size: clamp(7.5px, 1.15cqw, 10px);
+        padding: 0.14em 0.5em;
+    }
+
+    .rr-cards-header,
+    .rr-no-cards {
+        font-size: clamp(8px, 1.25cqw, 11px);
+    }
+
+    .rr-root .rf-card {
+        min-height: 54px;
+        max-height: clamp(64px, 24cqh, 115px);
+    }
+
+    .rr-footer {
+        gap: 1.2%;
+        padding: 0.8% 2% 1.2%;
+    }
+
+    .rr-btn {
+        padding: 0.4em 0.85em;
+        font-size: clamp(8.5px, 1.5cqw, 13px);
+        border-radius: 8px;
+    }
 }
