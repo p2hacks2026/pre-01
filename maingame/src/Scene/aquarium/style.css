@@ -48,7 +48,7 @@
 
 .aquarium__header,
 .aquarium__tank-hint,
-.aquarium__collection {
+.aquarium__drawer {
     position: relative;
     z-index: 3;
 }
@@ -193,17 +193,44 @@
     pointer-events: none;
 }
 
-.aquarium__collection {
+.aquarium__drawer {
+    --drawer-start-space: var(--aquarium-spacing);
     grid-column: 2;
     grid-row: 2;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    align-self: end;
+    justify-self: end;
+    width: calc(100% - var(--aquarium-spacing));
+    min-height: 0;
+    max-height: calc(100% - var(--drawer-start-space) - var(--aquarium-spacing));
+    margin-block: var(--drawer-start-space) var(--aquarium-spacing);
+    margin-inline-end: var(--aquarium-spacing);
+    pointer-events: none;
+}
+
+.aquarium__drawer:has([data-aquarium-menu]:not([hidden])) {
+    align-self: center;
+    width: min(calc(100% - var(--aquarium-spacing)), 300px);
+}
+
+.aquarium__drawer:has([data-aquarium-fish-panel]:not([hidden]), [data-aquarium-tool-panel]:not([hidden]) [data-aquarium-tool-inventory]:not([hidden])) {
+    height: calc(100% - 2 * var(--aquarium-spacing));
+}
+
+.aquarium__drawer[data-collapsed] {
+    transform: translateX(calc(100% + var(--aquarium-spacing)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .aquarium__drawer { transition: transform 220ms ease; }
+}
+
+.aquarium__collection {
     display: flex;
     flex-direction: column;
     gap: clamp(5px, 1.25cqw, 16px);
-    align-self: end;
-    width: calc(100% - var(--aquarium-spacing));
     min-height: 0;
-    max-height: calc(100% - 2 * var(--aquarium-spacing));
-    margin-block: var(--aquarium-spacing);
     padding: clamp(6px, 1.5cqw, 20px);
     border: 1px solid var(--aquarium-line);
     border-radius: clamp(10px, 1.6cqw, 20px);
@@ -213,17 +240,35 @@
     overflow: auto;
     scrollbar-width: thin;
     scrollbar-color: #7dd3fc80 transparent;
+    pointer-events: auto;
 }
 
-.aquarium__collection[data-aquarium-fish-panel] {
-    min-height: calc(100% - 2 * var(--aquarium-spacing));
+.aquarium .aquarium__drawer-handle {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 100%;
+    display: grid;
+    place-items: center;
+    width: clamp(18px, 2.5cqw, 26px);
+    min-height: clamp(50px, 8cqw, 84px);
+    padding: 0;
+    border-radius: 9px 0 0 9px;
+    background: #0b293f;
+    transform: translateY(-50%);
+    pointer-events: auto;
 }
 
-.aquarium__collection[data-aquarium-menu] {
-    align-self: center;
-    justify-self: end;
-    width: min(calc(100% - var(--aquarium-spacing)), 300px);
-    margin-inline-end: var(--aquarium-spacing);
+.aquarium__drawer-handle::before {
+    content: "";
+    width: 0.6em;
+    aspect-ratio: 1;
+    border-block-start: 2px solid currentColor;
+    border-inline-end: 2px solid currentColor;
+    transform: rotate(45deg);
+}
+
+.aquarium__drawer-handle[aria-expanded="false"]::before {
+    transform: rotate(225deg);
 }
 
 .aquarium__menu-buttons {
@@ -363,6 +408,35 @@
     color: var(--aquarium-muted);
 }
 
+.aquarium__care-notice {
+    position: absolute;
+    z-index: 4;
+    inset: clamp(8px, 1.6cqw, 18px) 12px auto;
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+}
+
+.aquarium__care-notice p {
+    max-width: min(100%, 32em);
+    padding: 0.55em 0.9em;
+    border: 1px solid var(--aquarium-line);
+    border-radius: 10px;
+    background: #0b293f;
+    box-shadow: var(--aquarium-elevated-shadow);
+    color: #f8fafc;
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .aquarium__care-notice p { animation: aquarium-care-notice-in 180ms ease-out; }
+}
+
+@keyframes aquarium-care-notice-in {
+    from { opacity: 0; transform: translateY(-100%); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
 .aquarium__inventory-filters {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -380,6 +454,15 @@
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: #7dd3fc80 transparent;
+}
+
+.aquarium [data-aquarium-tool-inventory] {
+    min-height: clamp(52px, 10cqw, 88px);
+}
+
+.aquarium #aquarium-tool-target-label {
+    margin-bottom: 5px;
+    color: var(--aquarium-muted);
 }
 
 .aquarium__fish-group p {
@@ -450,7 +533,7 @@
 .aquarium__controls p:empty,
 .aquarium__tool-controls p:empty { display: none; }
 
-.aquarium :is([data-aquarium-action], [data-aquarium-use-tool], [data-config-level-up], [data-config-evolve]):enabled {
+.aquarium :is([data-aquarium-action], [data-aquarium-use-tool], [data-config-care-tool], [data-config-level-up], [data-config-evolve]):enabled {
     border-color: #fde68aad;
     border-radius: 999px;
     background: #0b293f;
@@ -636,22 +719,38 @@
 .aquarium__config-stats dt { color: var(--aquarium-muted); font-size: 0.85em; }
 .aquarium__config-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+.aquarium__config-care {
+    padding: 0.35em 0.45em;
+    border-bottom: 1px solid var(--aquarium-line);
+}
+
+.aquarium__config-care fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.aquarium__config-care button { flex: 1 1 0; }
+.aquarium__config-care p {
+    margin-top: 4px;
+    color: var(--aquarium-muted);
+}
+
 .aquarium__config-upgrade,
 .aquarium__config-evolution {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.25em 0.5em;
-    padding: 0.5em 0.7em;
+    padding: 0.35em 0.45em;
 }
 
 .aquarium__config-upgrade-details { color: var(--aquarium-muted); }
 .aquarium__config-upgrade-details strong { color: var(--aquarium-gold); }
-
-.aquarium__config-upgrade [role="status"] {
-    grid-column: 1 / -1;
-    color: var(--aquarium-muted);
-}
 
 .aquarium__config-upgrade [role="status"]:empty { display: none; }
 
@@ -693,6 +792,55 @@
     }
 }
 
+.aquarium__config-growth:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    font-size: clamp(11px, 1.35cqw, 14px);
+    line-height: 1.25;
+}
+
+.aquarium .aquarium__config-growth p { font-size: inherit; }
+
+.aquarium .aquarium__config-growth button {
+    min-height: clamp(24px, 3cqw, 34px);
+    padding: 0.25em 0.4em;
+    font-size: inherit;
+}
+
+@media (max-height: 380px) and (orientation: landscape) {
+    .aquarium__config-growth {
+        font-size: 10px;
+        line-height: 1.15;
+    }
+
+    .aquarium .aquarium__config-growth button {
+        min-height: 20px;
+        padding: 1px 3px;
+    }
+
+    .aquarium__config-care,
+    .aquarium__config-upgrade,
+    .aquarium__config-evolution { padding: 2px 4px; }
+
+    .aquarium__config-care p { margin-top: 2px; }
+
+    .aquarium__config-upgrade-details p:not(:empty),
+    .aquarium__config-evolution-details :is(h3, p):not([hidden]) { display: inline; }
+}
+
+@media (max-height: 240px) and (orientation: landscape) {
+    .aquarium .aquarium__config-growth button { min-height: 18px; }
+
+    .aquarium__config-care,
+    .aquarium__config-upgrade,
+    .aquarium__config-evolution { padding-block: 1px; }
+
+    .aquarium__config-care p { margin-top: 1px; }
+
+    .aquarium__config-upgrade-details { font-size: 9px; }
+}
+
 @container (max-width: 440px) {
     .aquarium__header { gap: 4px; }
     .aquarium__header-actions { gap: 3px; }
@@ -703,11 +851,9 @@
         font-size: 9px;
     }
 
-    .aquarium__collection {
-        gap: 4px;
-        max-height: calc(100% - var(--aquarium-spacing));
-        margin-block: 0 var(--aquarium-spacing);
-    }
+    .aquarium__drawer { --drawer-start-space: 0px; }
+
+    .aquarium__collection { gap: 4px; }
 
     .aquarium__menu-buttons { gap: 3px; }
 

@@ -17,12 +17,17 @@ let aquariumUpdatedAt: number | undefined;
 const coinsPerFishLevel = 100;
 const millisecondsPerMinute = 60_000;
 const filterWaterQualityPoints = 30;
-export const AQUARIUM_TOOL_PRICES = { medicine: 100, filter: 100 } as const;
+export const AQUARIUM_TOOL_PRICES = {
+    feed: 10, // 餌やり1回に必要なコイン数
+    medicine: 100,
+    filter: 100,
+} as const;
 export type AquariumTool = keyof typeof AQUARIUM_TOOL_PRICES;
 export const aquariumFishEvents = new EventTarget();
 
 type FishLevelUpResult = "leveled-up" | "not-owned" | "insufficient-coins" | "level-limit";
-type AquariumToolResult = "used" | "no-sick-fish" | "water-already-clean" | "insufficient-coins";
+type AquariumToolResult = "used" | "fish-not-in-tank" | "fish-sick" | "fish-already-full"
+    | "fish-already-healthy" | "water-already-clean" | "insufficient-coins";
 
 export function initSaveData(): void {
     if (initialized) return;
@@ -149,17 +154,30 @@ export function spendCoins(amount: number): boolean {
     return true;
 }
 
-export function useAquariumTool(tool: AquariumTool): AquariumToolResult {
+export function useAquariumTool(tool: AquariumTool, target?: FishId): AquariumToolResult {
     initSaveData();
     advanceAquariumVitals(Date.now());
 
-    const sickFish = tool === "medicine" ? aquarium.getFish().filter((fish) => fish.isSick) : [];
-    if (tool === "medicine" && sickFish.length === 0) return "no-sick-fish";
-    if (tool === "filter" && aquarium.waterQuality === MAX_WATER_QUALITY) return "water-already-clean";
-    if (!consumeCoins(AQUARIUM_TOOL_PRICES[tool])) return "insufficient-coins";
+    if (tool === "filter") {
+        if (aquarium.waterQuality === MAX_WATER_QUALITY) return "water-already-clean";
+        if (!consumeCoins(AQUARIUM_TOOL_PRICES.filter)) return "insufficient-coins";
+        aquarium.improveWaterQuality(filterWaterQualityPoints);
+    } else {
+        const fish = target && aquarium.has(target) ? getCards(target.packId, target.fishId) : undefined;
+        if (!fish?.isOwned) return "fish-not-in-tank";
 
-    if (tool === "filter") aquarium.improveWaterQuality(filterWaterQualityPoints);
-    for (const fish of sickFish) fish.isSick = false;
+        if (tool === "feed") {
+            if (fish.isSick) return "fish-sick";
+            if (fish.hunger === fish.maxHunger) return "fish-already-full";
+            if (!consumeCoins(AQUARIUM_TOOL_PRICES.feed)) return "insufficient-coins";
+            fish.hunger = fish.maxHunger;
+        } else {
+            if (!fish.isSick && fish.hp === fish.maxHp) return "fish-already-healthy";
+            if (!consumeCoins(AQUARIUM_TOOL_PRICES.medicine)) return "insufficient-coins";
+            fish.hp = fish.maxHp;
+            fish.isSick = false;
+        }
+    }
     saveRewards();
     aquariumFishEvents.dispatchEvent(new Event("care-updated"));
     return "used";
