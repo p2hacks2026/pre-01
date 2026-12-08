@@ -156,7 +156,7 @@ export const titleScene: Scene = {
     enter(container: HTMLElement, changeScene): void {
         cleanupScene?.();
         cleanupScene = null;
-
+        
         container.innerHTML = html;
 
         const viewport = container.querySelector<HTMLElement>("#title-viewport");
@@ -1156,6 +1156,7 @@ export const titleScene: Scene = {
     exit(): void {
         cleanupScene?.();
         cleanupScene = null;
+        document.documentElement.requestFullscreen();
     },
 };
 

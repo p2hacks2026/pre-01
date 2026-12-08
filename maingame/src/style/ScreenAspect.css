@@ -1,17 +1,19 @@
-body {
+html, body {
     margin: 0;
-    width: 100vw;
-    height: 100dvh;
-
-    display: flex;
-    justify-content: center;
-    align-items: center;
-
-    background: black;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
+    background: #000;
+}
+
+body {
+    display: grid;
+    place-items: center;
+    height: 100dvh;
 }
 
 #app {
+    position: absolute;
     width: min(100vw, calc(100dvh * 16 / 9));
     aspect-ratio: 16 / 9;
 
