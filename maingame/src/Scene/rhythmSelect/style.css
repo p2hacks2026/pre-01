@@ -20,7 +20,11 @@
         radial-gradient(ellipse at 25% -28%, #3f819b, transparent 72%),
         linear-gradient(180deg, #1a5b7c 0%, #162b3c 100%);
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
     box-sizing: border-box;
+    container-type: size;
 }
 
 .rs-root * {
@@ -741,4 +745,257 @@
 
 .rs-start-btn:active {
     transform: translateY(1px);
+}
+
+.rs-btn-back,
+.rs-top-item--btn,
+.rs-song-item,
+.rs-preview-btn,
+.rs-diff-tab,
+.rs-step-btn,
+.rs-start-btn,
+.rs-settings-close,
+.rs-settings-toggle {
+    touch-action: manipulation;
+}
+
+/* Responsive layout for smartphone landscape & portrait (16:9 letterboxed container) */
+@container (max-width: 760px) {
+    .rs-header {
+        padding: 0.75% 0 0.75% 1.8%;
+        gap: 0.4em;
+    }
+
+    .rs-btn-back {
+        padding: 0.3em 0.72em;
+        font-size: clamp(8.5px, 1.55cqw, 13px);
+        border-radius: 8px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .rs-title-group {
+        gap: 0.35em;
+        min-width: 0;
+    }
+
+    .rs-title-icon {
+        width: 1.35em;
+        height: 1.35em;
+        font-size: clamp(9px, 1.7cqw, 15px);
+        flex-shrink: 0;
+    }
+
+    .rs-title {
+        font-size: clamp(9.5px, 2cqw, 17px);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .rs-top-bar {
+        gap: clamp(4px, 0.9cqw, 9px);
+        padding: clamp(3px, 0.6cqw, 6px) clamp(8px, 1.5cqw, 14px) clamp(3px, 0.6cqw, 6px) clamp(7px, 1.2cqw, 12px);
+        flex-shrink: 0;
+    }
+
+    .rs-top-item {
+        gap: 0.28em;
+        font-size: clamp(8px, 1.45cqw, 13px);
+    }
+
+    .rs-top-text {
+        font-size: clamp(7.5px, 1.35cqw, 12px);
+    }
+
+    .rs-top-coin-icon {
+        width: clamp(13px, 2.2cqw, 20px);
+        height: clamp(13px, 2.2cqw, 20px);
+        font-size: clamp(8.5px, 1.45cqw, 13px);
+    }
+
+    .rs-pack-mini-svg,
+    .rs-gear-svg {
+        width: clamp(12px, 1.9cqw, 18px);
+        height: clamp(12px, 1.9cqw, 18px);
+    }
+
+    .rs-main {
+        grid-template-columns: 42% 58%;
+        gap: 1.6%;
+        padding: 1.2% 1.8% 1.4%;
+    }
+
+    .rs-song-list-panel,
+    .rs-detail-panel {
+        border-radius: 12px;
+        padding: 0.55em 0.68em;
+    }
+
+    .rs-detail-panel {
+        gap: 0.35em;
+        overflow-y: auto;
+        justify-content: flex-start;
+    }
+
+    .rs-panel-label {
+        font-size: clamp(7.5px, 1.15cqw, 10px);
+        margin-bottom: 0.35em;
+    }
+
+    .rs-song-list {
+        gap: 0.35em;
+    }
+
+    .rs-song-item {
+        padding: 0.42em 0.58em;
+        border-radius: 9px;
+        gap: 0.35em;
+    }
+
+    .rs-song-item-title {
+        font-size: clamp(9.5px, 1.75cqw, 14px);
+    }
+
+    .rs-song-item-sub {
+        font-size: clamp(7.5px, 1.15cqw, 10px);
+        gap: 0.35em;
+        flex-wrap: wrap;
+    }
+
+    .rs-rank-chip,
+    .rs-lv-pill {
+        font-size: clamp(8px, 1.25cqw, 11px);
+        padding: 0.12em 0.4em;
+    }
+
+    .rs-jacket {
+        padding: 0.5em 0.7em;
+        border-radius: 10px;
+        gap: 0.24em;
+        flex-shrink: 0;
+    }
+
+    .rs-pack-tag,
+    .rs-preview-btn {
+        font-size: clamp(7.5px, 1.25cqw, 11px);
+        padding: 0.16em 0.6em;
+    }
+
+    .rs-song-title {
+        font-size: clamp(11.5px, 2.4cqw, 20px);
+    }
+
+    .rs-song-subtitle {
+        font-size: clamp(8px, 1.3cqw, 11.5px);
+    }
+
+    .rs-jacket-meta {
+        font-size: clamp(7.5px, 1.2cqw, 10.5px);
+        gap: 0.6em;
+    }
+
+    .rs-diff-tabs {
+        gap: 0.35em;
+        flex-shrink: 0;
+    }
+
+    .rs-diff-tab {
+        padding: 0.28em 0.3em;
+        border-radius: 8px;
+    }
+
+    .rs-diff-name {
+        font-size: clamp(8.5px, 1.45cqw, 13px);
+    }
+
+    .rs-diff-lv {
+        font-size: clamp(7.5px, 1.15cqw, 10.5px);
+    }
+
+    .rs-info-grid {
+        gap: 0.35em;
+        flex-shrink: 0;
+    }
+
+    .rs-info-box {
+        padding: 0.28em 0.55em;
+        border-radius: 8px;
+    }
+
+    .rs-info-label {
+        font-size: clamp(7px, 1.1cqw, 10px);
+    }
+
+    .rs-info-value,
+    .rs-speed-val {
+        font-size: clamp(9px, 1.55cqw, 14px);
+    }
+
+    .rs-step-btn {
+        width: 1.6em;
+        height: 1.6em;
+        font-size: clamp(8.5px, 1.35cqw, 12px);
+    }
+
+    .rs-tank-stamina-box {
+        padding: 0.28em 0.55em;
+        border-radius: 8px;
+        gap: 0.16em;
+        flex-shrink: 0;
+    }
+
+    .rs-tank-stamina-head {
+        font-size: clamp(7.5px, 1.2cqw, 11px);
+    }
+
+    .rs-tank-bar-track {
+        height: 5px;
+    }
+
+    .rs-tank-regen-hint {
+        font-size: clamp(7px, 1.05cqw, 9.5px);
+    }
+
+    .rs-controls-hint {
+        padding: 0.26em 0.55em;
+        font-size: clamp(7.5px, 1.15cqw, 10px);
+        flex-shrink: 0;
+    }
+
+    .rs-start-btn {
+        padding: 0.42em 0.8em;
+        font-size: clamp(10.5px, 1.95cqw, 16px);
+        border-radius: 9px;
+        flex-shrink: 0;
+        margin-top: auto;
+    }
+
+    .rs-settings-card {
+        width: min(80%, 300px);
+        padding: 0.9em 1.1em;
+        gap: 0.65em;
+    }
+
+    .rs-settings-title {
+        font-size: clamp(12px, 2.2cqw, 18px);
+    }
+
+    .rs-settings-row {
+        padding: 0.45em 0.65em;
+    }
+
+    .rs-settings-label,
+    .rs-settings-toggle {
+        font-size: clamp(9px, 1.5cqw, 13px);
+    }
+}
+
+/* Hide keyboard hint & title icon on very compact smartphone portrait containers */
+@container (max-height: 330px) {
+    .rs-title-icon,
+    .rs-controls-hint,
+    .rs-song-subtitle {
+        display: none;
+    }
 }
