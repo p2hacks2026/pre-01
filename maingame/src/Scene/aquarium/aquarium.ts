@@ -3,6 +3,7 @@ import { aquarium, MAX_WATER_QUALITY } from "../../Aquarium/Aquarium.ts";
 import { getFishBuffValue, SICKNESS_BUFF_PENALTY } from "../../Aquarium/fishEffects.ts";
 import { cards } from "../../cards/cards.ts";
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { attachCardTilt } from "../../cards/cardTilt.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
@@ -292,7 +293,13 @@ export const aquariumScene: Scene = {
             config.querySelector("[data-config-level]")!.textContent = level;
             config.querySelector("[data-config-rarity]")!.textContent = rarity;
             config.querySelector("[data-config-habitat]")!.textContent = HABITAT_LABELS[fish.habitat];
-            configCard.innerHTML = renderFishCardHtml(fish);
+            configCard.innerHTML = `
+                <div class="card-tilt">
+                    ${renderFishCardHtml(fish)}
+                    <div class="card-tilt__shine"></div>
+                </div>
+            `;
+            attachCardTilt(configCard.querySelector<HTMLElement>(".card-tilt")!);
             updateConfigLevelUp(card);
             const evolutionRow = config.querySelector<HTMLElement>("[data-config-evolution-row]")!;
             evolutionRow.hidden = !(fish instanceof SuperFish);

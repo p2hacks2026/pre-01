@@ -124,29 +124,10 @@ export function renderDrawnCardHtml(card: DrawnCard, interactive = true): string
         ? "rarity-exr"
         : `rarity-${rarity.toLowerCase()}`;
     return `
-        <div class="pk-tcg-card ${rClass} ${interactive ? "is-interactive" : ""}">
+        <div class="pk-tcg-card ${rClass} ${interactive ? "card-tilt" : ""}">
             ${renderFishCardHtml(card.fish)}
-            <div class="pk-tcg-holo"></div>
+            <div class="card-tilt__shine"></div>
             ${card.isNew ? `<div class="pk-new-badge">NEW</div>` : ""}
         </div>
     `;
-}
-
-export function attachCardTilt(cardEl: HTMLElement): void {
-    cardEl.addEventListener("pointermove", (e) => {
-        const rect = cardEl.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const px = (e.clientX - rect.left) / rect.width;
-        const py = (e.clientY - rect.top) / rect.height;
-        cardEl.style.setProperty("--rx", `${((0.5 - py) * 24).toFixed(1)}deg`);
-        cardEl.style.setProperty("--ry", `${((px - 0.5) * 24).toFixed(1)}deg`);
-        cardEl.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
-        cardEl.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
-    });
-    cardEl.addEventListener("pointerleave", () => {
-        cardEl.style.setProperty("--rx", "0deg");
-        cardEl.style.setProperty("--ry", "0deg");
-        cardEl.style.setProperty("--mx", "50%");
-        cardEl.style.setProperty("--my", "50%");
-    });
 }
