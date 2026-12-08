@@ -1,0 +1,179 @@
+import { aquarium } from "../Aquarium/Aquarium.ts";
+import { addCoins, consumeCoins, getCoins, setCoins } from "../coin/coin.ts";
+import { cards } from "../cards/cards.ts";
+import { acquireFish, getCards } from "../cards/getCard.ts";
+import { SuperFish } from "../fishData/class/superFish.ts";
+import type { Fish } from "../fishData/class/fish.ts";
+import type { FishId } from "../fishData/interface/fishId.ts";
+import { PACK_RARITIES } from "../SaveData/rewards.ts";
+import type { PackCounts, PackId, PackRarity, RewardState } from "../SaveData/rewards.ts";
+import { loadRewardState, saveRewardState } from "./rewardStorage.ts";
+
+let initialized = false;
+let packsByPackId: RewardState["packsByPackId"] = {};
+
+const coinsPerFishLevel = 100;
+
+type FishLevelUpResult = "leveled-up" | "not-owned" | "insufficient-coins" | "level-limit";
+
+export function initSaveData(): void {
+    if (initialized) return;
+
+    const saved = loadRewardState();
+    setCoins(saved.totalCoins);
+    packsByPackId = saved.packsByPackId;
+    for (const { packId, fishId, level, playCount, isEvolved } of saved.fishProgress ?? []) {
+        const fish = getCards(packId, fishId);
+        if (!fish) continue;
+        fish.level = level;
+        if (fish instanceof SuperFish) {
+            fish.playCount = playCount ?? 0;
+            fish.restoreEvolution(isEvolved);
+        }
+    }
+    for (const id of saved.aquariumFishIds ?? []) {
+        aquarium.add(id);
+    }
+    initialized = true;
+}
+
+/** Persists the current coin balance, unopened pack inventory, fish progress and aquarium. */
+export function saveRewards(): void {
+    initSaveData();
+    const fishProgress = Object.entries(cards).flatMap(([packId, pack]) =>
+        Object.entries(pack ?? {}).flatMap(([fishId, fish]) =>
+            fish?.isOwned ? [{
+                packId,
+                fishId,
+                level: fish.level,
+                playCount: fish instanceof SuperFish ? fish.playCount : undefined,
+                isEvolved: fish instanceof SuperFish ? fish.isEvolved : undefined,
+            }] : []));
+    saveRewardState({
+        totalCoins: getCoins(),
+        packsByPackId,
+        fishProgress,
+        aquariumFishIds: aquarium.getFishIds(),
+    });
+}
+
+export function addFishToAquarium(id: FishId): ReturnType<typeof aquarium.add> {
+    initSaveData();
+    const result = aquarium.add(id);
+    if (result === "added") saveRewards();
+    return result;
+}
+
+export function removeFishFromAquarium(id: FishId): boolean {
+    initSaveData();
+    if (!aquarium.remove(id)) return false;
+    saveRewards();
+    return true;
+}
+
+export function spendCoins(amount: number): boolean {
+    initSaveData();
+    if (!consumeCoins(amount)) return false;
+    saveRewards();
+    return true;
+}
+
+export function grantFish(id: FishId): Fish | undefined {
+    initSaveData();
+    const fish = acquireFish(id);
+    if (fish) saveRewards();
+    return fish;
+}
+
+function calculateFishLevelUpCost(level: number): number | undefined {
+    const cost = level * coinsPerFishLevel;
+    return Number.isSafeInteger(level) && Number.isSafeInteger(cost) ? cost : undefined;
+}
+
+export function getFishLevelUpCost(id: FishId): number | undefined {
+    initSaveData();
+    const fish = getCards(id.packId, id.fishId);
+    return fish?.isOwned ? calculateFishLevelUpCost(fish.level) : undefined;
+}
+
+export function levelUpFish(id: FishId): FishLevelUpResult {
+    initSaveData();
+    const fish = getCards(id.packId, id.fishId);
+    if (!fish?.isOwned) return "not-owned";
+
+    const cost = calculateFishLevelUpCost(fish.level);
+    if (cost === undefined) return "level-limit";
+    if (!consumeCoins(cost)) return "insufficient-coins";
+
+    acquireFish(id);
+    saveRewards();
+    return "leveled-up";
+}
+
+export function evolveFish(id: FishId): boolean {
+    initSaveData();
+    const fish = getCards(id.packId, id.fishId);
+    if (!(fish instanceof SuperFish) || !fish.evolve()) return false;
+
+    saveRewards();
+    return true;
+}
+
+export function getUnopenedPackCount(packId: PackId, rarity: PackRarity): number {
+    initSaveData();
+    return packsByPackId[packId]?.[rarity] ?? 0;
+}
+
+export function getTotalUnopenedPacks(): number {
+    initSaveData();
+    let count = 0;
+    for (const pack of Object.values(packsByPackId)) {
+        for (const rarity of PACK_RARITIES) {
+            count += pack[rarity] ?? 0;
+        }
+    }
+    return count;
+}
+
+export function addUnopenedPacks(packId: PackId, packs: Readonly<PackCounts>): void {
+    initSaveData();
+    grantRewards(0, packId, packs);
+}
+
+export function consumeUnopenedPacks(packId: PackId, rarity: PackRarity, amount = 1): boolean {
+    initSaveData();
+    if (!Number.isSafeInteger(amount) || amount < 0) {
+        throw new RangeError("Invalid pack consumption");
+    }
+    const count = getUnopenedPackCount(packId, rarity);
+    if (amount > count) return false;
+    if (amount === 0) return true;
+
+    packsByPackId[packId] = { ...packsByPackId[packId], [rarity]: count - amount };
+    saveRewards();
+    return true;
+}
+
+/** Call once when the activity that earned these rewards is finalized. */
+export function grantRewards(
+    coins: number,
+    packId: PackId,
+    packs: Readonly<PackCounts>,
+    caughtFishIds: readonly FishId[] = [],
+): void {
+    initSaveData();
+    const updatedPacks = {} as PackCounts;
+    for (const rarity of PACK_RARITIES) {
+        const count = packs[rarity];
+        const updatedCount = getUnopenedPackCount(packId, rarity) + count;
+        if (!Number.isSafeInteger(count) || count < 0 || !Number.isSafeInteger(updatedCount)) {
+            throw new RangeError("Invalid pack reward");
+        }
+        updatedPacks[rarity] = updatedCount;
+    }
+
+    addCoins(coins);
+    packsByPackId[packId] = updatedPacks;
+    for (const id of caughtFishIds) acquireFish(id);
+    saveRewards();
+}

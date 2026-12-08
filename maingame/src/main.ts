@@ -6,6 +6,10 @@ import { packScene } from "./Scene/pack/pack.ts";
 import { rhythmGameScene } from "./Scene/rhythmGame/rhythmGame.ts";
 import { rhythmResultScene } from "./Scene/rhythmResult/rhythmResult.ts";
 import { rhythmSelectScene } from "./Scene/rhythmSelect/rhythmSelect.ts";
+import { cards } from "./cards/cards.ts";
+import { initSaveData } from "./SaveDataManager/saveDataManager.ts";
+
+initSaveData();
 const app = document.getElementById("app")!;
 export const changer = new SceneChanger(app);
 changer.registar("titleScene",titleScene);
@@ -16,3 +20,8 @@ changer.registar("rhythmGameScene",rhythmGameScene);
 changer.registar("rhythmResultScene",rhythmResultScene);
 changer.registar("rhythmSelectScene",rhythmSelectScene);
 changer.changeScene("titleScene");
+
+//以下はdebug時のみ使用
+if (import.meta.env.DEV) {
+    Object.assign(globalThis, { cards });
+}
