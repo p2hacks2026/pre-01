@@ -46,6 +46,10 @@ export class Aquarium {
         return true;
     }
 
+    getFishIds(): FishId[] {
+        return this.fishIds.map((id) => ({ ...id }));
+    }
+
     getFish(): readonly Fish[] {
         return this.fishIds.flatMap(({ packId, fishId }) => {
             const fish = getCards(packId, fishId);

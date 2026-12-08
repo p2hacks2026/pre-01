@@ -39,6 +39,12 @@ export function loadRewardState(): RewardState {
                     }]
                     : []);
         }
+        if (Array.isArray(saved?.aquariumFishIds)) {
+            state.aquariumFishIds = saved.aquariumFishIds.flatMap((id) =>
+                typeof id?.packId === "string" && typeof id?.fishId === "string"
+                    ? [{ packId: id.packId, fishId: id.fishId }]
+                    : []);
+        }
         for (const packId of PACK_IDS) {
             const savedPack = saved?.packsByPackId?.[packId];
             const legacyPack = current === null ? saved?.packsBySong?.[LEGACY_PACK_NAMES[packId]] : undefined;

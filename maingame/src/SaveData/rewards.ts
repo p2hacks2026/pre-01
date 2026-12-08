@@ -17,4 +17,5 @@ export interface RewardState {
     totalCoins: number;
     packsByPackId: Partial<Record<PackId, Partial<PackCounts>>>;
     fishProgress?: FishProgress[];
+    aquariumFishIds?: FishId[];
 }
