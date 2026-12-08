@@ -43,6 +43,7 @@ export function loadRewardState(): RewardState {
                         maxHunger: readOptionalCount(fish.maxHunger),
                         hp: readOptionalCount(fish.hp),
                         hunger: readOptionalCount(fish.hunger),
+                        isSick: fish.isSick === true,
                         playCount: readCount(fish.playCount),
                         isEvolved: typeof fish.isEvolved === "boolean" ? fish.isEvolved : undefined,
                     }]

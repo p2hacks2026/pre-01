@@ -32,6 +32,7 @@ export function initSaveData(): void {
         if (!fish) continue;
         fish.level = progress.level;
         fish.restoreVitals(progress);
+        fish.isSick = fish.isOwned && progress.isSick === true;
         if (fish instanceof SuperFish) {
             fish.playCount = fish.isOwned ? (progress.playCount ?? 0) : 0;
             fish.restoreEvolution(progress.isEvolved);
@@ -57,6 +58,7 @@ export function saveRewards(): void {
                 maxHunger: fish.maxHunger,
                 hp: fish.hp,
                 hunger: fish.hunger,
+                isSick: fish.isSick,
                 playCount: fish instanceof SuperFish ? fish.playCount : undefined,
                 isEvolved: fish instanceof SuperFish ? fish.isEvolved : undefined,
             }] : []));
@@ -92,7 +94,9 @@ function advanceAquariumVitals(now: number): void {
         if (fish?.isOwned) {
             const minutesBeforeStarvation = Math.min(fish.hunger, elapsedMinutes);
             fish.hunger -= minutesBeforeStarvation;
-            fish.hp -= elapsedMinutes - minutesBeforeStarvation;
+            const starvationDamage = elapsedMinutes - minutesBeforeStarvation;
+            const sicknessDamage = fish.isSick ? elapsedMinutes : 0;
+            fish.hp -= starvationDamage + sicknessDamage;
         }
         if (!fish?.isOwned) {
             aquarium.remove(id);

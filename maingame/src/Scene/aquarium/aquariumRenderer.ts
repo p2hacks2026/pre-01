@@ -14,6 +14,17 @@ const firstBubbleTime = 0.15;
 const bubbleLifetime = 0.7;
 const bubbleCount = 9;
 const fishMargin = 40;
+const lowVitalRatio = 0.25;
+const weakSwimSpeed = 0.5;
+const weakDescentSpeed = 0.35;
+
+function isWeakened(fish: Fish): boolean {
+    return fish.isSick || fish.hunger <= fish.maxHunger * lowVitalRatio || fish.hp <= fish.maxHp * lowVitalRatio;
+}
+
+function lowerThirdStart(height: number, margin: number): number {
+    return height > 0 ? (height * (2 / 3) - margin) / (height - 2 * margin) : 2 / 3;
+}
 
 function dropY(progress: number, startY: number, endY: number): number {
     const ease = progress * progress * (3 - 2 * progress);
@@ -101,11 +112,14 @@ export class AquariumRenderer {
 
     setFish(fish: readonly Fish[], animateEntry = false): void {
         const swimmers = new Map<Fish, Swimmer>();
+        const weakSwimMinY = lowerThirdStart(this.height, fishMargin * this.fishScale);
         for (const current of fish) {
             let swimmer = this.swimmers.get(current);
             if (!swimmer) {
                 const x = 0.15 + Math.random() * 0.7;
-                const y = animateEntry ? 0.28 + Math.random() * 0.25 : 0.15 + Math.random() * 0.7;
+                const initialY = animateEntry ? 0.28 + Math.random() * 0.25 : 0.15 + Math.random() * 0.7;
+                const minY = isWeakened(current) ? weakSwimMinY : 0;
+                const y = minY + initialY * (1 - minY);
                 swimmer = {
                     x,
                     y,
@@ -155,6 +169,10 @@ export class AquariumRenderer {
         this.context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     }
 
+    private get fishScale(): number {
+        return Math.min(this.width, this.height, 510) / 300;
+    }
+
     private drawEntryBubbles(x: number, landingY: number, age: number, scale: number): void {
         const { context } = this;
         context.save();
@@ -187,21 +205,31 @@ export class AquariumRenderer {
         this.context.clearRect(0, 0, this.width, this.height);
         this.hitRegions.length = 0;
 
-        const scale = Math.min(this.width, this.height, 510) / 300;
+        const scale = this.fishScale;
         const margin = fishMargin * scale;
         const swimWidth = this.width - 2 * margin;
         const swimHeight = this.height - 2 * margin;
+        const weakSwimMinY = lowerThirdStart(this.height, margin);
         for (const [fish, swimmer] of this.swimmers) {
             const entry = swimmer.entry;
             if (entry) entry.age += elapsed;
             const drop = Math.min((entry?.age ?? dropDuration) / dropDuration, 1);
             if (drop === 1) {
-                swimmer.x += swimmer.vx * elapsed;
-                swimmer.y += swimmer.vy * elapsed;
+                const weakened = isWeakened(fish);
+                const swimTime = elapsed * (weakened ? weakSwimSpeed : 1);
+                const minY = weakened ? weakSwimMinY : 0;
+                swimmer.x += swimmer.vx * swimTime;
                 if (swimmer.x <= 0 || swimmer.x >= 1) swimmer.vx *= -1;
-                if (swimmer.y <= 0 || swimmer.y >= 1) swimmer.vy *= -1;
                 swimmer.x = Math.max(0, Math.min(1, swimmer.x));
-                swimmer.y = Math.max(0, Math.min(1, swimmer.y));
+
+                if (swimmer.y < minY) {
+                    swimmer.y = Math.min(minY, swimmer.y + weakDescentSpeed * elapsed);
+                    swimmer.vy = Math.abs(swimmer.vy);
+                } else {
+                    swimmer.y += swimmer.vy * swimTime;
+                    if (swimmer.y <= minY || swimmer.y >= 1) swimmer.vy *= -1;
+                    swimmer.y = Math.max(minY, Math.min(1, swimmer.y));
+                }
             }
 
             const swimY = margin + swimmer.y * swimHeight;
