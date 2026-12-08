@@ -1,6 +1,6 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
 import { aquarium, MAX_WATER_QUALITY } from "../../Aquarium/Aquarium.ts";
-import { computeActiveFishBuffs, getFishBuffValue } from "../../Aquarium/fishEffects.ts";
+import { getFishBuffValue, SICKNESS_BUFF_PENALTY } from "../../Aquarium/fishEffects.ts";
 import { cards } from "../../cards/cards.ts";
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
@@ -162,10 +162,8 @@ export const aquariumScene: Scene = {
             configBuffs.replaceChildren(...items);
             configNoBuffs.hidden = items.length > 0;
 
-            const { sicknessProbabilityMultiplier } = computeActiveFishBuffs();
-            const penalty = Math.round((1 - sicknessProbabilityMultiplier) * 100);
-            configSicknessPenalty.hidden = penalty === 0;
-            configSicknessPenalty.textContent = penalty > 0 ? `病気による確率低下 −${penalty}%（水槽全体）` : "";
+            configSicknessPenalty.hidden = !fish.isSick || items.length === 0;
+            configSicknessPenalty.textContent = `病気により各効果の基礎値が ${SICKNESS_BUFF_PENALTY} 低下`;
         }
 
         function openConfig(fish: Fish, index = fishCards.findIndex((card) => card.fish === fish)): void {

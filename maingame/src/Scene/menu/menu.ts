@@ -762,13 +762,6 @@ export const menuScene: Scene = {
                 pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${formatted >= 0 ? `+${formatted}` : formatted}`;
                 buffPills.append(pill);
             }
-            if (activeBuffs.sicknessProbabilityMultiplier < 1) {
-                const pill = document.createElement("span");
-                pill.className = "menu-buff-pill menu-buff-pill--negative";
-                const penalty = Math.round((1 - activeBuffs.sicknessProbabilityMultiplier) * 100);
-                pill.textContent = `病気による確率低下 −${penalty}%`;
-                buffPills.append(pill);
-            }
             if (buffPills.childElementCount > 0) {
                 body.append(buffPills);
             }
