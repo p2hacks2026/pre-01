@@ -10,6 +10,7 @@ import { BUFF_LABELS, HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import type { BuffType } from "../../fishData/type/buffType.ts";
 import { PACK_IDS, PACK_RARITIES } from "../../SaveData/rewards.ts";
 import {
+    aquariumFishEvents,
     consumeUnopenedPacks,
     getTotalUnopenedPacks,
     getUnopenedPackCount,
@@ -119,8 +120,7 @@ function resetAllSaveData(): void {
             if (!fish) continue;
             aquarium.remove({ packId, fishId });
             fish.level = 0;
-            fish.hunger = 0;
-            fish.isSick = false;
+            fish.restoreVitals({});
             if (fish instanceof SuperFish) {
                 fish.playCount = 0;
                 fish.restoreEvolution(false);
@@ -186,6 +186,7 @@ export const menuScene: Scene = {
         const renderer = context ? new AquariumRenderer(context) : undefined;
         let previewAudioCtx: AudioContext | null = null;
         let lastInfoTrigger: HTMLElement | null = null;
+        let displayedFish: Fish | undefined;
 
         dispose = () => {
             events.abort();
@@ -315,6 +316,7 @@ export const menuScene: Scene = {
 
         const openInfoModal = (title: string, trigger: HTMLElement | null, buildContent: (body: HTMLElement) => void): void => {
             settingsModal.hidden = true;
+            displayedFish = undefined;
             lastInfoTrigger = trigger;
             infoTitleEl.textContent = title;
             infoBodyEl.replaceChildren();
@@ -374,6 +376,7 @@ export const menuScene: Scene = {
                 detail.append(cardWrap, info);
                 body.append(detail);
             });
+            displayedFish = fish;
         };
 
         const buildEncyclopedia = (body: HTMLElement): void => {
@@ -562,6 +565,18 @@ export const menuScene: Scene = {
             emptyTankEl.hidden = fishInTank.length > 0;
             renderer?.setFish(fishInTank);
         };
+
+        aquariumFishEvents.addEventListener("fish-died", () => {
+            renderHeaderStats();
+            renderAquariumPreview();
+            if (infoModal.hidden) return;
+            if (displayedFish && !displayedFish.isOwned) {
+                closeInfoModal();
+            } else if (!displayedFish && lastInfoTrigger === encyclopediaBtn) {
+                infoBodyEl.replaceChildren();
+                buildEncyclopedia(infoBodyEl);
+            }
+        }, { signal });
 
         canvas.addEventListener(
             "pointermove",
