@@ -1,16 +1,24 @@
 .rr-root {
+    --aq-navy: #162b3c;
+    --aq-panel: linear-gradient(180deg, rgba(41, 67, 87, 0.92), rgba(25, 46, 64, 0.95));
+    --aq-inset: rgba(16, 38, 58, 0.86);
+    --aq-line: rgba(213, 190, 143, 0.44);
+    --aq-gold: #f4d37e;
+    --aq-text: #f6f1e3;
+    --aq-muted: #c4d6e0;
+    --aq-mint: #9ef2df;
     position: relative;
     width: 100%;
     height: 100%;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic", "Meiryo", system-ui, sans-serif;
-    color: #4a3b2c;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    color: var(--aq-text);
+    color-scheme: dark;
     background:
-        radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.55), transparent 45%),
-        radial-gradient(circle at 82% 85%, rgba(254, 240, 138, 0.42), transparent 48%),
-        linear-gradient(160deg, #b8ecfa 0%, #8cdcf0 50%, #73d2d9 100%);
+        radial-gradient(ellipse at 25% -28%, #3f819b, transparent 72%),
+        linear-gradient(180deg, #1a5b7c 0%, #162b3c 100%);
     user-select: none;
     box-sizing: border-box;
 }
@@ -23,9 +31,10 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.28;
-    background-image: radial-gradient(#ffffff 2px, transparent 2px);
-    background-size: 26px 26px;
+    background:
+        radial-gradient(ellipse at 42% -15%, rgba(200, 246, 255, 0.32), transparent 58%),
+        linear-gradient(112deg, transparent 24%, rgba(215, 252, 255, 0.1) 34%, transparent 46%),
+        radial-gradient(ellipse 50% 40% at 82% 85%, rgba(244, 211, 126, 0.12), transparent 68%);
 }
 
 .rr-header {
@@ -35,9 +44,9 @@
     align-items: center;
     justify-content: space-between;
     padding: 1.5% 2.8%;
-    background: rgba(255, 253, 245, 0.94);
-    border-bottom: 3px solid #e6dcc8;
-    box-shadow: 0 4px 12px rgba(56, 112, 130, 0.14);
+    background: rgba(16, 38, 58, 0.72);
+    border-bottom: 1.5px solid var(--aq-line);
+    backdrop-filter: blur(8px);
 }
 
 .rr-header-left {
@@ -50,25 +59,24 @@
 .rr-status-badge {
     padding: 0.28em 0.95em;
     border-radius: 999px;
-    background: #38c6b6;
-    color: #ffffff;
+    background: linear-gradient(180deg, #56dfd0, #38c6b6);
+    color: #0b2936;
     font-size: clamp(10px, 1.2vw, 14px);
     font-weight: 900;
     letter-spacing: 0.06em;
-    box-shadow: 0 3px 0 #239689;
     flex-shrink: 0;
 }
 
 .rr-status-badge.is-wiped {
-    background: #ff6b6b;
-    box-shadow: 0 3px 0 #c92a2a;
+    background: linear-gradient(180deg, #e05252, #b83232);
+    color: #fff5f5;
 }
 
 .rr-song-title {
     margin: 0;
     font-size: clamp(16px, 2.15vw, 25px);
-    font-weight: 900;
-    color: #4a3b2c;
+    font-weight: 800;
+    color: var(--aq-text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -77,11 +85,11 @@
 .rr-diff-badge {
     padding: 0.2em 0.75em;
     border-radius: 999px;
-    background: #e0f7f4;
-    border: 2px solid #99e2d8;
-    color: #1f7f75;
+    background: rgba(86, 223, 208, 0.16);
+    border: 1px solid rgba(158, 242, 223, 0.5);
+    color: var(--aq-mint);
     font-size: clamp(10px, 1.15vw, 13px);
-    font-weight: 900;
+    font-weight: 800;
 }
 
 .rr-extra-badges {
@@ -95,10 +103,9 @@
     border-radius: 999px;
     font-size: clamp(10px, 1.15vw, 13px);
     font-weight: 900;
-    background: #fde047;
-    border: 2px solid #f59e0b;
-    color: #5c2d06;
-    box-shadow: 0 3px 0 rgba(217, 119, 6, 0.3);
+    background: var(--aq-gold);
+    color: #3a2305;
+    box-shadow: 0 3px 10px rgba(6, 20, 32, 0.35);
 }
 
 .rr-main {
@@ -108,22 +115,22 @@
     min-height: 0;
     display: grid;
     grid-template-columns: 48% 52%;
-    gap: 2.2%;
+    gap: 2%;
     padding: 1.8% 2.8%;
 }
 
 .rr-score-panel,
 .rr-reward-panel {
-    background: rgba(255, 253, 245, 0.94);
-    border: 3px solid #ffffff;
-    border-radius: 26px;
-    padding: 1.1em 1.25em;
+    background: var(--aq-panel);
+    border: 1.5px solid var(--aq-line);
+    border-radius: 18px;
+    padding: 1.05em 1.2em;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 0.7em;
+    gap: 0.65em;
     min-height: 0;
-    box-shadow: 0 10px 22px rgba(32, 102, 122, 0.16);
+    box-shadow: 0 10px 26px rgba(6, 20, 32, 0.38);
 }
 
 .rr-rank-row {
@@ -136,9 +143,9 @@
     width: clamp(68px, 9vw, 108px);
     height: clamp(68px, 9vw, 108px);
     border-radius: 50%;
-    background: linear-gradient(145deg, #fde047 0%, #f59e0b 100%);
-    border: 4px solid #fffdf5;
-    box-shadow: 0 6px 0 #c67c10, 0 10px 18px rgba(198, 124, 16, 0.28);
+    background: radial-gradient(circle at 32% 28%, #fff3a1 0%, #f4d37e 55%, #b8811c 100%);
+    border: 2.5px solid #fff8dc;
+    box-shadow: 0 0 22px rgba(244, 211, 126, 0.45);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -146,25 +153,25 @@
 }
 
 .rr-rank-circle.rank-a {
-    background: linear-gradient(145deg, #56dfd0 0%, #2eb8a8 100%);
-    box-shadow: 0 6px 0 #1f7f75;
+    background: radial-gradient(circle at 32% 28%, #9ef2df 0%, #38c6b6 65%, #1d7a72 100%);
+    box-shadow: 0 0 20px rgba(86, 223, 208, 0.4);
 }
 
 .rr-rank-circle.rank-b {
-    background: linear-gradient(145deg, #6ee7b7 0%, #34d399 100%);
-    box-shadow: 0 6px 0 #1f8f66;
+    background: radial-gradient(circle at 32% 28%, #93c5fd 0%, #3b82f6 65%, #1d4ed8 100%);
+    box-shadow: 0 0 18px rgba(96, 165, 250, 0.35);
 }
 
 .rr-rank-circle.rank-cd {
-    background: linear-gradient(145deg, #cbd5e1 0%, #94a3b8 100%);
-    box-shadow: 0 6px 0 #64748b;
+    background: radial-gradient(circle at 32% 28%, #94a3b8 0%, #475569 70%, #1e293b 100%);
+    box-shadow: none;
 }
 
 .rr-rank-text {
     font-size: clamp(28px, 4vw, 50px);
     font-weight: 900;
     color: #ffffff;
-    text-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+    text-shadow: 0 3px 8px rgba(6, 20, 32, 0.55);
 }
 
 .rr-score-summary {
@@ -176,9 +183,9 @@
 
 .rr-score-label {
     font-size: clamp(10px, 1.05vw, 12px);
-    font-weight: 900;
-    letter-spacing: 0.1em;
-    color: #218f84;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--aq-mint);
 }
 
 .rr-score-num {
@@ -186,19 +193,20 @@
     font-weight: 900;
     font-variant-numeric: tabular-nums;
     line-height: 1.05;
-    color: #4a3b2c;
+    color: var(--aq-text);
+    text-shadow: 0 2px 8px rgba(6, 20, 32, 0.55);
 }
 
 .rr-sub-metrics {
     display: flex;
     gap: 1em;
     font-size: clamp(11px, 1.25vw, 14.5px);
-    color: #7c6752;
-    font-weight: 800;
+    color: var(--aq-muted);
+    font-weight: 700;
 }
 
 .rr-sub-metrics strong {
-    color: #d97706;
+    color: var(--aq-gold);
 }
 
 .rr-judge-grid {
@@ -208,91 +216,89 @@
 }
 
 .rr-judge-cell {
-    background: #faf3e4;
-    border: 2px solid #e8dcc4;
-    border-radius: 16px;
-    padding: 0.5em 0.35em;
+    background: var(--aq-inset);
+    border: 1px solid rgba(213, 190, 143, 0.25);
+    border-radius: 12px;
+    padding: 0.48em 0.3em;
     text-align: center;
-    border-top: 5px solid transparent;
+    border-top: 3.5px solid transparent;
     display: flex;
     flex-direction: column;
-    gap: 0.15em;
+    gap: 0.14em;
 }
 
-.rr-j-perfect { border-top-color: #f59e0b; }
-.rr-j-great { border-top-color: #38c6b6; }
-.rr-j-good { border-top-color: #4ade80; }
+.rr-j-perfect { border-top-color: #f4d37e; }
+.rr-j-great { border-top-color: #56dfd0; }
+.rr-j-good { border-top-color: #6ee7b7; }
 .rr-j-bad { border-top-color: #c084fc; }
-.rr-j-miss { border-top-color: #ff7c6e; }
+.rr-j-miss { border-top-color: #fb7185; }
 
 .rr-j-label {
-    font-size: clamp(9px, 0.98vw, 11px);
-    font-weight: 900;
-    color: #7c6752;
+    font-size: clamp(9px, 0.96vw, 11px);
+    font-weight: 800;
+    color: var(--aq-muted);
 }
 
 .rr-j-val {
-    font-size: clamp(15px, 1.9vw, 21px);
+    font-size: clamp(15px, 1.85vw, 21px);
     font-weight: 900;
-    color: #4a3b2c;
+    color: var(--aq-text);
 }
 
 .rr-defense-bar {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.6em;
+    gap: 0.55em;
 }
 
 .rr-defense-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.52em 0.9em;
-    border-radius: 16px;
-    background: #f4ece0;
-    border: 2px solid #e4d5bc;
+    padding: 0.5em 0.88em;
+    border-radius: 12px;
+    background: var(--aq-inset);
+    border: 1px solid rgba(213, 190, 143, 0.25);
     font-size: clamp(11px, 1.25vw, 14px);
-    font-weight: 800;
-    color: #6b543e;
+    font-weight: 700;
+    color: var(--aq-muted);
 }
 
 .rr-defense-item strong {
-    color: #218f84;
+    color: var(--aq-mint);
     font-size: clamp(13px, 1.45vw, 17px);
 }
 
 /* Rewards panel */
 .rr-section-title {
     font-size: clamp(13px, 1.45vw, 17px);
-    font-weight: 900;
-    color: #d97706;
-    letter-spacing: 0.05em;
+    font-weight: 800;
+    color: var(--aq-gold);
+    letter-spacing: 0.08em;
 }
 
 .rr-reward-summary {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.65em;
+    gap: 0.6em;
 }
 
 .rr-reward-card {
     display: flex;
     align-items: center;
     gap: 0.65em;
-    padding: 0.6em 0.9em;
-    border-radius: 18px;
-    background: #faf3e4;
-    border: 2.5px solid #e8dcc4;
+    padding: 0.58em 0.88em;
+    border-radius: 12px;
+    background: var(--aq-inset);
+    border: 1.5px solid rgba(213, 190, 143, 0.3);
 }
 
 .rr-reward-coin {
-    background: #fff8e6;
-    border-color: #f3d796;
+    border-color: rgba(244, 211, 126, 0.55);
 }
 
 .rr-reward-pack {
-    background: #ecfdf9;
-    border-color: #a3e4da;
+    border-color: rgba(158, 242, 223, 0.45);
 }
 
 .rr-coin-badge {
@@ -302,8 +308,9 @@
     width: clamp(26px, 2.9vw, 35px);
     height: clamp(26px, 2.9vw, 35px);
     border-radius: 50%;
-    background: linear-gradient(145deg, #fde047, #f59e0b);
-    color: #5c2d06;
+    background: radial-gradient(circle at 32% 28%, #fff3a1 0%, #f5c242 52%, #c98617 100%);
+    border: 1.5px solid #ffe999;
+    color: #5a3104;
     font-size: clamp(15px, 1.75vw, 21px);
     font-weight: 900;
     flex-shrink: 0;
@@ -315,14 +322,14 @@
 
 .rr-reward-label {
     font-size: clamp(10px, 1vw, 12px);
-    color: #7c6752;
-    font-weight: 800;
+    color: var(--aq-muted);
+    font-weight: 700;
 }
 
 .rr-reward-big {
     font-size: clamp(16px, 2vw, 24px);
     font-weight: 900;
-    color: #4a3b2c;
+    color: var(--aq-gold);
 }
 
 .rr-pack-breakdown {
@@ -332,19 +339,19 @@
 }
 
 .rr-pack-chip {
-    padding: 0.22em 0.72em;
+    padding: 0.2em 0.72em;
     border-radius: 999px;
     font-size: clamp(10px, 1.05vw, 12px);
-    font-weight: 900;
-    background: #e0f7f4;
-    border: 1.5px solid #99e2d8;
-    color: #1f7f75;
+    font-weight: 800;
+    background: rgba(86, 223, 208, 0.16);
+    border: 1px solid rgba(158, 242, 223, 0.45);
+    color: var(--aq-mint);
 }
 
 .rr-pack-chip.is-rare {
-    background: #fff3c4;
-    border-color: #f59e0b;
-    color: #92400e;
+    background: rgba(244, 211, 126, 0.2);
+    border-color: var(--aq-gold);
+    color: var(--aq-gold);
 }
 
 .rr-cards-section {
@@ -360,8 +367,8 @@
     align-items: center;
     justify-content: space-between;
     font-size: clamp(11px, 1.15vw, 13px);
-    font-weight: 900;
-    color: #218f84;
+    font-weight: 800;
+    color: var(--aq-mint);
 }
 
 .rr-direct-cards {
@@ -378,23 +385,24 @@
     width: 100%;
     text-align: center;
     font-size: clamp(11px, 1.15vw, 13px);
-    color: #8a725a;
-    font-weight: 700;
+    color: var(--aq-muted);
+    font-weight: 600;
     padding: 0.85em;
-    background: #faf3e4;
-    border: 2px dashed #dfd0b5;
-    border-radius: 16px;
+    background: var(--aq-inset);
+    border: 1px dashed rgba(213, 190, 143, 0.35);
+    border-radius: 12px;
 }
 
-/* Card sizing in the results list */
+/* Real Card Frame Rendering */
 .rr-root .rf-card {
     height: 100%;
     min-height: 112px;
     max-height: 154px;
-    box-shadow: 0 6px 14px rgba(74, 59, 44, 0.28);
+    border-radius: 10px;
+    box-shadow: 0 6px 16px rgba(4, 14, 24, 0.5);
 }
 
-/* Footer actions: Bouncy Tactile Pills */
+/* Footer actions (Aquarium Glass Buttons) */
 .rr-footer {
     position: relative;
     z-index: 2;
@@ -402,57 +410,52 @@
     align-items: center;
     justify-content: center;
     gap: 1.2%;
-    padding: 1.3% 2.8% 2%;
+    padding: 1.2% 2.8% 2%;
 }
 
 .rr-btn {
-    padding: 0.62em 1.45em;
-    border-radius: 999px;
-    border: 2.5px solid #dfd2ba;
-    background: #fffdf6;
-    color: #4a3b2c;
-    font-size: clamp(12px, 1.4vw, 15.5px);
-    font-weight: 900;
+    padding: 0.6em 1.45em;
+    border-radius: 10px;
+    border: 1.5px solid var(--aq-line);
+    background: rgba(40, 70, 93, 0.9);
+    color: var(--aq-text);
+    font-size: clamp(12px, 1.38vw, 15.5px);
+    font-weight: 800;
     cursor: pointer;
-    box-shadow: 0 4px 0 #d5c5a8;
-    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.14s ease;
+    box-shadow: 0 5px 14px rgba(6, 20, 32, 0.35);
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
 .rr-btn:hover {
-    background: #fef6e4;
+    background: rgba(54, 92, 120, 0.96);
+    border-color: var(--aq-gold);
     transform: translateY(-2px);
-    box-shadow: 0 6px 0 #d5c5a8;
 }
 
 .rr-btn:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #d5c5a8;
+    transform: translateY(1px);
 }
 
 .rr-btn-primary {
-    background: linear-gradient(180deg, #ffcb47 0%, #f5a623 100%);
-    border-color: #fff7d6;
-    color: #4f2c05;
-    box-shadow: 0 5px 0 #cc8110;
+    background: linear-gradient(180deg, #56dfd0 0%, #38c6b6 100%);
+    border-color: rgba(158, 242, 223, 0.85);
+    color: #0b2936;
 }
 
 .rr-btn-primary:hover {
-    background: linear-gradient(180deg, #ffd464 0%, #f7b33b 100%);
-    box-shadow: 0 7px 0 #cc8110;
+    filter: brightness(1.06);
 }
 
 .rr-btn-accent {
-    background: linear-gradient(180deg, #48d1c2 0%, #2eb8a8 100%);
-    border-color: #d7fbf6;
-    color: #ffffff;
-    box-shadow: 0 5px 0 #1f7f75;
+    background: linear-gradient(180deg, #f4d37e 0%, #d9a438 100%);
+    border-color: #fff8dc;
+    color: #3a2305;
 }
 
 .rr-btn-accent:hover {
-    background: linear-gradient(180deg, #58dfd0 0%, #38c6b6 100%);
-    box-shadow: 0 7px 0 #1f7f75;
+    filter: brightness(1.06);
 }
 
 .rr-btn-ghost {
-    background: rgba(255, 253, 245, 0.82);
+    background: rgba(16, 38, 58, 0.85);
 }

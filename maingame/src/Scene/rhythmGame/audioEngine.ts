@@ -1,5 +1,5 @@
 import type { SongInfo } from "../rhythmSelect/songs.ts";
-import { isSoundMuted } from "../rhythmSelect/songs.ts";
+import { getMasterVolume } from "../menu/menu.ts";
 import mainSongUrl from "./main_song.mp3";
 
 export class RhythmAudioEngine {
@@ -27,7 +27,7 @@ export class RhythmAudioEngine {
                 (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
             this.ctx = new AudioCtx();
             this.masterGain = this.ctx.createGain();
-            this.masterGain.gain.value = isSoundMuted() ? 0 : 0.8;
+            this.masterGain.gain.value = getMasterVolume();
             this.masterGain.connect(this.ctx.destination);
 
             this.musicGain = this.ctx.createGain();
@@ -50,7 +50,7 @@ export class RhythmAudioEngine {
             void this.ctx.resume();
         }
         if (this.masterGain) {
-            this.masterGain.gain.setValueAtTime(isSoundMuted() ? 0 : 0.8, this.ctx.currentTime);
+            this.masterGain.gain.setValueAtTime(getMasterVolume(), this.ctx.currentTime);
         }
         return this.ctx;
     }
@@ -79,7 +79,8 @@ export class RhythmAudioEngine {
 
     public setMuted(muted: boolean): void {
         if (this.ctx && this.masterGain) {
-            this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.8, this.ctx.currentTime, 0.02);
+            const target = muted ? 0 : getMasterVolume();
+            this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.02);
         }
     }
 

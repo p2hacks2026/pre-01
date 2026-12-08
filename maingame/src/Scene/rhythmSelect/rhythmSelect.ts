@@ -1,14 +1,17 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
+import { computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
 import { getCoins } from "../../coin/coin.ts";
-import { getTotalUnopenedPacks } from "../../SaveDataManager/saveDataManager.ts";
+import { getTotalUnopenedPacks, tickAquariumVitals } from "../../SaveDataManager/saveDataManager.ts";
 import html from "./index.html?raw";
 import "./style.css";
 import {
     SONGS,
+    getCurrentTankHp,
     getHighScore,
     getNoteSpeed,
     getSelectedDifficulty,
     getSelectedSong,
+    getTankRegenRatePerSec,
     isSoundMuted,
     setNoteSpeed,
     setSelectedDifficulty,
@@ -19,6 +22,7 @@ import type { Difficulty } from "./songs.ts";
 import { RhythmAudioEngine } from "../rhythmGame/audioEngine.ts";
 
 let previewAudio: RhythmAudioEngine | null = null;
+let staminaTimer: number | null = null;
 
 export const rhythmSelectScene: Scene = {
     enter(container: HTMLElement, changeScene): void {
@@ -39,9 +43,67 @@ export const rhythmSelectScene: Scene = {
         const speedValEl = container.querySelector<HTMLElement>("#rsSpeedVal")!;
         const totalCoinsEl = container.querySelector<HTMLElement>("#rsTotalCoins")!;
         const totalPacksEl = container.querySelector<HTMLElement>("#rsTotalPacks")!;
+        const settingsModalEl = container.querySelector<HTMLElement>("#rsSettingsModal")!;
         const muteBtn = container.querySelector<HTMLButtonElement>("#rsMuteBtn")!;
+        const volRange = container.querySelector<HTMLInputElement>("#rsVolRange")!;
+        const volText = container.querySelector<HTMLElement>("#rsVolText")!;
         const previewBtn = container.querySelector<HTMLButtonElement>("#rsPreviewBtn")!;
+        const startBtn = container.querySelector<HTMLButtonElement>("#GoRhythmGame")!;
+        const tankHpTextEl = container.querySelector<HTMLElement>("#rsTankHpText")!;
+        const tankHpFillEl = container.querySelector<HTMLElement>("#rsTankHpFill")!;
+        const tankRegenHintEl = container.querySelector<HTMLElement>("#rsTankRegenHint")!;
         const diffButtons = Array.from(container.querySelectorAll<HTMLButtonElement>(".rs-diff-tab"));
+
+        tickAquariumVitals();
+        const fishBuffs = computeActiveFishBuffs();
+        const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
+        const regenRate = getTankRegenRatePerSec(fishBuffs.habitatRegeneration);
+
+        const updateTankStaminaUi = (): void => {
+            const hp = getCurrentTankHp(maxTankHp, fishBuffs.habitatRegeneration);
+            const rounded = Math.floor(hp);
+            const pct = maxTankHp > 0 ? Math.min(100, (hp / maxTankHp) * 100) : 0;
+
+            tankHpTextEl.textContent = `${rounded} / ${maxTankHp}`;
+            tankHpTextEl.classList.toggle("is-low", pct <= 25);
+            tankHpFillEl.style.width = `${pct}%`;
+            tankHpFillEl.classList.toggle("is-warn", pct > 25 && pct <= 50);
+            tankHpFillEl.classList.toggle("is-low", pct <= 25);
+
+            if (hp >= maxTankHp - 0.05) {
+                tankRegenHintEl.textContent = "HP MAX（満タン）";
+            } else {
+                const buffLabel = fishBuffs.habitatRegeneration > 0 ? "（魚バフ適用中!）" : "";
+                tankRegenHintEl.textContent = `回復中 +${regenRate.toFixed(1)} HP/秒 ${buffLabel}`;
+            }
+
+            // Require at least 1 HP to start playing (recovers within ~2s even from 0)
+            startBtn.disabled = rounded <= 0;
+            startBtn.style.opacity = rounded <= 0 ? "0.6" : "1";
+        };
+
+        const SETTINGS_STORAGE_KEY = "rhythmFishing_settings_v1";
+        const loadVolumePct = (): number => {
+            try {
+                const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw) as { masterVolume?: number };
+                    if (typeof parsed.masterVolume === "number") {
+                        return Math.max(0, Math.min(100, Math.round(parsed.masterVolume)));
+                    }
+                }
+            } catch {
+                // ignore
+            }
+            return 80;
+        };
+        const saveVolumePct = (v: number): void => {
+            try {
+                localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ masterVolume: v }));
+            } catch {
+                // ignore
+            }
+        };
 
         const updateWallet = (): void => {
             totalCoinsEl.textContent = getCoins().toLocaleString();
@@ -49,8 +111,12 @@ export const rhythmSelectScene: Scene = {
         };
 
         const updateMuteButton = (): void => {
-            muteBtn.textContent = isSoundMuted() ? "🔇" : "🔊";
+            muteBtn.textContent = isSoundMuted() ? "🔇 OFF" : "🔊 ON";
         };
+
+        const initialVol = loadVolumePct();
+        volRange.value = String(initialVol);
+        volText.textContent = `${initialVol}%`;
 
         const renderDetail = (): void => {
             const song = getSelectedSong();
@@ -143,6 +209,35 @@ export const rhythmSelectScene: Scene = {
             updateMuteButton();
         });
 
+        volRange.addEventListener("input", () => {
+            const val = Number(volRange.value);
+            volText.textContent = `${val}%`;
+            saveVolumePct(val);
+            if (isSoundMuted() && val > 0) {
+                setSoundMuted(false);
+                updateMuteButton();
+            }
+            previewAudio?.setMuted(isSoundMuted());
+        });
+
+        container.querySelector("#rsSettingsBtn")?.addEventListener("click", () => {
+            previewAudio?.playUiClick();
+            settingsModalEl.classList.remove("is-hidden");
+        });
+        container.querySelector("#rsSettingsClose")?.addEventListener("click", () => {
+            previewAudio?.playUiClick();
+            settingsModalEl.classList.add("is-hidden");
+        });
+        settingsModalEl.addEventListener("click", (e) => {
+            if (e.target === settingsModalEl) {
+                settingsModalEl.classList.add("is-hidden");
+            }
+        });
+        container.querySelector("#rsGoPackTop")?.addEventListener("click", () => {
+            previewAudio?.playUiClick();
+            changeScene("packScene");
+        });
+
         let previewPlaying = false;
         previewBtn.addEventListener("click", () => {
             if (!previewAudio) return;
@@ -169,11 +264,18 @@ export const rhythmSelectScene: Scene = {
 
         updateWallet();
         updateMuteButton();
+        updateTankStaminaUi();
+        if (staminaTimer !== null) window.clearInterval(staminaTimer);
+        staminaTimer = window.setInterval(updateTankStaminaUi, 500);
         renderSongList();
         renderDetail();
     },
 
     exit(): void {
+        if (staminaTimer !== null) {
+            window.clearInterval(staminaTimer);
+            staminaTimer = null;
+        }
         if (previewAudio) {
             previewAudio.dispose();
             previewAudio = null;

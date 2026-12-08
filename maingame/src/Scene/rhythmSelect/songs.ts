@@ -285,6 +285,55 @@ const sessionState: RhythmSessionState = {
 };
 
 const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
+const TANK_STAMINA_STORAGE_KEY = "rhythmFishing_tankStamina_v1";
+const BASE_TANK_REGEN_PER_SEC = 0.5; // Base off-play recovery: 0.5 HP/sec (~3m20s for 0 -> 100)
+
+interface TankStaminaRecord {
+    hp: number;
+    updatedAt: number;
+}
+
+export function getTankRegenRatePerSec(regenBuff: number): number {
+    return Math.max(0.1, BASE_TANK_REGEN_PER_SEC + Math.max(0, regenBuff) * 3.0);
+}
+
+/**
+ * Reads persisted aquarium stamina HP and applies off-play regeneration for elapsed time
+ * since the last rhythm game ended.
+ */
+export function getCurrentTankHp(maxTankHp: number, regenBuff: number): number {
+    try {
+        const raw = localStorage.getItem(TANK_STAMINA_STORAGE_KEY);
+        if (!raw) return maxTankHp;
+        const parsed = JSON.parse(raw) as Partial<TankStaminaRecord>;
+        if (typeof parsed.hp !== "number" || typeof parsed.updatedAt !== "number") {
+            return maxTankHp;
+        }
+        const elapsedSec = Math.max(0, (Date.now() - parsed.updatedAt) / 1000);
+        const rate = getTankRegenRatePerSec(regenBuff);
+        const recovered = parsed.hp + elapsedSec * rate;
+        return Math.max(0, Math.min(maxTankHp, recovered));
+    } catch {
+        return maxTankHp;
+    }
+}
+
+/**
+ * Persists the aquarium's remaining HP at the end/exit of a rhythm game so the next play
+ * resumes from this HP (plus any off-play regeneration accumulated in between).
+ */
+export function saveTankHp(currentHp: number, maxTankHp: number): void {
+    const clamped = Math.max(0, Math.min(maxTankHp, currentHp));
+    const record: TankStaminaRecord = {
+        hp: clamped,
+        updatedAt: Date.now(),
+    };
+    try {
+        localStorage.setItem(TANK_STAMINA_STORAGE_KEY, JSON.stringify(record));
+    } catch {
+        // Ignore storage errors
+    }
+}
 
 export function getSelectedSong(): SongInfo {
     return SONGS.find((s) => s.id === sessionState.selectedSongId) ?? SONGS[0];
