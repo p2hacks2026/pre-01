@@ -2,19 +2,85 @@ import type { Rarity } from "../type/rarity.ts";
 import type { HabitatType } from "../type/habitType.ts";
 import type { Buff } from "../interface/buff.ts";
 
+interface FishVitals {
+    maxHp: number;
+    maxHunger: number;
+    hp: number;
+    hunger: number;
+}
+
+export type FishLimits = Pick<FishVitals, "maxHp" | "maxHunger">;
+
+function readLimit(value: number | undefined, fallback: number): number {
+    return value !== undefined && Number.isSafeInteger(value) && value > 0 ? value : fallback;
+}
+
 export class Fish {
     public readonly name: string;
     public readonly rarity: Rarity;
     public readonly habitat: HabitatType;
     public readonly buffs: readonly Buff[];
-    public level: number = 0;
-    public hunger: number = 0;
+    private fishLevel = 0;
+    private health = 0;
+    private fullness = 0;
+    private readonly initialLimits: FishLimits;
+    private limits: FishLimits;
     public isSick: boolean = false;
-    constructor(name:string,rarity:Rarity,habitat:HabitatType,buffs:Buff[]) {
+    constructor(name:string,rarity:Rarity,habitat:HabitatType,buffs:Buff[], limits?: FishLimits) {
         this.name = name;
         this.rarity = rarity;
         this.habitat = habitat;
         this.buffs = buffs;
+        this.initialLimits = {
+            maxHp: readLimit(limits?.maxHp, 100),
+            maxHunger: readLimit(limits?.maxHunger, 100),
+        };
+        this.limits = this.initialLimits;
+    }
+    get level(): number {
+        return this.fishLevel;
+    }
+    set level(value: number) {
+        const wasOwned = this.isOwned;
+        this.fishLevel = value;
+        if (!this.isOwned) {
+            this.health = 0;
+            this.fullness = 0;
+            this.isSick = false;
+        } else if (!wasOwned) {
+            this.health = this.maxHp;
+            this.fullness = this.maxHunger;
+        }
+    }
+    get maxHp(): number {
+        return this.limits.maxHp;
+    }
+    get maxHunger(): number {
+        return this.limits.maxHunger;
+    }
+    get hp(): number {
+        return this.health;
+    }
+    set hp(value: number) {
+        if (!this.isOwned || !Number.isFinite(value)) return;
+        this.health = Math.min(this.maxHp, Math.max(0, Math.trunc(value)));
+        if (this.health === 0) this.level = 0;
+    }
+    // Higher values mean the fish is fuller.
+    get hunger(): number {
+        return this.fullness;
+    }
+    set hunger(value: number) {
+        if (!this.isOwned || !Number.isFinite(value)) return;
+        this.fullness = Math.min(this.maxHunger, Math.max(0, Math.trunc(value)));
+    }
+    restoreVitals(saved: Partial<FishVitals>): void {
+        this.limits = {
+            maxHp: readLimit(saved.maxHp, this.initialLimits.maxHp),
+            maxHunger: readLimit(saved.maxHunger, this.initialLimits.maxHunger),
+        };
+        this.hunger = saved.hunger ?? this.maxHunger;
+        this.hp = saved.hp ?? this.maxHp;
     }
     get currentBuff(): readonly Buff[]{
         return this.buffs;

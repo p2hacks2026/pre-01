@@ -7,9 +7,11 @@ import { rhythmGameScene } from "./Scene/rhythmGame/rhythmGame.ts";
 import { rhythmResultScene } from "./Scene/rhythmResult/rhythmResult.ts";
 import { rhythmSelectScene } from "./Scene/rhythmSelect/rhythmSelect.ts";
 import { cards } from "./cards/cards.ts";
-import { initSaveData } from "./SaveDataManager/saveDataManager.ts";
+import { initSaveData, tickAquariumVitals } from "./SaveDataManager/saveDataManager.ts";
 
+const aquariumVitalsCheckIntervalMs = 1_000;
 initSaveData();
+window.setInterval(tickAquariumVitals, aquariumVitalsCheckIntervalMs);
 const app = document.getElementById("app")!;
 export const changer = new SceneChanger(app);
 changer.registar("titleScene",titleScene);

@@ -11,8 +11,12 @@ import { loadRewardState, saveRewardState } from "./rewardStorage.ts";
 
 let initialized = false;
 let packsByPackId: RewardState["packsByPackId"] = {};
+// Unix time in milliseconds through the last applied minute of aquarium care.
+let aquariumUpdatedAt: number | undefined;
 
 const coinsPerFishLevel = 100;
+const millisecondsPerMinute = 60_000;
+export const aquariumFishEvents = new EventTarget();
 
 type FishLevelUpResult = "leveled-up" | "not-owned" | "insufficient-coins" | "level-limit";
 
@@ -22,19 +26,22 @@ export function initSaveData(): void {
     const saved = loadRewardState();
     setCoins(saved.totalCoins);
     packsByPackId = saved.packsByPackId;
-    for (const { packId, fishId, level, playCount, isEvolved } of saved.fishProgress ?? []) {
-        const fish = getCards(packId, fishId);
+    aquariumUpdatedAt = saved.aquariumUpdatedAt;
+    for (const progress of saved.fishProgress ?? []) {
+        const fish = getCards(progress.packId, progress.fishId);
         if (!fish) continue;
-        fish.level = level;
+        fish.level = progress.level;
+        fish.restoreVitals(progress);
         if (fish instanceof SuperFish) {
-            fish.playCount = playCount ?? 0;
-            fish.restoreEvolution(isEvolved);
+            fish.playCount = fish.isOwned ? (progress.playCount ?? 0) : 0;
+            fish.restoreEvolution(progress.isEvolved);
         }
     }
     for (const id of saved.aquariumFishIds ?? []) {
         aquarium.add(id);
     }
     initialized = true;
+    advanceAquariumVitals(Date.now());
 }
 
 /** Persists the current coin balance, unopened pack inventory, fish progress and aquarium. */
@@ -46,6 +53,10 @@ export function saveRewards(): void {
                 packId,
                 fishId,
                 level: fish.level,
+                maxHp: fish.maxHp,
+                maxHunger: fish.maxHunger,
+                hp: fish.hp,
+                hunger: fish.hunger,
                 playCount: fish instanceof SuperFish ? fish.playCount : undefined,
                 isEvolved: fish instanceof SuperFish ? fish.isEvolved : undefined,
             }] : []));
@@ -54,18 +65,60 @@ export function saveRewards(): void {
         packsByPackId,
         fishProgress,
         aquariumFishIds: aquarium.getFishIds(),
+        aquariumUpdatedAt: aquarium.count > 0 ? aquariumUpdatedAt : undefined,
     });
+}
+
+export function tickAquariumVitals(): void {
+    initSaveData();
+    advanceAquariumVitals(Date.now());
+}
+
+function advanceAquariumVitals(now: number): void {
+    if (aquarium.count === 0) return;
+    if (aquariumUpdatedAt === undefined || aquariumUpdatedAt > now) {
+        aquariumUpdatedAt = now;
+        saveRewards();
+        return;
+    }
+
+    const elapsedMinutes = Math.floor((now - aquariumUpdatedAt) / millisecondsPerMinute);
+    if (elapsedMinutes === 0) return;
+    aquariumUpdatedAt += elapsedMinutes * millisecondsPerMinute;
+
+    let fishRemoved = false;
+    for (const id of aquarium.getFishIds()) {
+        const fish = getCards(id.packId, id.fishId);
+        if (fish?.isOwned) {
+            const minutesBeforeStarvation = Math.min(fish.hunger, elapsedMinutes);
+            fish.hunger -= minutesBeforeStarvation;
+            fish.hp -= elapsedMinutes - minutesBeforeStarvation;
+        }
+        if (!fish?.isOwned) {
+            aquarium.remove(id);
+            fishRemoved = true;
+        }
+    }
+    saveRewards();
+    if (fishRemoved) aquariumFishEvents.dispatchEvent(new Event("fish-died"));
 }
 
 export function addFishToAquarium(id: FishId): ReturnType<typeof aquarium.add> {
     initSaveData();
+    const now = Date.now();
+    advanceAquariumVitals(now);
+    const wasEmpty = aquarium.count === 0;
     const result = aquarium.add(id);
-    if (result === "added") saveRewards();
+    if (result === "added") {
+        if (wasEmpty) aquariumUpdatedAt = now;
+        saveRewards();
+    }
     return result;
 }
 
 export function removeFishFromAquarium(id: FishId): boolean {
     initSaveData();
+    advanceAquariumVitals(Date.now());
     if (!aquarium.remove(id)) return false;
     saveRewards();
     return true;

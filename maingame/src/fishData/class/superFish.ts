@@ -1,4 +1,5 @@
 import { Fish } from "./fish.ts";
+import type { FishLimits } from "./fish.ts";
 import type { Rarity } from "../type/rarity.ts";
 import type { HabitatType } from "../type/habitType.ts";
 import type { Buff } from "../interface/buff.ts";
@@ -12,13 +13,14 @@ export class SuperFish extends Fish {
         name: string,
         habitat: HabitatType,
         buffs: Buff[],
-        evolution:Evolution
+        evolution:Evolution,
+        limits?: FishLimits,
     ) {
-        super(name, "?R", habitat, buffs);
+        super(name, "?R", habitat, buffs, limits);
         this.evolution = evolution;
     }
     get isEvolved(): boolean {
-        return this.evolved;
+        return this.isOwned && this.evolved;
     }
     get canEvolve(): boolean {
         return !this.evolved && this.isOwned && this.meetsEvolutionRequirements;

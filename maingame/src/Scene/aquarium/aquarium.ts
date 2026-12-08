@@ -9,6 +9,7 @@ import { BUFF_LABELS, HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import { getCoins } from "../../coin/coin.ts";
 import {
     addFishToAquarium,
+    aquariumFishEvents,
     evolveFish,
     getFishLevelUpCost,
     levelUpFish,
@@ -21,6 +22,7 @@ import "./style.css";
 interface FishCard {
     id: FishId;
     fish: Fish;
+    row: HTMLElement;
     button: HTMLButtonElement;
     placement: HTMLElement;
     preview: HTMLElement;
@@ -208,7 +210,7 @@ export const aquariumScene: Scene = {
                 const button = row.querySelector("button")!;
                 const placement = button.querySelector<HTMLElement>("[data-fish-placement]")!;
                 const preview = row.querySelector<HTMLElement>("[data-fish-preview]")!;
-                const card: FishCard = { id: { packId, fishId }, fish, button, placement, preview };
+                const card: FishCard = { id: { packId, fishId }, fish, row, button, placement, preview };
                 updateFishCard(card);
 
                 button.addEventListener("click", () => {
@@ -222,6 +224,23 @@ export const aquariumScene: Scene = {
         }
 
         emptyInventory.hidden = fishCards.length > 0;
+        aquariumFishEvents.addEventListener("fish-died", () => {
+            const openCard = fishCards[configIndex];
+            for (let index = fishCards.length - 1; index >= 0; index--) {
+                const card = fishCards[index];
+                if (card.fish.isOwned) continue;
+                if (selected === card) selected = undefined;
+                card.row.remove();
+                fishCards.splice(index, 1);
+            }
+            if (config.open) {
+                if (openCard?.fish.isOwned) openConfig(openCard.fish);
+                else config.close();
+            }
+            emptyInventory.hidden = fishCards.length > 0;
+            updateControls();
+            updateTank();
+        }, { signal });
         back.addEventListener("click", () => changeScene("menuScene"), { signal });
         const inventoryMenu = menu.querySelector<HTMLButtonElement>("[data-aquarium-inventory-menu]")!;
         inventoryMenu.addEventListener("click", () => {

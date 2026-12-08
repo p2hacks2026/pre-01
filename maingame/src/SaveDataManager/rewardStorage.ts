@@ -15,7 +15,11 @@ const LEGACY_PACK_NAMES = {
 type StoredRewards = RewardState & { packsBySong?: Record<string, Partial<PackCounts>> };
 
 function readCount(value: unknown): number {
-    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+    return readOptionalCount(value) ?? 0;
+}
+
+function readOptionalCount(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
 export function loadRewardState(): RewardState {
@@ -27,6 +31,7 @@ export function loadRewardState(): RewardState {
 
         const saved = JSON.parse(raw) as StoredRewards | null;
         state.totalCoins = readCount(saved?.totalCoins);
+        state.aquariumUpdatedAt = readOptionalCount(saved?.aquariumUpdatedAt);
         if (Array.isArray(saved?.fishProgress)) {
             state.fishProgress = saved.fishProgress.flatMap((fish) =>
                 typeof fish?.packId === "string" && typeof fish?.fishId === "string"
@@ -34,6 +39,10 @@ export function loadRewardState(): RewardState {
                         packId: fish.packId,
                         fishId: fish.fishId,
                         level: readCount(fish.level),
+                        maxHp: readOptionalCount(fish.maxHp),
+                        maxHunger: readOptionalCount(fish.maxHunger),
+                        hp: readOptionalCount(fish.hp),
+                        hunger: readOptionalCount(fish.hunger),
                         playCount: readCount(fish.playCount),
                         isEvolved: typeof fish.isEvolved === "boolean" ? fish.isEvolved : undefined,
                     }]
