@@ -1,0 +1,16 @@
+.card-tilt.is-tilting {
+    transform: perspective(760px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.02);
+}
+
+.card-tilt__shine {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.24), transparent 48%);
+    mix-blend-mode: screen;
+    transition: opacity 0.2s ease;
+}
+
+.card-tilt.is-tilting .card-tilt__shine { opacity: 1; }

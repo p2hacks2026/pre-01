@@ -652,12 +652,22 @@
     min-height: 0;
     min-width: 0;
     container-type: size;
+    overflow: clip;
 }
 
-.aquarium__config-card .rf-card {
-    width: min(100cqw, 66.667cqh, 320px);
+.aquarium__config-card .card-tilt {
+    position: relative;
+    /* Leave room for the perspective transform at the edges of the card. */
+    width: min(92cqw, 61.333cqh, 320px);
     border-radius: clamp(5px, 4cqw, 12px);
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    transition: transform 0.12s ease-out;
 }
+
+.aquarium__config-card .rf-card { border-radius: inherit; }
+.aquarium__config-card .rf-card-frame { pointer-events: none; }
 
 .aquarium__rarity {
     display: inline-block;

@@ -1444,10 +1444,6 @@
     box-shadow: 0 16px 34px rgba(15, 23, 42, 0.42);
     transform-style: preserve-3d;
     transition: transform 0.12s ease-out;
-    --rx: 0deg;
-    --ry: 0deg;
-    --mx: 50%;
-    --my: 50%;
 }
 
 .pk-tcg-card .rf-card {
@@ -1456,23 +1452,9 @@
     border-radius: inherit;
 }
 
-.pk-tcg-card.is-interactive:hover { transform: perspective(760px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.02); }
 .pk-tcg-card.rarity-r { box-shadow: 0 12px 28px rgba(5, 150, 105, 0.48); }
 .pk-tcg-card.rarity-sr { box-shadow: 0 14px 36px rgba(245, 158, 11, 0.62); }
 .pk-tcg-card.rarity-exr { box-shadow: 0 14px 38px rgba(168, 85, 247, 0.72); }
-
-.pk-tcg-holo {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 6;
-    opacity: 0;
-    background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.24), transparent 48%);
-    mix-blend-mode: screen;
-    transition: opacity 0.2s ease;
-}
-
-.pk-tcg-card.is-interactive:hover .pk-tcg-holo { opacity: 1; }
 
 .pk-new-badge {
     position: absolute;

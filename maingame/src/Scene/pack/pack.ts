@@ -1,6 +1,7 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
 import { getCoins } from "../../coin/coin.ts";
 import { formatFishEffects } from "../../cards/cardAssets.ts";
+import { attachCardTilt } from "../../cards/cardTilt.ts";
 import { getCards, getFishIdsByPack } from "../../cards/getCard.ts";
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
@@ -13,7 +14,6 @@ import {
     initSaveData,
 } from "../../SaveDataManager/saveDataManager.ts";
 import {
-    attachCardTilt,
     buildPackCoverSvg,
     escapeHtml,
     renderDrawnCardHtml,
