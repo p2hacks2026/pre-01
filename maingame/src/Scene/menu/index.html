@@ -17,20 +17,44 @@
     <div class="menu-ui">
         <!-- Top Row: Brand (Left) + Status & Settings Pills (Right) -->
         <header class="menu-top">
-            <div class="menu-brand">
-                <div class="menu-subtitle">
-                    <svg class="menu-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                        <path d="M9 17V6l10-2v11" stroke-linecap="round" stroke-linejoin="round" />
-                        <circle cx="6.5" cy="17.5" r="2.5" fill="currentColor" stroke="none" />
-                        <circle cx="16.5" cy="15.5" r="2.5" fill="currentColor" stroke="none" />
-                    </svg>
-                    <span>水音と光の箱庭</span>
+            <div class="menu-brand-col">
+                <div class="menu-brand">
+                    <div class="menu-subtitle">
+                        <svg class="menu-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M9 17V6l10-2v11" stroke-linecap="round" stroke-linejoin="round" />
+                            <circle cx="6.5" cy="17.5" r="2.5" fill="currentColor" stroke="none" />
+                            <circle cx="16.5" cy="15.5" r="2.5" fill="currentColor" stroke="none" />
+                        </svg>
+                        <span>水音と光の箱庭</span>
+                    </div>
+                    <h1 class="menu-logo">AQUA NOTE</h1>
+                    <div class="menu-staff" aria-hidden="true">
+                        <span class="menu-staff-line"></span>
+                        <span class="menu-staff-dot"></span>
+                    </div>
                 </div>
-                <h1 class="menu-logo">AQUA NOTE</h1>
-                <div class="menu-staff" aria-hidden="true">
-                    <span class="menu-staff-line"></span>
-                    <span class="menu-staff-dot"></span>
-                </div>
+
+                <!-- Active Aquarium Buffs Panel -->
+                <section class="menu-buff-panel" aria-labelledby="menu-buff-panel-title">
+                    <button
+                        type="button"
+                        class="menu-buff-panel-header"
+                        data-menu-buff-toggle
+                        aria-expanded="true"
+                    >
+                        <span class="menu-buff-panel-heading">
+                            <span class="menu-pill-dot menu-pill-dot--gold" aria-hidden="true"></span>
+                            <span id="menu-buff-panel-title">発動中のバフ</span>
+                            <span class="menu-buff-panel-count" data-menu-buff-count>0</span>
+                        </span>
+                        <span class="menu-buff-panel-chevron" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="menu-buff-panel-body" data-menu-buff-body>
+                        <ul class="menu-buff-panel-list" data-menu-buff-list></ul>
+                        <p class="menu-buff-panel-empty" data-menu-buff-empty>発動中のバフはありません</p>
+                        <p class="menu-buff-panel-note" data-menu-buff-sick-note hidden>※ 病気の魚によるペナルティ適用中</p>
+                    </div>
+                </section>
             </div>
 
             <div class="menu-top-controls">
@@ -38,6 +62,11 @@
                     <div class="menu-pill" title="飼育中の魚">
                         <span class="menu-pill-dot menu-pill-dot--sky" aria-hidden="true"></span>
                         <span>水槽 <strong data-menu-top-tank>0 / 5</strong></span>
+                    </div>
+
+                    <div class="menu-pill" data-menu-water-pill title="水槽の水質">
+                        <span class="menu-pill-dot menu-pill-dot--water" aria-hidden="true"></span>
+                        <span>水質 <strong class="menu-num" data-menu-water-quality>100</strong></span>
                     </div>
 
                     <button type="button" class="menu-pill menu-pill--btn menu-pill--alert" data-menu-care-alert hidden title="アクアリウムでお世話する">
