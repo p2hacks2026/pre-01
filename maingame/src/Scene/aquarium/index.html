@@ -16,73 +16,83 @@
 
     <p class="aquarium__tank-hint" data-aquarium-empty-tank>「魚の管理」から魚を水槽に入れよう</p>
 
-    <section class="aquarium__collection" data-aquarium-menu aria-labelledby="aquarium-menu-title">
-        <h2 id="aquarium-menu-title">飼育メニュー</h2>
-        <div class="aquarium__menu-buttons">
-            <button type="button" data-aquarium-inventory-menu>
-                <span class="aquarium__menu-icon aquarium__menu-icon--fish" aria-hidden="true"></span>
-                <span>魚の管理</span>
-            </button>
-            <button type="button" data-aquarium-tool="feed">
-                <span class="aquarium__menu-icon aquarium__menu-icon--feed" aria-hidden="true"></span>
-                <span>餌やり</span>
-            </button>
-            <button type="button" data-aquarium-tool="filter">
-                <span class="aquarium__menu-icon aquarium__menu-icon--filter" aria-hidden="true"></span>
-                <span>ろ過装置の使用</span>
-            </button>
-            <button type="button" data-aquarium-tool="medicine">
-                <span class="aquarium__menu-icon aquarium__menu-icon--medicine" aria-hidden="true"></span>
-                <span>病気治療薬の使用</span>
-            </button>
-        </div>
-    </section>
+    <div class="aquarium__drawer" data-aquarium-drawer>
+        <button type="button" class="aquarium__drawer-handle" data-aquarium-drawer-toggle
+            aria-controls="aquarium-menu-panel aquarium-fish-panel aquarium-tool-panel"
+            aria-expanded="true" aria-label="飼育メニューを右にしまう"></button>
+        <section id="aquarium-menu-panel" class="aquarium__collection" data-aquarium-menu aria-labelledby="aquarium-menu-title">
+            <h2 id="aquarium-menu-title">飼育メニュー</h2>
+            <div class="aquarium__menu-buttons">
+                <button type="button" data-aquarium-inventory-menu>
+                    <span class="aquarium__menu-icon aquarium__menu-icon--fish" aria-hidden="true"></span>
+                    <span>魚の管理</span>
+                </button>
+                <button type="button" data-aquarium-tool="feed">
+                    <span class="aquarium__menu-icon aquarium__menu-icon--feed" aria-hidden="true"></span>
+                    <span>餌やり</span>
+                </button>
+                <button type="button" data-aquarium-tool="filter">
+                    <span class="aquarium__menu-icon aquarium__menu-icon--filter" aria-hidden="true"></span>
+                    <span>ろ過装置の使用</span>
+                </button>
+                <button type="button" data-aquarium-tool="medicine">
+                    <span class="aquarium__menu-icon aquarium__menu-icon--medicine" aria-hidden="true"></span>
+                    <span>薬の使用</span>
+                </button>
+            </div>
+        </section>
 
-    <section class="aquarium__collection" data-aquarium-fish-panel aria-labelledby="aquarium-collection-title" hidden>
-        <header class="aquarium__panel-heading">
-            <h2 id="aquarium-collection-title" tabindex="-1">所持している魚</h2>
-            <button type="button" data-aquarium-panel-back>戻る</button>
-        </header>
-        <div class="aquarium__inventory-filters" role="group" aria-label="表示する魚">
-            <button type="button" id="aquarium-kept-filter" aria-controls="aquarium-kept-group" aria-pressed="true">飼育中</button>
-            <button type="button" id="aquarium-stored-filter" aria-controls="aquarium-stored-group" aria-pressed="false">未飼育</button>
-        </div>
-        <div class="aquarium__inventory" data-aquarium-inventory>
-            <section id="aquarium-kept-group" class="aquarium__fish-group" aria-labelledby="aquarium-kept-filter">
-                <ul class="aquarium__fish-list" data-aquarium-kept-fish></ul>
-                <p>飼育中の魚はいません</p>
-            </section>
-            <section id="aquarium-stored-group" class="aquarium__fish-group" aria-labelledby="aquarium-stored-filter" hidden>
-                <ul class="aquarium__fish-list" data-aquarium-stored-fish></ul>
-                <p>飼育していない魚はいません</p>
-            </section>
-        </div>
-        <footer class="aquarium__controls">
-            <p role="status" data-aquarium-status></p>
-            <button type="button" data-aquarium-details aria-haspopup="dialog" disabled>魚の詳細</button>
-            <button type="button" data-aquarium-action disabled>水槽に入れる</button>
-        </footer>
-    </section>
+        <section id="aquarium-fish-panel" class="aquarium__collection" data-aquarium-fish-panel aria-labelledby="aquarium-collection-title" hidden>
+            <header class="aquarium__panel-heading">
+                <h2 id="aquarium-collection-title" tabindex="-1">所持している魚</h2>
+                <button type="button" data-aquarium-panel-back>戻る</button>
+            </header>
+            <div class="aquarium__inventory-filters" role="group" aria-label="表示する魚">
+                <button type="button" id="aquarium-kept-filter" aria-controls="aquarium-kept-group" aria-pressed="true">飼育中</button>
+                <button type="button" id="aquarium-stored-filter" aria-controls="aquarium-stored-group" aria-pressed="false">未飼育</button>
+            </div>
+            <div class="aquarium__inventory" data-aquarium-inventory>
+                <section id="aquarium-kept-group" class="aquarium__fish-group" aria-labelledby="aquarium-kept-filter">
+                    <ul class="aquarium__fish-list" data-aquarium-kept-fish></ul>
+                    <p>飼育中の魚はいません</p>
+                </section>
+                <section id="aquarium-stored-group" class="aquarium__fish-group" aria-labelledby="aquarium-stored-filter" hidden>
+                    <ul class="aquarium__fish-list" data-aquarium-stored-fish></ul>
+                    <p>飼育していない魚はいません</p>
+                </section>
+            </div>
+            <footer class="aquarium__controls">
+                <p role="status" data-aquarium-status></p>
+                <button type="button" data-aquarium-details aria-haspopup="dialog" disabled>魚の詳細</button>
+                <button type="button" data-aquarium-action disabled>水槽に入れる</button>
+            </footer>
+        </section>
 
-    <section class="aquarium__collection" data-aquarium-tool-panel aria-labelledby="aquarium-tool-title" hidden>
-        <header class="aquarium__panel-heading">
-            <h2 id="aquarium-tool-title" data-aquarium-tool-title tabindex="-1"></h2>
-            <button type="button" data-aquarium-panel-back>戻る</button>
-        </header>
-        <div class="aquarium__tool-info">
-            <p data-aquarium-tool-description></p>
-            <dl>
-                <div><dt>所持コイン</dt><dd data-aquarium-tool-coins></dd></div>
-                <div><dt>使用コスト</dt><dd data-aquarium-tool-cost></dd></div>
-            </dl>
-        </div>
-        <footer class="aquarium__tool-controls">
-            <p role="status" data-aquarium-tool-status></p>
-            <button type="button" data-aquarium-use-tool disabled>使用する</button>
-        </footer>
-    </section>
+        <section id="aquarium-tool-panel" class="aquarium__collection" data-aquarium-tool-panel aria-labelledby="aquarium-tool-title" hidden>
+            <header class="aquarium__panel-heading">
+                <h2 id="aquarium-tool-title" data-aquarium-tool-title tabindex="-1"></h2>
+                <button type="button" data-aquarium-panel-back>戻る</button>
+            </header>
+            <div class="aquarium__tool-info">
+                <p data-aquarium-tool-description></p>
+                <dl>
+                    <div><dt>所持コイン</dt><dd data-aquarium-tool-coins></dd></div>
+                    <div><dt>使用コスト</dt><dd data-aquarium-tool-cost></dd></div>
+                </dl>
+            </div>
+            <div class="aquarium__inventory" data-aquarium-tool-inventory hidden>
+                <p id="aquarium-tool-target-label">対象の魚</p>
+            </div>
+            <footer class="aquarium__tool-controls">
+                <p data-aquarium-tool-target-condition></p>
+                <button type="button" data-aquarium-use-tool disabled>使用する</button>
+            </footer>
+        </section>
+    </div>
+    <div class="aquarium__care-notice" role="status" data-aquarium-tool-status></div>
 
     <dialog class="aquarium__config" data-aquarium-config aria-labelledby="aquarium-config-name" aria-describedby="aquarium-config-placement">
+        <div class="aquarium__care-notice" role="status" data-config-care-status></div>
         <header class="aquarium__config-header">
             <div class="aquarium__config-heading">
                 <h2 id="aquarium-config-name" data-config-name aria-live="polite"></h2>
@@ -123,13 +133,20 @@
                 </section>
 
                 <section id="aquarium-config-growth" class="aquarium__config-growth" role="tabpanel" aria-labelledby="aquarium-config-growth-tab" tabindex="0" hidden>
+                    <div class="aquarium__config-care">
+                        <fieldset aria-label="お世話" data-config-care disabled>
+                            <button type="button" data-config-care-tool="feed">餌やり <span data-config-care-price></span></button>
+                            <button type="button" data-config-care-tool="medicine">薬を使う <span data-config-care-price></span></button>
+                        </fieldset>
+                        <p data-config-care-note hidden>魚を水槽に入れるとお世話できます。</p>
+                    </div>
                     <section class="aquarium__config-upgrade" aria-label="レベルアップ">
                         <div class="aquarium__config-upgrade-details">
                             <p>所持コイン <strong data-config-coins></strong></p>
                             <p data-config-level-up-cost></p>
+                            <p role="status" data-config-level-up-status></p>
                         </div>
                         <button type="button" data-config-level-up disabled>レベルアップ</button>
-                        <p role="status" data-config-level-up-status></p>
                     </section>
                     <section class="aquarium__config-evolution" data-config-evolution-row aria-labelledby="aquarium-config-evolution-title" hidden>
                         <div class="aquarium__config-evolution-details">
@@ -151,6 +168,7 @@
                 <span class="aquarium__fish-details">
                     <span data-fish-name></span>
                     <span class="aquarium__fish-stats"><span data-fish-rarity></span> <span data-fish-level></span></span>
+                    <span class="aquarium__fish-stats" data-fish-target-id hidden></span>
                 </span>
             </button>
             <div class="aquarium__fish-preview" data-fish-preview aria-hidden="true"></div>
