@@ -91,7 +91,7 @@ export const rhythmResultScene: Scene = {
         if (res.isNewRecord) extraBadges.push("★ NEW RECORD!");
         if (res.isFullCombo) extraBadges.push("FULL COMBO");
         if (res.newlyEvolvedFish.length > 0) {
-            extraBadges.push(`✨ !R進化: ${res.newlyEvolvedFish.join(", ")}`);
+            extraBadges.push(`✨ 進化可能(水槽へ): ${res.newlyEvolvedFish.join(", ")}`);
         }
         if (res.isTankWiped) extraBadges.push("⚠ 魚が全滅しました");
         extraBadgesEl.innerHTML = extraBadges

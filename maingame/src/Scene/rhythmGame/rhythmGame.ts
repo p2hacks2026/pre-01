@@ -1,16 +1,23 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
 import { aquarium } from "../../Aquarium/Aquarium.ts";
 import { advanceSuperFishPlayCounts, computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
-import { grantRewards, saveRewards } from "../../SaveDataManager/saveDataManager.ts";
+import {
+    grantRewards,
+    removeFishFromAquarium,
+    saveRewards,
+    tickAquariumVitals,
+} from "../../SaveDataManager/saveDataManager.ts";
 import type { PackRarity } from "../../SaveData/rewards.ts";
 import html from "./index.html?raw";
 import "./style.css";
 import {
     DIFFICULTY_LABELS,
+    getCurrentTankHp,
     getNoteSpeed,
     getSelectedDifficulty,
     getSelectedSong,
     saveHighScore,
+    saveTankHp,
     setLastResult,
 } from "../rhythmSelect/songs.ts";
 import type { RhythmPlayResult } from "../rhythmSelect/songs.ts";
@@ -18,6 +25,7 @@ import { getCards, getFishIdsByPack, getFishIdsByRarity } from "../../cards/getC
 import type { Fish } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
+import type { Rarity } from "../../fishData/type/rarity.ts";
 import { RhythmAudioEngine } from "./audioEngine.ts";
 import { generateChart } from "./chartGenerator.ts";
 import type { ChartNote, EnemyRaidSpec, TrackSide } from "./chartGenerator.ts";
@@ -43,6 +51,7 @@ const GOOD_WIN = 0.14;
 const BAD_WIN = 0.225;
 const MISS_CUTOFF = 0.155;
 const EMPTY_SPAM_WINDOW = 0.45; // seconds between empty taps that triggers anti-mash penalty
+const ROD_MAX_HP = 10;
 
 const KEY_TO_LANE: Record<string, 0 | 1 | 2 | 3> = {
     KeyD: 0,
@@ -121,12 +130,17 @@ export const rhythmGameScene: Scene = {
         let lastFrameTs = performance.now();
         let visualTime = 0;
 
-        // Snapshot the stocked fish's buffs for this play.
+        // Refresh aquarium vitals (hunger/hp) before snapshotting stocked fish buffs for this play.
+        tickAquariumVitals();
         const fishBuffs = computeActiveFishBuffs();
         const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
-        const defenseMult = Math.max(0.2, 1 - fishBuffs.habitatDefense);
-        const regenPerSec = Math.max(0, fishBuffs.habitatRegeneration * 3.0);
+        // Clamp defense multiplier upper bound so negative debuffs (e.g., sick fish -2.0) never cause 3x+ one-shot damage
+        const defenseMult = Math.max(0.2, Math.min(1.5, 1 - fishBuffs.habitatDefense));
         const missCancelChance = Math.max(0, Math.min(0.6, fishBuffs.missCancel));
+
+        // Carry over aquarium HP (stamina) from previous play + off-play recovery
+        let tankHp = Math.max(1, getCurrentTankHp(maxTankHp, fishBuffs.habitatRegeneration));
+        let tankDamageFlash = 0;
 
         // Score, combo & rewards
         let score = 0;
@@ -143,14 +157,30 @@ export const rhythmGameScene: Scene = {
         const packsEarned: Record<PackRarity, number> = { normal: 0, R: 0, SR: 0, "?R": 0 };
         const caughtFishIds: FishId[] = [];
         let enemiesDefeated = 0;
-        let tankHp = maxTankHp;
-        let tankDamageFlash = 0;
 
-        // Visual FX state
+        // Visual FX state (each rod has independent HP)
         const lanePressed: [boolean, boolean, boolean, boolean] = [false, false, false, false];
         const lanePressFlash: [number, number, number, number] = [0, 0, 0, 0];
-        const leftRod: RodVisualState = { targetLane: 0, currentLanePos: 0.4, whipAge: 0, pullStrength: 0.5 };
-        const rightRod: RodVisualState = { targetLane: 3, currentLanePos: 2.6, whipAge: 0, pullStrength: 0.5 };
+        const leftRod: RodVisualState = {
+            targetLane: 0,
+            currentLanePos: 0.4,
+            whipAge: 0,
+            pullStrength: 0.5,
+            hp: ROD_MAX_HP,
+            maxHp: ROD_MAX_HP,
+            brokenFlash: 0,
+            reviveFlash: 0,
+        };
+        const rightRod: RodVisualState = {
+            targetLane: 3,
+            currentLanePos: 2.6,
+            whipAge: 0,
+            pullStrength: 0.5,
+            hp: ROD_MAX_HP,
+            maxHp: ROD_MAX_HP,
+            brokenFlash: 0,
+            reviveFlash: 0,
+        };
         const splashes: SplashEffect[] = [];
         const caughtFishes: CaughtFishAnim[] = [];
         const tankSplashes: TankSplashAnim[] = [];
@@ -220,8 +250,13 @@ export const rhythmGameScene: Scene = {
             window.setTimeout(() => comboNumEl.classList.remove("is-pop"), 90);
         };
 
+        type CatchOutcome =
+            | { kind: "fish" }
+            | { kind: "pack"; packRarity: PackRarity }
+            | { kind: "card"; cardRarity: Rarity };
+
         // Reward lottery on successful catch (PDF: 80% Coin, 15% Pack, 5% Direct Card + Fish Buffs!)
-        const rollCatchReward = (quality: "perfect" | "great" | "good"): void => {
+        const rollCatchReward = (quality: "perfect" | "great" | "good"): CatchOutcome => {
             const mult = computeComboMultiplier(combo);
             const coinAmountMult = Math.max(0.25, 1 + fishBuffs.coinAmount);
             const coinWeight = Math.max(0.1, 0.80 + fishBuffs.coinChance);
@@ -237,6 +272,7 @@ export const rhythmGameScene: Scene = {
             };
             if (r < coinWeight) {
                 addCoinReward();
+                return { kind: "fish" };
             } else if (r < directStart) {
                 // Card pack drop; combo, difficulty & rarePackChance buff boost guaranteed-rarity packs
                 const rareBoost =
@@ -256,6 +292,7 @@ export const rhythmGameScene: Scene = {
                 } else {
                     audio.playPackDropSfx(false);
                 }
+                return { kind: "pack", packRarity: rarity };
             } else {
                 // 5% Direct Card Catch!
                 const cr = Math.random();
@@ -267,11 +304,14 @@ export const rhythmGameScene: Scene = {
                 const candidates = matching.length > 0 ? matching : getFishIdsByPack(song.packId);
                 if (candidates.length === 0) {
                     addCoinReward();
-                    return;
+                    return { kind: "fish" };
                 }
                 const id = candidates[Math.floor(Math.random() * candidates.length)];
                 const picked = getCards(id.packId, id.fishId);
-                if (!picked) return;
+                if (!picked) {
+                    addCoinReward();
+                    return { kind: "fish" };
+                }
 
                 caughtFishIds.push(id);
                 audio.playPackDropSfx(true);
@@ -281,6 +321,7 @@ export const rhythmGameScene: Scene = {
                     formatFishEffects(picked),
                     picked
                 );
+                return { kind: "card", cardRarity: picked.currentRarity };
             }
         };
 
@@ -308,8 +349,8 @@ export const rhythmGameScene: Scene = {
                 ? saveHighScore(song.id, difficulty, Math.round(score), rank, isFullCombo)
                 : false;
 
-            const alreadyEvolved = new Set(aquarium.getFish().filter(
-                (fish) => fish instanceof SuperFish && fish.isEvolved
+            const alreadyReadyToEvolve = new Set(aquarium.getFish().filter(
+                (fish) => fish instanceof SuperFish && (fish.isEvolved || fish.canEvolve)
             ));
 
             const result: RhythmPlayResult = {
@@ -344,13 +385,20 @@ export const rhythmGameScene: Scene = {
                 caughtFishIds: [...caughtFishIds],
             };
 
+            // Persist remaining tank HP so the next play carries it over (and off-play regen starts now)
+            saveTankHp(tankHp, maxTankHp);
             grantRewards(result.coinsEarned, result.packId, result.packsEarned, result.caughtFishIds);
+            if (isTankWiped) {
+                for (const id of aquarium.getFishIds()) {
+                    removeFishFromAquarium(id);
+                }
+            }
             if (isCleared) {
                 advanceSuperFishPlayCounts();
                 saveRewards();
             }
             result.newlyEvolvedFish = aquarium.getFish().flatMap((fish) =>
-                fish instanceof SuperFish && fish.isEvolved && !alreadyEvolved.has(fish) ? [fish.name] : []);
+                fish instanceof SuperFish && fish.canEvolve && !alreadyReadyToEvolve.has(fish) ? [fish.name] : []);
             setLastResult(result);
             changeScene("rhythmResultScene");
         };
@@ -447,45 +495,53 @@ export const rhythmGameScene: Scene = {
                 if (combo > maxCombo) maxCombo = combo;
                 triggerComboPop();
 
-                // Full fishing rod yank-up + leaping fish caught into aquarium!
-                if (side === "left") {
-                    leftRod.whipAge = 1.0;
-                    leftRod.pullStrength = 1.0;
-                } else {
-                    rightRod.whipAge = 1.0;
-                    rightRod.pullStrength = 1.0;
+                const sideRod = side === "left" ? leftRod : rightRod;
+                const rodAlive = sideRod.hp > 0;
+
+                // Full fishing rod yank-up (only when the side's rod is intact)
+                if (rodAlive) {
+                    sideRod.whipAge = 1.0;
+                    sideRod.pullStrength = 1.0;
                 }
-                const palette = FISH_PALETTES[Math.floor(Math.random() * FISH_PALETTES.length)];
-                caughtFishes.push({
-                    lane,
-                    side,
-                    age: 0,
-                    duration: 0.56,
-                    bodyColor: palette.body,
-                    bellyColor: palette.belly,
-                    finColor: palette.fin,
-                    targetTankRatioX: 0.18 + Math.random() * 0.64,
-                });
 
                 const mult = computeComboMultiplier(combo);
+                let outcome: CatchOutcome | null = null;
                 if (bestDiff <= PERFECT_WIN) {
                     perfectCount++;
                     score += Math.round(300 * mult);
                     audio.playHitSfx("perfect");
-                    rollCatchReward("perfect");
+                    if (rodAlive) outcome = rollCatchReward("perfect");
                     splashes.push({ lane, age: 0, duration: 0.48, color: "#fde047", label: "PERFECT!" });
                 } else if (bestDiff <= GREAT_WIN) {
                     greatCount++;
                     score += Math.round(200 * mult);
                     audio.playHitSfx("great");
-                    rollCatchReward("great");
+                    if (rodAlive) outcome = rollCatchReward("great");
                     splashes.push({ lane, age: 0, duration: 0.45, color: "#7cf3ff", label: "GREAT!" });
                 } else {
                     goodCount++;
                     score += Math.round(100 * mult);
                     audio.playHitSfx("good");
-                    rollCatchReward("good");
+                    if (rodAlive) outcome = rollCatchReward("good");
                     splashes.push({ lane, age: 0, duration: 0.42, color: "#86efac", label: "GOOD" });
+                }
+
+                // Reel up the actual caught item only when the fishing rod is intact!
+                if (rodAlive && outcome) {
+                    const palette = FISH_PALETTES[Math.floor(Math.random() * FISH_PALETTES.length)];
+                    caughtFishes.push({
+                        lane,
+                        side,
+                        age: 0,
+                        duration: outcome.kind === "fish" ? 0.56 : 0.72,
+                        itemKind: outcome.kind,
+                        packRarity: outcome.kind === "pack" ? outcome.packRarity : undefined,
+                        cardRarity: outcome.kind === "card" ? outcome.cardRarity : undefined,
+                        bodyColor: palette.body,
+                        bellyColor: palette.belly,
+                        finColor: palette.fin,
+                        targetTankRatioX: 0.18 + Math.random() * 0.64,
+                    });
                 }
             } else if (bestNote && bestDiff <= BAD_WIN) {
                 // Timing was way off (early/late BAD window): consume note, break combo, no reward!
@@ -684,12 +740,28 @@ export const rhythmGameScene: Scene = {
                             finishGame(true);
                             return;
                         }
-                    }
-                }
 
-                // Passive Aquarium HP regeneration buff (`habitatRegeneration`)
-                if (regenPerSec > 0 && tankHp > 0 && tankHp < maxTankHp) {
-                    tankHp = Math.min(maxTankHp, tankHp + regenPerSec * dt);
+                        // Spec: taking a Shark/Plastic Monster attack revives any broken rod (HP === 0) to full HP!
+                        const revivedSides: string[] = [];
+                        if (leftRod.hp <= 0) {
+                            leftRod.hp = leftRod.maxHp;
+                            leftRod.reviveFlash = 1.0;
+                            revivedSides.push("左");
+                        }
+                        if (rightRod.hp <= 0) {
+                            rightRod.hp = rightRod.maxHp;
+                            rightRod.reviveFlash = 1.0;
+                            revivedSides.push("右");
+                        }
+                        if (revivedSides.length > 0) {
+                            audio.playPackDropSfx(true);
+                            showDropToast(
+                                "✨ 釣り竿復活!!",
+                                `${revivedSides.join("・")}の釣り竿が全回復！`,
+                                "敵の攻撃を受けて釣り竿が復活した！"
+                            );
+                        }
+                    }
                 }
 
                 if (warningText) {
@@ -699,7 +771,7 @@ export const rhythmGameScene: Scene = {
                     alertPillEl.classList.add("is-hidden");
                 }
 
-                // Check missed notes (with `missCancel` buff support!)
+                // Check missed notes (with `missCancel` buff support & fishing rod HP damage on MISS!)
                 for (const note of notes) {
                     if (note.hit || note.missed || note.suppressed) continue;
                     if (songTime - note.time > MISS_CUTOFF) {
@@ -719,6 +791,23 @@ export const rhythmGameScene: Scene = {
                             missCount++;
                             combo = 0;
                             audio.playMissSfx();
+
+                            // MISS (excluding BAD) reduces the corresponding side's fishing rod HP
+                            const missSide: TrackSide = note.lane < 2 ? "left" : "right";
+                            const targetRod = missSide === "left" ? leftRod : rightRod;
+                            if (targetRod.hp > 0) {
+                                targetRod.hp = Math.max(0, targetRod.hp - 1);
+                                if (targetRod.hp === 0) {
+                                    targetRod.brokenFlash = 1.0;
+                                    audio.playTankDamageSfx();
+                                    showDropToast(
+                                        "⚠ 釣り竿破損!",
+                                        `${missSide === "left" ? "左" : "右"}の釣り竿が壊れた！`,
+                                        "この側ではコイン・パックを獲得できません"
+                                    );
+                                }
+                            }
+
                             splashes.push({
                                 lane: note.lane,
                                 age: 0,
@@ -740,6 +829,10 @@ export const rhythmGameScene: Scene = {
                 rightRod.currentLanePos += (rightRod.targetLane - rightRod.currentLanePos) * Math.min(1, dt * 16);
                 leftRod.whipAge = Math.max(0, leftRod.whipAge - dt * 2.15);
                 rightRod.whipAge = Math.max(0, rightRod.whipAge - dt * 2.15);
+                leftRod.brokenFlash = Math.max(0, leftRod.brokenFlash - dt * 2.4);
+                rightRod.brokenFlash = Math.max(0, rightRod.brokenFlash - dt * 2.4);
+                leftRod.reviveFlash = Math.max(0, leftRod.reviveFlash - dt * 2.0);
+                rightRod.reviveFlash = Math.max(0, rightRod.reviveFlash - dt * 2.0);
 
                 for (let i = splashes.length - 1; i >= 0; i--) {
                     splashes[i].age += dt;
@@ -828,6 +921,10 @@ export const rhythmGameScene: Scene = {
         rafId = window.requestAnimationFrame(tick);
 
         cleanupFn = () => {
+            if (!isFinished) {
+                // Exiting mid-song also persists current tank HP & starts off-play recovery
+                saveTankHp(tankHp, maxTankHp);
+            }
             isFinished = true;
             if (rafId !== null) {
                 window.cancelAnimationFrame(rafId);

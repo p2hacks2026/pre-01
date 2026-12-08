@@ -3,9 +3,9 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #0a4b78;
-    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic", "Meiryo", system-ui, sans-serif;
-    color: #4a3b2c;
+    background: #162b3c;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    color: #f6f1e3;
     user-select: none;
     touch-action: none;
 }
@@ -39,7 +39,7 @@
     cursor: pointer;
 }
 
-/* Top-Left HUD: Warm Cozy Cream Ticket Card */
+/* Top-Left HUD: Aquarium Dark Marine Glass & Champagne Gold Trim */
 .rg-hud-tl {
     position: absolute;
     top: 2%;
@@ -50,34 +50,38 @@
     flex-direction: column;
     gap: 0.18em;
     padding: 0.55em 1.05em 0.65em;
-    border-radius: 20px;
-    background: rgba(255, 253, 245, 0.92);
-    border: 2.5px solid #e7dac2;
-    box-shadow: 0 5px 0 rgba(92, 71, 52, 0.22), 0 8px 18px rgba(0, 0, 0, 0.18);
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(44, 66, 84, 0.88) 0%, rgba(25, 44, 60, 0.92) 100%);
+    border: 1.5px solid rgba(220, 202, 164, 0.6);
+    box-shadow:
+        0 6px 18px rgba(7, 24, 38, 0.42),
+        inset 0 0 0 3px rgba(20, 36, 50, 0.45);
+    backdrop-filter: blur(6px);
 }
 
 .rg-song-label {
-    font-size: clamp(11px, 1.35vw, 15px);
-    font-weight: 900;
-    color: #218f84;
-    letter-spacing: 0.02em;
+    font-size: clamp(11px, 1.3vw, 15px);
+    font-weight: 800;
+    color: #9ef2df;
+    letter-spacing: 0.03em;
 }
 
 .rg-score-value {
     font-size: clamp(19px, 2.7vw, 33px);
     font-weight: 900;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     font-variant-numeric: tabular-nums;
-    color: #4a3b2c;
+    color: #f6f1e3;
+    text-shadow: 0 2px 6px rgba(6, 20, 32, 0.65);
     line-height: 1.05;
 }
 
 .rg-progress-track {
     width: clamp(120px, 17vw, 210px);
-    height: 7px;
+    height: 6px;
     border-radius: 999px;
-    background: #efe5d2;
-    border: 1.5px solid #dfd0b5;
+    background: rgba(10, 24, 38, 0.85);
+    border: 1px solid rgba(213, 190, 143, 0.35);
     overflow: hidden;
     margin-top: 2px;
 }
@@ -86,7 +90,7 @@
     width: 0%;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #38c6b6, #fbbf24);
+    background: linear-gradient(90deg, #56dfd0, #f4d37e);
 }
 
 /* Top-Center Combo HUD */
@@ -108,15 +112,15 @@
 }
 
 .rg-combo-label {
-    padding: 0.12em 0.8em;
+    padding: 0.12em 0.85em;
     border-radius: 999px;
-    background: rgba(255, 253, 245, 0.92);
-    border: 2px solid #f6c453;
+    background: rgba(22, 43, 60, 0.88);
+    border: 1.5px solid rgba(244, 211, 126, 0.72);
     font-size: clamp(10px, 1.15vw, 13px);
-    font-weight: 900;
-    letter-spacing: 0.12em;
-    color: #b45309;
-    box-shadow: 0 3px 0 rgba(180, 83, 9, 0.2);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: #f4d37e;
+    box-shadow: 0 4px 10px rgba(6, 20, 32, 0.45);
 }
 
 .rg-combo-num-wrap {
@@ -130,7 +134,7 @@
     position: absolute;
     width: clamp(72px, 11vw, 130px);
     height: clamp(32px, 4.5vw, 56px);
-    background: radial-gradient(ellipse at center, rgba(255, 243, 176, 0.65) 0%, transparent 72%);
+    background: radial-gradient(ellipse at center, rgba(244, 211, 126, 0.55) 0%, transparent 72%);
     pointer-events: none;
 }
 
@@ -139,9 +143,11 @@
     font-size: clamp(28px, 4.4vw, 54px);
     font-weight: 900;
     line-height: 1.02;
-    color: #fffbeb;
-    -webkit-text-stroke: 2px #b45309;
-    text-shadow: 0 4px 0 #b45309, 0 7px 14px rgba(0, 0, 0, 0.35);
+    color: #fff8dc;
+    text-shadow:
+        0 0 16px rgba(244, 211, 126, 0.75),
+        0 3px 0 #7c4d0f,
+        0 6px 14px rgba(6, 20, 32, 0.65);
     transition: transform 0.08s ease;
 }
 
@@ -151,129 +157,132 @@
 
 .rg-combo-mult {
     margin-top: 2px;
-    padding: 0.12em 0.7em;
+    padding: 0.12em 0.75em;
     border-radius: 999px;
-    background: #fbbf24;
-    border: 2px solid #fffbeb;
+    background: linear-gradient(180deg, #f4d37e, #d9a438);
+    border: 1px solid #fff8dc;
     font-size: clamp(10px, 1.2vw, 14px);
     font-weight: 900;
-    color: #4f2c05;
-    box-shadow: 0 3px 0 #c67c10;
+    color: #3a2305;
+    box-shadow: 0 3px 8px rgba(6, 20, 32, 0.4);
 }
 
-/* Top-Right HUD: Pillowy Cream & Mint Charms */
+/* Top-Right HUD: Menu-matched Status & Settings Pill Bar */
 .rg-hud-tr {
     position: absolute;
     top: 2%;
-    right: 2%;
+    right: 0;
     z-index: 6;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 0.45em;
-}
-
-.rg-hud-tr-row {
-    display: flex;
-    align-items: center;
     gap: 0.55em;
 }
 
-.rg-coin-pill {
-    display: flex;
-    align-items: center;
-    gap: 0.4em;
-    background: rgba(255, 253, 245, 0.94);
-    border: 2.5px solid #edd6a0;
-    border-radius: 999px;
-    padding: 0.22em 0.85em 0.22em 0.4em;
-    box-shadow: 0 4px 0 rgba(168, 128, 52, 0.28);
-}
-
-.rg-coin-icon {
+.rg-top-bar {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: clamp(20px, 2.2vw, 27px);
-    height: clamp(20px, 2.2vw, 27px);
-    border-radius: 50%;
-    background: linear-gradient(145deg, #fde047, #f59e0b);
-    color: #5c2d06;
-    font-weight: 900;
-    font-size: clamp(12px, 1.4vw, 16px);
-    box-shadow: inset 0 -2px 0 rgba(180, 83, 9, 0.35);
+    gap: clamp(8px, 1.1vw, 15px);
+    padding: clamp(5px, 0.7vw, 10px) clamp(14px, 2vw, 26px) clamp(5px, 0.7vw, 10px) clamp(12px, 1.5vw, 20px);
+    border-radius: 999px 0 0 999px;
+    background: linear-gradient(180deg, rgba(44, 66, 84, 0.88) 0%, rgba(27, 45, 61, 0.92) 100%);
+    border: 1.5px solid rgba(220, 202, 164, 0.62);
+    border-right: none;
+    box-shadow:
+        0 6px 18px rgba(7, 24, 38, 0.42),
+        inset 0 0 0 3px rgba(20, 36, 50, 0.52),
+        inset 0 0 0 4px rgba(220, 202, 164, 0.25);
+    backdrop-filter: blur(6px);
 }
 
-.rg-coin-num {
-    font-size: clamp(14px, 1.8vw, 22px);
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-    color: #4a3b2c;
-}
-
-.rg-pause-btn {
-    width: clamp(30px, 3.1vw, 40px);
-    height: clamp(30px, 3.1vw, 40px);
-    border-radius: 50%;
-    border: 2.5px solid #dfd2ba;
-    background: rgba(255, 253, 245, 0.95);
-    color: #5c4734;
-    font-size: clamp(11px, 1.25vw, 14px);
-    font-weight: 900;
-    cursor: pointer;
-    display: flex;
+.rg-top-item {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 0 rgba(92, 71, 52, 0.26);
-    transition: transform 0.12s ease;
+    gap: 0.45em;
+    color: #f6efe0;
+    font-size: clamp(11px, 1.4vw, 18px);
+    font-weight: 700;
+    white-space: nowrap;
 }
 
-.rg-pause-btn:hover {
-    background: #fef6e4;
+.rg-top-item--btn {
+    padding: 0.15em 0.35em;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.rg-top-item--btn:hover {
+    background: rgba(255, 244, 214, 0.14);
     transform: translateY(-1px);
 }
 
-.rg-pack-pill {
-    display: flex;
-    align-items: center;
-    gap: 0.45em;
-    background: rgba(255, 253, 245, 0.94);
-    border: 2.5px solid #9be3da;
-    border-radius: 999px;
-    padding: 0.24em 0.9em 0.24em 0.55em;
-    font-size: clamp(11px, 1.35vw, 16px);
-    font-weight: 900;
-    color: #216f67;
-    box-shadow: 0 4px 0 rgba(33, 111, 103, 0.22);
-    pointer-events: none;
+.rg-top-divider {
+    width: 1px;
+    height: clamp(14px, 1.8vw, 23px);
+    background: rgba(220, 202, 164, 0.28);
 }
 
-.rg-pack-badge {
+.rg-top-coin-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.35em;
-    height: 1.55em;
-    border-radius: 6px;
-    background: #38c6b6;
-    border: 1.5px solid #ffffff;
-    color: #fffbeb;
+    width: clamp(19px, 2.3vw, 29px);
+    height: clamp(19px, 2.3vw, 29px);
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #fff3a1 0%, #f5c242 52%, #c98617 100%);
+    border: 1.5px solid #ffe999;
+    color: #5a3104;
+    font-size: clamp(12px, 1.45vw, 18px);
     font-weight: 900;
-    font-size: 0.85em;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38), inset 0 -2px 3px rgba(130, 74, 6, 0.45);
+    flex-shrink: 0;
+}
+
+.rg-top-value {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.rg-top-text {
+    font-size: clamp(10.5px, 1.3vw, 16.5px);
+    font-weight: 700;
+    color: #f3ebda;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.rg-pack-mini-svg {
+    width: clamp(17px, 2vw, 25px);
+    height: auto;
+    transform: rotate(-8deg);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+    flex-shrink: 0;
+}
+
+.rg-gear-svg {
+    width: clamp(16px, 1.95vw, 25px);
+    height: clamp(16px, 1.95vw, 25px);
+    color: #e6d2a5;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+    flex-shrink: 0;
 }
 
 .rg-alert-pill {
+    margin-right: 1.8vw;
     display: flex;
     align-items: center;
     gap: 0.4em;
     padding: 0.3em 0.95em;
     border-radius: 999px;
-    background: #ff6b6b;
-    border: 2.5px solid #fff5f5;
-    color: #ffffff;
+    background: linear-gradient(180deg, rgba(196, 48, 56, 0.94), rgba(145, 28, 36, 0.96));
+    border: 1.5px solid #fda4af;
+    color: #fff5f5;
     font-size: clamp(11px, 1.3vw, 15px);
     font-weight: 900;
-    box-shadow: 0 4px 0 #c92a2a, 0 8px 18px rgba(201, 42, 42, 0.4);
+    box-shadow: 0 4px 16px rgba(185, 28, 28, 0.55);
     animation: rgPulseAlert 0.65s ease-in-out infinite alternate;
     pointer-events: none;
 }
@@ -287,7 +296,7 @@
     to { transform: scale(1.06); }
 }
 
-/* Direct Card Drop Toast */
+/* Direct Card Drop Toast (Aquarium Marine Glass) */
 .rg-drop-toast {
     position: absolute;
     left: 2.2%;
@@ -297,10 +306,11 @@
     align-items: center;
     gap: 0.7em;
     padding: 0.6em 0.95em;
-    border-radius: 20px;
-    background: rgba(255, 253, 245, 0.96);
-    border: 3px solid #fbbf24;
-    box-shadow: 0 6px 0 #d99316, 0 12px 24px rgba(0, 0, 0, 0.25);
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(41, 67, 87, 0.94), rgba(22, 43, 60, 0.96));
+    border: 1.5px solid #f4d37e;
+    box-shadow: 0 10px 26px rgba(6, 20, 32, 0.55);
+    backdrop-filter: blur(8px);
     pointer-events: none;
     animation: rgToastIn 0.25s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
@@ -322,20 +332,20 @@
 
 .rg-drop-toast-kicker {
     font-size: clamp(10px, 1.05vw, 12px);
-    font-weight: 900;
-    color: #d97706;
+    font-weight: 800;
+    color: #f4d37e;
 }
 
 .rg-drop-toast-name {
     font-size: clamp(13px, 1.45vw, 17px);
     font-weight: 900;
-    color: #4a3b2c;
+    color: #f6f1e3;
 }
 
 .rg-drop-toast-sub {
     font-size: clamp(10px, 1vw, 12px);
-    color: #6b5540;
-    font-weight: 700;
+    color: #c4d6e0;
+    font-weight: 600;
 }
 
 /* Ready / Countdown Overlay */
@@ -348,7 +358,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.65em;
-    background: rgba(20, 72, 98, 0.34);
+    background: rgba(12, 32, 48, 0.42);
     pointer-events: none;
 }
 
@@ -359,24 +369,23 @@
 .rg-ready-text {
     font-size: clamp(34px, 5.6vw, 68px);
     font-weight: 900;
-    color: #fffdf5;
-    -webkit-text-stroke: 2.5px #d97706;
-    text-shadow: 0 6px 0 #b45309, 0 12px 22px rgba(0, 0, 0, 0.32);
-    letter-spacing: 0.06em;
+    color: #f4d37e;
+    text-shadow: 0 0 24px rgba(244, 211, 126, 0.65), 0 4px 12px rgba(6, 20, 32, 0.8);
+    letter-spacing: 0.08em;
 }
 
 .rg-ready-sub {
-    font-size: clamp(12px, 1.45vw, 17px);
-    font-weight: 900;
-    color: #4a3b2c;
-    background: rgba(255, 253, 245, 0.95);
-    border: 2.5px solid #e7dac2;
+    font-size: clamp(12px, 1.4vw, 16px);
+    font-weight: 700;
+    color: #f6f1e3;
+    background: rgba(22, 43, 60, 0.9);
+    border: 1.5px solid rgba(213, 190, 143, 0.55);
     border-radius: 999px;
     padding: 0.4em 1.35em;
-    box-shadow: 0 4px 0 rgba(92, 71, 52, 0.25);
+    box-shadow: 0 6px 18px rgba(6, 20, 32, 0.45);
 }
 
-/* Pause Modal: Cozy Warm Cream Dialog */
+/* Pause Modal: Aquarium Glass Dialog */
 .rg-pause-overlay {
     position: absolute;
     inset: 0;
@@ -384,8 +393,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(20, 64, 86, 0.52);
-    backdrop-filter: blur(5px);
+    background: rgba(7, 20, 32, 0.68);
+    backdrop-filter: blur(6px);
 }
 
 .rg-pause-overlay.is-hidden {
@@ -395,71 +404,66 @@
 .rg-pause-card {
     width: min(82%, 350px);
     padding: 1.6em 1.8em;
-    border-radius: 28px;
-    background: #fffdf5;
-    border: 4px solid #e7dac2;
-    box-shadow: 0 10px 0 rgba(92, 71, 52, 0.22), 0 20px 38px rgba(0, 0, 0, 0.3);
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(41, 67, 87, 0.96), rgba(22, 43, 60, 0.98));
+    border: 1.5px solid rgba(213, 190, 143, 0.55);
+    box-shadow: 0 18px 40px rgba(4, 14, 24, 0.62);
     text-align: center;
 }
 
 .rg-pause-title {
     margin: 0 0 0.85em;
     font-size: clamp(20px, 2.5vw, 27px);
-    font-weight: 900;
-    letter-spacing: 0.08em;
-    color: #218f84;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #f4d37e;
 }
 
 .rg-pause-actions {
     display: flex;
     flex-direction: column;
-    gap: 0.7em;
+    gap: 0.65em;
 }
 
 .rg-modal-btn {
     width: 100%;
-    padding: 0.7em 1em;
-    border-radius: 999px;
-    border: 2.5px solid #dfd2ba;
-    background: #faf3e4;
-    color: #4a3b2c;
+    padding: 0.68em 1em;
+    border-radius: 10px;
+    border: 1.5px solid rgba(213, 190, 143, 0.42);
+    background: rgba(16, 38, 58, 0.9);
+    color: #f6f1e3;
     font-size: clamp(12px, 1.4vw, 15px);
-    font-weight: 900;
+    font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 0 #d5c5a8;
-    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
 .rg-modal-btn:hover {
-    background: #f3e8d2;
+    background: rgba(40, 70, 93, 0.96);
+    border-color: #f4d37e;
     transform: translateY(-1px);
 }
 
-.rg-modal-btn:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #d5c5a8;
-}
-
 .rg-modal-primary {
-    background: linear-gradient(180deg, #48d1c2, #2eb8a8);
-    border-color: #239689;
-    color: #ffffff;
-    box-shadow: 0 4px 0 #1f7f75;
+    background: linear-gradient(180deg, #56dfd0, #38c6b6);
+    border-color: rgba(158, 242, 223, 0.85);
+    color: #0b2936;
+    font-weight: 900;
 }
 
 .rg-modal-primary:hover {
-    background: linear-gradient(180deg, #56dfd0, #38c6b6);
+    filter: brightness(1.06);
 }
 
 .rg-modal-danger {
-    background: #fff0ee;
-    border-color: #f7b2aa;
-    color: #c93b2b;
-    box-shadow: 0 4px 0 #e69d94;
+    background: rgba(110, 32, 40, 0.85);
+    border-color: rgba(253, 164, 175, 0.55);
+    color: #ffe4e6;
 }
 
 .rg-modal-danger:hover {
-    background: #ffe3df;
+    background: rgba(145, 38, 48, 0.94);
+    border-color: #fda4af;
 }
 
 /* Mini fish card inside toast */
@@ -482,5 +486,4 @@
 
 .rg-root .rf-card-fish-svg {
     width: 90%;
-    filter: none;
 }

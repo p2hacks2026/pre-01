@@ -1,3 +1,6 @@
+import type { PackRarity } from "../../SaveData/rewards.ts";
+import type { Rarity } from "../../fishData/type/rarity.ts";
+import { CARD_FRAME_URLS } from "../../cards/cardAssets.ts";
 import type { SongInfo } from "../rhythmSelect/songs.ts";
 import type { ChartNote, EnemyKind, TrackSide } from "./chartGenerator.ts";
 import oceanBgUrl from "./bg_ocean_aerial.jpg";
@@ -9,6 +12,14 @@ oceanBgImage.onload = () => {
     oceanBgReady = true;
 };
 oceanBgImage.src = oceanBgUrl;
+
+// Preload shared card frames for direct-card reel-up animation
+const cardFrameImages: Partial<Record<Rarity, HTMLImageElement>> = {};
+(Object.entries(CARD_FRAME_URLS) as [Rarity, string][]).forEach(([rarity, url]) => {
+    const img = new Image();
+    img.src = url;
+    cardFrameImages[rarity] = img;
+});
 
 export interface ActiveEnemyState {
     id: number;
@@ -37,10 +48,13 @@ export interface CaughtFishAnim {
     side: TrackSide;
     age: number;
     duration: number;
+    itemKind: "fish" | "pack" | "card";
+    packRarity?: PackRarity;
+    cardRarity?: Rarity;
     bodyColor: string;
     bellyColor: string;
     finColor: string;
-    targetTankRatioX: number; // 0.15..0.85 landing spot in aquarium
+    targetTankRatioX: number; // 0.15..0.85 landing spot
     landedSplashTriggered?: boolean;
 }
 
@@ -64,6 +78,10 @@ export interface RodVisualState {
     currentLanePos: number; // smoothed lane float
     whipAge: number; // 1 -> 0 (1 = just hit, animates hook-snap -> pull-up -> settle)
     pullStrength: number; // 0..1 (stronger for note catch vs empty tap)
+    hp: number;
+    maxHp: number;
+    brokenFlash: number; // 1 -> 0 right when rod breaks
+    reviveFlash: number; // 1 -> 0 right when rod revives to full HP
 }
 
 export interface RenderFrameState {
@@ -1007,29 +1025,178 @@ function drawCaughtFishes(ctx: CanvasRenderingContext2D, g: TrackGeometry, state
         ctx.save();
         ctx.globalAlpha = pos.alpha;
 
-        // Glistening water droplets trailing behind the leaping fish
-        ctx.fillStyle = "rgba(224, 248, 255, 0.85)";
+        // Trailing droplets or sparkles depending on caught item
+        const trailColor =
+            cf.itemKind === "card"
+                ? "rgba(254, 240, 138, 0.92)"
+                : cf.itemKind === "pack"
+                  ? "rgba(124, 243, 255, 0.9)"
+                  : "rgba(224, 248, 255, 0.85)";
+        ctx.fillStyle = trailColor;
         for (let i = 1; i <= 5; i++) {
             const backU = Math.max(0, u - i * 0.032);
             const bp = computeCaughtFishPos(g, { ...cf, age: backU * cf.duration });
             ctx.beginPath();
-            ctx.arc(bp.x, bp.y + i * 2, Math.max(1.2, 3.8 - i * 0.55), 0, Math.PI * 2);
+            ctx.arc(bp.x, bp.y + i * 2, Math.max(1.2, 4.0 - i * 0.55), 0, Math.PI * 2);
             ctx.fill();
         }
 
-        // Draw 3D shaded leaping fish with lively tail-flapping!
         ctx.translate(pos.x, pos.y);
-        ctx.rotate(pos.angle);
-        drawRealisticFish(ctx, 0, 0, sz, 1, cf.bodyColor, cf.bellyColor, cf.finColor, Math.sin(t * 28 + cf.lane) * 0.32);
 
-        // Sparkle glint on caught fish
-        ctx.fillStyle = "#fef08a";
-        ctx.beginPath();
-        ctx.arc(sz * 0.2, -sz * 0.35, 3.2 * (1 - u * 0.5), 0, Math.PI * 2);
-        ctx.fill();
+        if (cf.itemKind === "pack") {
+            drawReeledPack(ctx, sz * 1.45, cf.packRarity ?? "normal", u, t);
+        } else if (cf.itemKind === "card") {
+            drawReeledCard(ctx, sz * 1.6, cf.cardRarity ?? "R", u, t);
+        } else {
+            ctx.rotate(pos.angle);
+            drawRealisticFish(
+                ctx,
+                0,
+                0,
+                sz,
+                1,
+                cf.bodyColor,
+                cf.bellyColor,
+                cf.finColor,
+                Math.sin(t * 28 + cf.lane) * 0.32
+            );
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath();
+            ctx.arc(sz * 0.2, -sz * 0.35, 3.2 * (1 - u * 0.5), 0, Math.PI * 2);
+            ctx.fill();
+        }
 
         ctx.restore();
     }
+}
+
+function drawReeledPack(
+    ctx: CanvasRenderingContext2D,
+    size: number,
+    rarity: PackRarity,
+    u: number,
+    t: number
+): void {
+    const w = size * 0.86;
+    const h = size * 1.24;
+    const tilt = Math.sin(u * Math.PI * 2.5) * 0.28;
+
+    ctx.save();
+    ctx.rotate(tilt);
+
+    const isRare = rarity !== "normal";
+    const glowColor =
+        rarity === "?R" ? "#c084fc" :
+        rarity === "SR" ? "#fbbf24" :
+        rarity === "R" ? "#34d399" : "#38bdf8";
+
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = isRare ? 22 : 14;
+
+    const grad = ctx.createLinearGradient(-w * 0.5, -h * 0.5, w * 0.5, h * 0.5);
+    if (rarity === "?R") {
+        grad.addColorStop(0, "#e9d5ff");
+        grad.addColorStop(0.5, "#9333ea");
+        grad.addColorStop(1, "#4c1d95");
+    } else if (rarity === "SR") {
+        grad.addColorStop(0, "#fef08a");
+        grad.addColorStop(0.5, "#f59e0b");
+        grad.addColorStop(1, "#b45309");
+    } else if (rarity === "R") {
+        grad.addColorStop(0, "#a7f3d0");
+        grad.addColorStop(0.5, "#10b981");
+        grad.addColorStop(1, "#047857");
+    } else {
+        grad.addColorStop(0, "#bae6fd");
+        grad.addColorStop(0.5, "#0ea5e9");
+        grad.addColorStop(1, "#0369a1");
+    }
+
+    roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 6);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.fillRect(-w * 0.48, -h * 0.5, w * 0.96, h * 0.11);
+    ctx.fillRect(-w * 0.48, h * 0.39, w * 0.96, h * 0.11);
+
+    roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 6);
+    ctx.strokeStyle = isRare ? "#fef08a" : "#ffffff";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#fffbeb";
+    ctx.beginPath();
+    ctx.arc(0, 0, w * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = "#b45309";
+    ctx.font = `900 ${Math.round(w * 0.42)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(rarity === "normal" ? "!" : rarity, 0, 1);
+
+    const sx = Math.cos(t * 14) * w * 0.65;
+    const sy = Math.sin(t * 14) * h * 0.5;
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawReeledCard(
+    ctx: CanvasRenderingContext2D,
+    size: number,
+    rarity: Rarity,
+    u: number,
+    t: number
+): void {
+    const w = size * 0.92;
+    const h = w * 1.48;
+    const spinX = 0.72 + 0.28 * Math.cos(u * Math.PI * 3);
+    const tilt = Math.sin(u * Math.PI * 2) * 0.2;
+
+    ctx.save();
+    ctx.rotate(tilt);
+    ctx.scale(spinX, 1);
+
+    ctx.shadowColor = rarity === "?R" || rarity === "!R" ? "#d946ef" : "#fde047";
+    ctx.shadowBlur = 24;
+
+    const img = cardFrameImages[rarity];
+    if (img && img.complete && img.naturalWidth > 0) {
+        roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 7);
+        ctx.save();
+        ctx.clip();
+        ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+        ctx.restore();
+    } else {
+        roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 7);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fill();
+    }
+
+    ctx.shadowBlur = 0;
+    roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 7);
+    ctx.strokeStyle = "#fffbeb";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef08a";
+    for (let i = 0; i < 4; i++) {
+        const ang = t * 9 + (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * w * 0.72, Math.sin(ang) * h * 0.52, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.restore();
 }
 
 // ============================================================================
@@ -1052,6 +1219,24 @@ function drawSingleRod(
     const isLeft = side === "left";
     const baseX = isLeft ? g.w * 0.125 : g.w * 0.875;
     const baseY = g.h * 0.76;
+
+    // If rod HP is 0: hide the rod completely and show a broken-rod status pill!
+    if (rod.hp <= 0) {
+        ctx.save();
+        if (rod.brokenFlash > 0.02) {
+            const bf = 1 - rod.brokenFlash;
+            ctx.globalAlpha = rod.brokenFlash;
+            ctx.strokeStyle = "#f87171";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(baseX, baseY - g.h * 0.1, 16 + bf * 55, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        drawRodHpBadge(ctx, g, side, baseX, baseY, rod);
+        ctx.restore();
+        return;
+    }
 
     // Animation progress: u = 0 right at hit -> u = 1 settled
     const u = 1 - rod.whipAge;
@@ -1221,6 +1406,70 @@ function drawSingleRod(
         ctx.stroke();
     }
 
+    // Golden revival burst ring when rod comes back to full HP
+    if (rod.reviveFlash > 0.02) {
+        const rf = 1 - rod.reviveFlash;
+        ctx.globalAlpha = rod.reviveFlash;
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 4.5 * rod.reviveFlash;
+        ctx.beginPath();
+        ctx.arc(baseX, baseY - g.h * 0.12, 18 + rf * 64, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+    }
+
+    // Compact Rod HP bar anchored cleanly under each rod handle
+    drawRodHpBadge(ctx, g, side, baseX, baseY, rod);
+
+    ctx.restore();
+}
+
+function drawRodHpBadge(
+    ctx: CanvasRenderingContext2D,
+    g: TrackGeometry,
+    side: TrackSide,
+    baseX: number,
+    baseY: number,
+    rod: RodVisualState
+): void {
+    const isBroken = rod.hp <= 0;
+    const badgeW = g.w * 0.115;
+    const badgeH = Math.max(26, g.h * 0.052);
+    const bx = Math.max(8, Math.min(g.w - badgeW - 8, baseX - badgeW * 0.5));
+    const by = Math.min(g.h - badgeH - 10, baseY + g.h * 0.032);
+
+    ctx.save();
+    ctx.fillStyle = isBroken ? "rgba(92, 24, 32, 0.92)" : "rgba(25, 46, 64, 0.92)";
+    roundRectPath(ctx, bx, by, badgeW, badgeH, 10);
+    ctx.fill();
+    ctx.strokeStyle = isBroken ? "#fda4af" : "rgba(213, 190, 143, 0.65)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.font = `800 ${Math.round(g.h * 0.0175)}px "Hiragino Kaku Gothic ProN", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = isBroken ? "#fecdd3" : "#f6f1e3";
+    const label = isBroken
+        ? `${side === "left" ? "左竿" : "右竿"} 破損中`
+        : `${side === "left" ? "左竿" : "右竿"} ${rod.hp}/${rod.maxHp}`;
+    ctx.fillText(label, bx + badgeW * 0.5, by + badgeH * 0.36);
+
+    const barW = badgeW * 0.82;
+    const barH = Math.max(5, badgeH * 0.22);
+    const barX = bx + (badgeW - barW) * 0.5;
+    const barY = by + badgeH * 0.64;
+
+    ctx.fillStyle = "rgba(10, 24, 38, 0.85)";
+    roundRectPath(ctx, barX, barY, barW, barH, barH * 0.5);
+    ctx.fill();
+
+    if (!isBroken) {
+        const ratio = Math.max(0, Math.min(1, rod.hp / rod.maxHp));
+        ctx.fillStyle = ratio > 0.5 ? "#56dfd0" : ratio > 0.25 ? "#f4d37e" : "#fb7185";
+        roundRectPath(ctx, barX, barY, barW * ratio, barH, barH * 0.5);
+        ctx.fill();
+    }
     ctx.restore();
 }
 
@@ -1239,20 +1488,20 @@ function drawAquarium(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: Re
     const pillY = g.h * 0.875;
 
     // Soft drop shadow
-    ctx.fillStyle = "rgba(32, 68, 86, 0.24)";
-    roundRectPath(ctx, pillX, pillY + 5, pillW, pillH, pillH * 0.5);
+    ctx.fillStyle = "rgba(6, 20, 32, 0.45)";
+    roundRectPath(ctx, pillX, pillY + 4, pillW, pillH, pillH * 0.5);
     ctx.fill();
 
-    // Warm cream pill background (flashes soft red on damage)
+    // Aquarium dark-marine glass pill background (flashes red on damage)
     ctx.fillStyle =
         state.tankDamageFlash > 0.1
-            ? `rgba(255, 224, 224, ${0.95})`
-            : "rgba(255, 253, 245, 0.95)";
+            ? "rgba(110, 28, 36, 0.94)"
+            : "rgba(25, 46, 64, 0.92)";
     roundRectPath(ctx, pillX, pillY, pillW, pillH, pillH * 0.5);
     ctx.fill();
 
-    ctx.strokeStyle = state.tankDamageFlash > 0.1 ? "#ef4444" : "#e7dac2";
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = state.tankDamageFlash > 0.1 ? "#fda4af" : "rgba(213, 190, 143, 0.65)";
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
     const barW = pillW * 0.86;
@@ -1260,29 +1509,29 @@ function drawAquarium(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: Re
     const barX = (g.w - barW) * 0.5;
     const barY = pillY + pillH * 0.57;
 
-    ctx.font = `900 ${Math.round(g.h * 0.023)}px "Hiragino Maru Gothic ProN", sans-serif`;
+    ctx.font = `800 ${Math.round(g.h * 0.022)}px "Hiragino Kaku Gothic ProN", sans-serif`;
     ctx.textAlign = "center";
-    ctx.fillStyle = hpPct <= 25 ? "#dc2626" : "#4a3b2c";
+    ctx.fillStyle = hpPct <= 25 ? "#fecdd3" : "#f6f1e3";
     const hpLabel =
         state.maxTankHp > 100
             ? `飼育場 HP: ${Math.max(0, Math.round(state.tankHp))} / ${Math.round(state.maxTankHp)}`
             : `飼育場 HP: ${hpPct}%`;
     ctx.fillText(hpLabel, g.w * 0.5, pillY + pillH * 0.43);
 
-    ctx.fillStyle = "#efe5d2";
+    ctx.fillStyle = "rgba(10, 24, 38, 0.88)";
     roundRectPath(ctx, barX, barY, barW, barH, barH * 0.5);
     ctx.fill();
 
     const hpGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
     if (hpPct > 50) {
         hpGrad.addColorStop(0, "#38c6b6");
-        hpGrad.addColorStop(1, "#4ade80");
+        hpGrad.addColorStop(1, "#9ef2df");
     } else if (hpPct > 25) {
-        hpGrad.addColorStop(0, "#f59e0b");
-        hpGrad.addColorStop(1, "#fde047");
+        hpGrad.addColorStop(0, "#d9a438");
+        hpGrad.addColorStop(1, "#f4d37e");
     } else {
-        hpGrad.addColorStop(0, "#ef4444");
-        hpGrad.addColorStop(1, "#ff7c6e");
+        hpGrad.addColorStop(0, "#dc2626");
+        hpGrad.addColorStop(1, "#fb7185");
     }
     ctx.fillStyle = hpGrad;
     roundRectPath(ctx, barX + 1, barY + 1, Math.max(0, (barW - 2) * hpRatio), barH - 2, barH * 0.5);
