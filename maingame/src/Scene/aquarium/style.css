@@ -601,5 +601,9 @@
 }
 
 .aquarium__config-effects li + li { border-top: 1px solid var(--aquarium-line); }
-.aquarium__config-effects li strong { color: var(--aquarium-mint); font-size: 0.9em; }
+.aquarium__config-effects li strong { font-size: 0.9em; }
+.aquarium__config-effects li strong:not(.aquarium__config-negative) { color: var(--aquarium-mint); }
+.aquarium__config-effects li small { flex-basis: 100%; color: var(--aquarium-muted); }
 .aquarium__config-effects p { padding: 0.45em 0.7em; }
+
+.aquarium__config-sickness-penalty { border-top: 1px solid var(--aquarium-line); }

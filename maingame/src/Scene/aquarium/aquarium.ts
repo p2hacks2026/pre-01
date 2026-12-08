@@ -1,5 +1,6 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
 import { aquarium, MAX_WATER_QUALITY } from "../../Aquarium/Aquarium.ts";
+import { computeActiveFishBuffs, getFishBuffValue } from "../../Aquarium/fishEffects.ts";
 import { cards } from "../../cards/cards.ts";
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
@@ -52,6 +53,7 @@ const toolFailureMessages = {
 };
 
 const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
+const buffValueFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 4, signDisplay: "exceptZero" });
 
 const levelUpMessages = {
     "not-owned": "この魚は所持していません",
@@ -83,6 +85,12 @@ export const aquariumScene: Scene = {
         const details = container.querySelector<HTMLButtonElement>("[data-aquarium-details]")!;
         const config = container.querySelector<HTMLDialogElement>("[data-aquarium-config]")!;
         const configInfo = config.querySelector<HTMLElement>("[data-config-info]")!;
+        const configFullness = config.querySelector<HTMLElement>("[data-config-fullness]")!;
+        const configHp = config.querySelector<HTMLElement>("[data-config-hp]")!;
+        const configSickness = config.querySelector<HTMLElement>("[data-config-sickness]")!;
+        const configBuffs = config.querySelector<HTMLElement>("[data-config-buffs]")!;
+        const configNoBuffs = config.querySelector<HTMLElement>("[data-config-no-buffs]")!;
+        const configSicknessPenalty = config.querySelector<HTMLElement>("[data-config-sickness-penalty]")!;
         const levelUp = config.querySelector<HTMLButtonElement>("[data-config-level-up]")!;
         const levelUpCost = config.querySelector<HTMLElement>("[data-config-level-up-cost]")!;
         const levelUpStatus = config.querySelector<HTMLElement>("[data-config-level-up-status]")!;
@@ -126,6 +134,38 @@ export const aquariumScene: Scene = {
             toolPanel.hidden = panel !== toolPanel;
             if (panel === menu) menuTrigger?.focus();
             else panel.querySelector("h2")?.focus();
+        }
+
+        function updateFishCondition(fish: Fish): void {
+            configFullness.textContent = `${fish.hunger.toLocaleString("ja-JP")} / ${fish.maxHunger.toLocaleString("ja-JP")}`;
+            configHp.textContent = `${fish.hp} / ${fish.maxHp}`;
+            configSickness.textContent = fish.isSick ? "病気" : "病気なし";
+            configSickness.classList.toggle("aquarium__config-negative", fish.isSick);
+
+            const items = fish.currentBuff.map((buff) => {
+                const { type, baseValue, levelBonus } = buff;
+                const item = document.createElement("li");
+                const label = document.createElement("span");
+                const current = document.createElement("strong");
+                const values = document.createElement("small");
+                const base = document.createElement("span");
+                const value = getFishBuffValue(fish, buff);
+                label.textContent = BUFF_LABELS[type];
+                current.textContent = `現在値 ${buffValueFormat.format(value)}`;
+                current.classList.toggle("aquarium__config-negative", value < 0);
+                base.textContent = `基礎値 ${baseValue}`;
+                base.classList.toggle("aquarium__config-negative", baseValue < 0);
+                values.append(base, ` ／ レベル補正 ${levelBonus}`);
+                item.append(label, current, values);
+                return item;
+            });
+            configBuffs.replaceChildren(...items);
+            configNoBuffs.hidden = items.length > 0;
+
+            const { sicknessProbabilityMultiplier } = computeActiveFishBuffs();
+            const penalty = Math.round((1 - sicknessProbabilityMultiplier) * 100);
+            configSicknessPenalty.hidden = penalty === 0;
+            configSicknessPenalty.textContent = penalty > 0 ? `病気による確率低下 −${penalty}%（水槽全体）` : "";
         }
 
         function openConfig(fish: Fish, index = fishCards.findIndex((card) => card.fish === fish)): void {
@@ -178,20 +218,7 @@ export const aquariumScene: Scene = {
                 playCondition.classList.toggle("aquarium__config-negative", fish.playCount < requiredPlayCount);
             }
 
-            const items = fish.currentBuff.map(({ type, baseValue, levelBonus }) => {
-                const item = document.createElement("li");
-                const label = document.createElement("span");
-                const values = document.createElement("strong");
-                const base = document.createElement("span");
-                label.textContent = BUFF_LABELS[type];
-                base.textContent = `基礎値 ${baseValue}`;
-                base.classList.toggle("aquarium__config-negative", baseValue < 0);
-                values.append(base, ` ／ レベル補正 ${levelBonus}`);
-                item.append(label, values);
-                return item;
-            });
-            config.querySelector("[data-config-buffs]")!.replaceChildren(...items);
-            config.querySelector<HTMLElement>("[data-config-no-buffs]")!.hidden = items.length > 0;
+            updateFishCondition(fish);
             if (!config.open) config.showModal();
             if (switchedFish) configInfo.scrollTop = 0;
         }
@@ -273,7 +300,11 @@ export const aquariumScene: Scene = {
             menuTrigger = inventoryMenu;
             showPanel(fishPanel);
         }, { signal });
-        aquariumFishEvents.addEventListener("care-updated", updateCareDisplay, { signal });
+        aquariumFishEvents.addEventListener("care-updated", () => {
+            updateCareDisplay();
+            const card = fishCards[configIndex];
+            if (config.open && card) updateFishCondition(card.fish);
+        }, { signal });
         for (const tool of ["feed", "filter", "medicine"] as const) {
             const button = menu.querySelector<HTMLButtonElement>(`[data-aquarium-tool="${tool}"]`)!;
             button.addEventListener("click", () => {
