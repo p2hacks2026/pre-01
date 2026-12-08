@@ -30,7 +30,13 @@ export function loadRewardState(): RewardState {
         if (Array.isArray(saved?.fishProgress)) {
             state.fishProgress = saved.fishProgress.flatMap((fish) =>
                 typeof fish?.packId === "string" && typeof fish?.fishId === "string"
-                    ? [{ packId: fish.packId, fishId: fish.fishId, level: readCount(fish.level), playCount: readCount(fish.playCount) }]
+                    ? [{
+                        packId: fish.packId,
+                        fishId: fish.fishId,
+                        level: readCount(fish.level),
+                        playCount: readCount(fish.playCount),
+                        isEvolved: typeof fish.isEvolved === "boolean" ? fish.isEvolved : undefined,
+                    }]
                     : []);
         }
         for (const packId of PACK_IDS) {

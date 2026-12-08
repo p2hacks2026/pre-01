@@ -10,6 +10,7 @@ export type PackCounts = Record<PackRarity, number>;
 export interface FishProgress extends FishId {
     level: number;
     playCount?: number;
+    isEvolved?: boolean;
 }
 
 export interface RewardState {

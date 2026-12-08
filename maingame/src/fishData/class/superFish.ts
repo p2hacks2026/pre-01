@@ -7,6 +7,7 @@ import type { Evolution } from "../interface/evolve.ts";
 export class SuperFish extends Fish {
     public readonly evolution: Evolution;
     public playCount: number = 0;
+    private evolved = false;
     constructor(
         name: string,
         habitat: HabitatType,
@@ -17,10 +18,25 @@ export class SuperFish extends Fish {
         this.evolution = evolution;
     }
     get isEvolved(): boolean {
+        return this.evolved;
+    }
+    get canEvolve(): boolean {
+        return !this.evolved && this.isOwned && this.meetsEvolutionRequirements;
+    }
+    private get meetsEvolutionRequirements(): boolean {
         return (
             this.level >= this.evolution.requiredLevel &&
             this.playCount >= this.evolution.requiredPlayCount
         );
+    }
+    evolve(): boolean {
+        if (!this.canEvolve) return false;
+        this.evolved = true;
+        return true;
+    }
+    restoreEvolution(evolved?: boolean): void {
+        // Older saves imply evolution through the saved level and play count.
+        this.evolved = this.isOwned && (evolved ?? this.meetsEvolutionRequirements);
     }
     override get currentBuff():readonly Buff[]{
         return this.isEvolved ? this.evolution.evolvedBuffs : super.currentBuff;
