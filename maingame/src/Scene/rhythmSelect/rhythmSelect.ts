@@ -35,6 +35,7 @@ export const rhythmSelectScene: Scene = {
         const songTitleEl = container.querySelector<HTMLElement>("#rsSongTitle")!;
         const songSubtitleEl = container.querySelector<HTMLElement>("#rsSongSubtitle")!;
         const bpmEl = container.querySelector<HTMLElement>("#rsBpm")!;
+        const durationEl = container.querySelector<HTMLElement>("#rsDuration")!;
         const threatEl = container.querySelector<HTMLElement>("#rsThreat")!;
         const lvEasyEl = container.querySelector<HTMLElement>("#rsLvEasy")!;
         const lvNormalEl = container.querySelector<HTMLElement>("#rsLvNormal")!;
@@ -127,7 +128,10 @@ export const rhythmSelectScene: Scene = {
             packTagEl.textContent = song.packName;
             songTitleEl.textContent = song.title;
             songSubtitleEl.textContent = song.subtitle;
-            bpmEl.textContent = "158";
+            bpmEl.textContent = String(song.bpm);
+            const mins = Math.floor(song.durationSec / 60);
+            const secs = Math.floor(song.durationSec % 60);
+            durationEl.textContent = `約${mins}分${String(secs).padStart(2, "0")}秒`;
             threatEl.textContent = song.enemyThreat;
 
             lvEasyEl.textContent = `Lv.${song.levels.easy}`;
@@ -171,6 +175,11 @@ export const rhythmSelectScene: Scene = {
                 `;
                 btn.addEventListener("click", () => {
                     previewAudio?.playUiClick();
+                    if (previewPlaying) {
+                        previewAudio?.stop();
+                        previewPlaying = false;
+                        previewBtn.textContent = "♪ 試聴する";
+                    }
                     setSelectedSongId(song.id);
                     renderSongList();
                     renderDetail();

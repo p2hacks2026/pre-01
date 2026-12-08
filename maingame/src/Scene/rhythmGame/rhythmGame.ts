@@ -52,6 +52,7 @@ const BAD_WIN = 0.225;
 const MISS_CUTOFF = 0.155;
 const EMPTY_SPAM_WINDOW = 0.45; // seconds between empty taps that triggers anti-mash penalty
 const ROD_MAX_HP = 10;
+const ROD_REVIVE_SEC = 40; // seconds until a broken rod automatically revives
 
 const KEY_TO_LANE: Record<string, 0 | 1 | 2 | 3> = {
     KeyD: 0,
@@ -168,6 +169,8 @@ export const rhythmGameScene: Scene = {
             pullStrength: 0.5,
             hp: ROD_MAX_HP,
             maxHp: ROD_MAX_HP,
+            reviveTimer: 0,
+            reviveDuration: ROD_REVIVE_SEC,
             brokenFlash: 0,
             reviveFlash: 0,
         };
@@ -178,6 +181,8 @@ export const rhythmGameScene: Scene = {
             pullStrength: 0.5,
             hp: ROD_MAX_HP,
             maxHp: ROD_MAX_HP,
+            reviveTimer: 0,
+            reviveDuration: ROD_REVIVE_SEC,
             brokenFlash: 0,
             reviveFlash: 0,
         };
@@ -385,8 +390,8 @@ export const rhythmGameScene: Scene = {
                 caughtFishIds: [...caughtFishIds],
             };
 
-            // Persist remaining tank HP so the next play carries it over (and off-play regen starts now)
-            saveTankHp(tankHp, maxTankHp);
+            // Persist remaining tank HP for the next play; if the aquarium was wiped & reset, restore HP to 100!
+            saveTankHp(isTankWiped ? 100 : tankHp, isTankWiped ? 100 : maxTankHp);
             grantRewards(result.coinsEarned, result.packId, result.packsEarned, result.caughtFishIds);
             if (isTankWiped) {
                 for (const id of aquarium.getFishIds()) {
@@ -421,10 +426,23 @@ export const rhythmGameScene: Scene = {
             }
 
             // 1. Check if a revealed active enemy on this side can be shot!
+            //    Cannot attack enemies while this side's fishing rod is broken (HP <= 0).
             const enemy = activeEnemies.find(
                 (e) => !e.defeated && e.phase === "revealed" && e.side === side
             );
             if (enemy) {
+                const sideRod = side === "left" ? leftRod : rightRod;
+                if (sideRod.hp <= 0) {
+                    audio.playMissSfx();
+                    splashes.push({
+                        lane,
+                        age: 0,
+                        duration: 0.38,
+                        color: "#fda4af",
+                        label: "竿なし!",
+                    });
+                    return;
+                }
                 const raidSpec = raids.find((r) => r.id === enemy.id);
                 const knockback = raidSpec ? raidSpec.knockback : 0.036;
                 enemy.hp -= 1;
@@ -745,11 +763,13 @@ export const rhythmGameScene: Scene = {
                         const revivedSides: string[] = [];
                         if (leftRod.hp <= 0) {
                             leftRod.hp = leftRod.maxHp;
+                            leftRod.reviveTimer = 0;
                             leftRod.reviveFlash = 1.0;
                             revivedSides.push("左");
                         }
                         if (rightRod.hp <= 0) {
                             rightRod.hp = rightRod.maxHp;
+                            rightRod.reviveTimer = 0;
                             rightRod.reviveFlash = 1.0;
                             revivedSides.push("右");
                         }
@@ -798,12 +818,13 @@ export const rhythmGameScene: Scene = {
                             if (targetRod.hp > 0) {
                                 targetRod.hp = Math.max(0, targetRod.hp - 1);
                                 if (targetRod.hp === 0) {
+                                    targetRod.reviveTimer = ROD_REVIVE_SEC;
                                     targetRod.brokenFlash = 1.0;
                                     audio.playTankDamageSfx();
                                     showDropToast(
                                         "⚠ 釣り竿破損!",
                                         `${missSide === "left" ? "左" : "右"}の釣り竿が壊れた！`,
-                                        "この側ではコイン・パックを獲得できません"
+                                        `40秒経過か被弾で復活（報酬・攻撃不可）`
                                     );
                                 }
                             }
@@ -816,6 +837,35 @@ export const rhythmGameScene: Scene = {
                                 label: "MISS",
                             });
                         }
+                    }
+                }
+
+                // Automatic time-based revival for broken fishing rods (40 seconds)
+                if (isStarted) {
+                    const timedRevives: string[] = [];
+                    if (leftRod.hp <= 0 && leftRod.reviveTimer > 0) {
+                        leftRod.reviveTimer = Math.max(0, leftRod.reviveTimer - dt);
+                        if (leftRod.reviveTimer <= 0) {
+                            leftRod.hp = leftRod.maxHp;
+                            leftRod.reviveFlash = 1.0;
+                            timedRevives.push("左");
+                        }
+                    }
+                    if (rightRod.hp <= 0 && rightRod.reviveTimer > 0) {
+                        rightRod.reviveTimer = Math.max(0, rightRod.reviveTimer - dt);
+                        if (rightRod.reviveTimer <= 0) {
+                            rightRod.hp = rightRod.maxHp;
+                            rightRod.reviveFlash = 1.0;
+                            timedRevives.push("右");
+                        }
+                    }
+                    if (timedRevives.length > 0) {
+                        audio.playPackDropSfx(true);
+                        showDropToast(
+                            "✨ 釣り竿修理完了!!",
+                            `${timedRevives.join("・")}の釣り竿が復活！`,
+                            "時間経過で釣り竿のHPが全回復した！"
+                        );
                     }
                 }
 

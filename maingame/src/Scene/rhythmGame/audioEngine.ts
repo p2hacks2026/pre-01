@@ -1,6 +1,14 @@
-import type { SongInfo } from "../rhythmSelect/songs.ts";
+import type { SongAudioTrack, SongInfo } from "../rhythmSelect/songs.ts";
 import { getMasterVolume } from "../menu/menu.ts";
 import mainSongUrl from "./main_song.mp3";
+import seijakuSongUrl from "./seijaku_no_soko_e.mp4";
+import packCSongUrl from "./pack_c_song.mp3";
+
+const AUDIO_TRACK_URLS: Record<SongAudioTrack, string> = {
+    main: mainSongUrl,
+    seijaku: seijakuSongUrl,
+    packC: packCSongUrl,
+};
 
 export class RhythmAudioEngine {
     private ctx: AudioContext | null = null;
@@ -9,8 +17,9 @@ export class RhythmAudioEngine {
     private sfxGain: GainNode | null = null;
     private noiseBuffer: AudioBuffer | null = null;
 
-    private decodedSongBuffer: AudioBuffer | null = null;
-    private loadPromise: Promise<AudioBuffer | null> | null = null;
+    private decodedSongBuffers = new Map<SongAudioTrack, AudioBuffer>();
+    private loadPromises = new Map<SongAudioTrack, Promise<AudioBuffer | null>>();
+    private activeSongBuffer: AudioBuffer | null = null;
     private currentSource: AudioBufferSourceNode | null = null;
 
     private isPlaying = false;
@@ -55,26 +64,30 @@ export class RhythmAudioEngine {
         return this.ctx;
     }
 
-    public async preloadSong(): Promise<number> {
+    public async preloadSong(track: SongAudioTrack): Promise<AudioBuffer | null> {
         const ctx = this.ensureContext();
-        if (this.decodedSongBuffer) {
-            return this.decodedSongBuffer.duration;
+        const cached = this.decodedSongBuffers.get(track);
+        if (cached) {
+            return cached;
         }
-        if (!this.loadPromise) {
-            this.loadPromise = fetch(mainSongUrl)
+        let promise = this.loadPromises.get(track);
+        if (!promise) {
+            const url = AUDIO_TRACK_URLS[track];
+            promise = fetch(url)
                 .then((res) => res.arrayBuffer())
                 .then((buf) => ctx.decodeAudioData(buf))
                 .then((decoded) => {
-                    this.decodedSongBuffer = decoded;
+                    this.decodedSongBuffers.set(track, decoded);
                     return decoded;
                 })
                 .catch((err) => {
-                    console.warn("Failed to decode main_song.mp3:", err);
+                    console.warn(`Failed to decode audio track (${track}):`, err);
+                    this.loadPromises.delete(track);
                     return null;
                 });
+            this.loadPromises.set(track, promise);
         }
-        const buffer = await this.loadPromise;
-        return buffer ? buffer.duration : 96;
+        return promise;
     }
 
     public setMuted(muted: boolean): void {
@@ -84,10 +97,12 @@ export class RhythmAudioEngine {
         }
     }
 
-    public async startSong(_song: SongInfo, leadInSec = 2.0): Promise<number> {
+    public async startSong(song: SongInfo, leadInSec = 2.0): Promise<number> {
         this.stop();
         const ctx = this.ensureContext();
-        const duration = await this.preloadSong();
+        const buffer = await this.preloadSong(song.audioTrack);
+        this.activeSongBuffer = buffer;
+        const duration = buffer ? buffer.duration : song.durationSec;
 
         this.leadInSec = leadInSec;
         this.isPlaying = true;
@@ -95,9 +110,9 @@ export class RhythmAudioEngine {
         this.songStartAudioTime = ctx.currentTime + leadInSec;
         this.pausedSongTime = -leadInSec;
 
-        if (this.decodedSongBuffer && this.musicGain) {
+        if (buffer && this.musicGain) {
             const src = ctx.createBufferSource();
-            src.buffer = this.decodedSongBuffer;
+            src.buffer = buffer;
             src.connect(this.musicGain);
             src.start(this.songStartAudioTime, 0);
             this.currentSource = src;
@@ -128,13 +143,13 @@ export class RhythmAudioEngine {
         this.songStartAudioTime = now - this.pausedSongTime;
         this.isPaused = false;
 
-        if (this.decodedSongBuffer && this.musicGain) {
+        if (this.activeSongBuffer && this.musicGain) {
             const src = this.ctx.createBufferSource();
-            src.buffer = this.decodedSongBuffer;
+            src.buffer = this.activeSongBuffer;
             src.connect(this.musicGain);
             if (this.pausedSongTime < 0) {
                 src.start(now + Math.abs(this.pausedSongTime), 0);
-            } else if (this.pausedSongTime < this.decodedSongBuffer.duration) {
+            } else if (this.pausedSongTime < this.activeSongBuffer.duration) {
                 src.start(now, this.pausedSongTime);
             }
             this.currentSource = src;
@@ -176,8 +191,9 @@ export class RhythmAudioEngine {
             this.musicGain = null;
             this.sfxGain = null;
             this.noiseBuffer = null;
-            this.decodedSongBuffer = null;
-            this.loadPromise = null;
+            this.decodedSongBuffers.clear();
+            this.loadPromises.clear();
+            this.activeSongBuffer = null;
         }
     }
 
@@ -185,18 +201,18 @@ export class RhythmAudioEngine {
         return this.leadInSec;
     }
 
-    // Play a short chorus preview (starting at ~37.5s) in Song Select
-    public async playPreview(_song: SongInfo): Promise<void> {
+    // Play a short chorus preview in Song Select
+    public async playPreview(song: SongInfo): Promise<void> {
         this.stop();
         const ctx = this.ensureContext();
-        await this.preloadSong();
-        if (!this.decodedSongBuffer || !this.musicGain) return;
+        const buffer = await this.preloadSong(song.audioTrack);
+        if (!buffer || !this.musicGain) return;
 
-        const startOffset = Math.min(37.5, Math.max(0, this.decodedSongBuffer.duration - 10));
+        const startOffset = Math.min(song.previewStartSec, Math.max(0, buffer.duration - 10));
         const previewDuration = 10;
 
         const src = ctx.createBufferSource();
-        src.buffer = this.decodedSongBuffer;
+        src.buffer = buffer;
 
         const fadeGain = ctx.createGain();
         const now = ctx.currentTime;
