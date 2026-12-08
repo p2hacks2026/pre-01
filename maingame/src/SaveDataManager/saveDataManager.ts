@@ -11,17 +11,24 @@ import { loadRewardState, saveRewardState } from "./rewardStorage.ts";
 let initialized = false;
 let packsByPackId: RewardState["packsByPackId"] = {};
 
+const coinsPerFishLevel = 100;
+
+type FishLevelUpResult = "leveled-up" | "not-owned" | "insufficient-coins" | "level-limit";
+
 export function initSaveData(): void {
     if (initialized) return;
 
     const saved = loadRewardState();
     setCoins(saved.totalCoins);
     packsByPackId = saved.packsByPackId;
-    for (const { packId, fishId, level, playCount } of saved.fishProgress ?? []) {
+    for (const { packId, fishId, level, playCount, isEvolved } of saved.fishProgress ?? []) {
         const fish = getCards(packId, fishId);
         if (!fish) continue;
         fish.level = level;
-        if (fish instanceof SuperFish) fish.playCount = playCount ?? 0;
+        if (fish instanceof SuperFish) {
+            fish.playCount = playCount ?? 0;
+            fish.restoreEvolution(isEvolved);
+        }
     }
     initialized = true;
 }
@@ -36,6 +43,7 @@ export function saveRewards(): void {
                 fishId,
                 level: fish.level,
                 playCount: fish instanceof SuperFish ? fish.playCount : undefined,
+                isEvolved: fish instanceof SuperFish ? fish.isEvolved : undefined,
             }] : []));
     saveRewardState({ totalCoins: getCoins(), packsByPackId, fishProgress });
 }
@@ -52,6 +60,40 @@ export function grantFish(id: FishId): Fish | undefined {
     const fish = acquireFish(id);
     if (fish) saveRewards();
     return fish;
+}
+
+function calculateFishLevelUpCost(level: number): number | undefined {
+    const cost = level * coinsPerFishLevel;
+    return Number.isSafeInteger(level) && Number.isSafeInteger(cost) ? cost : undefined;
+}
+
+export function getFishLevelUpCost(id: FishId): number | undefined {
+    initSaveData();
+    const fish = getCards(id.packId, id.fishId);
+    return fish?.isOwned ? calculateFishLevelUpCost(fish.level) : undefined;
+}
+
+export function levelUpFish(id: FishId): FishLevelUpResult {
+    initSaveData();
+    const fish = getCards(id.packId, id.fishId);
+    if (!fish?.isOwned) return "not-owned";
+
+    const cost = calculateFishLevelUpCost(fish.level);
+    if (cost === undefined) return "level-limit";
+    if (!consumeCoins(cost)) return "insufficient-coins";
+
+    acquireFish(id);
+    saveRewards();
+    return "leveled-up";
+}
+
+export function evolveFish(id: FishId): boolean {
+    initSaveData();
+    const fish = getCards(id.packId, id.fishId);
+    if (!(fish instanceof SuperFish) || !fish.evolve()) return false;
+
+    saveRewards();
+    return true;
 }
 
 export function getUnopenedPackCount(packId: PackId, rarity: PackRarity): number {

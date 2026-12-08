@@ -1,12 +1,14 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
 import { aquarium } from "../../Aquarium/Aquarium.ts";
 import { cards } from "../../cards/cards.ts";
+import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import { getCoins } from "../../coin/coin.ts";
-import { AquariumRenderer, drawFish } from "./aquariumRenderer.ts";
+import { evolveFish, getFishLevelUpCost, levelUpFish } from "../../SaveDataManager/saveDataManager.ts";
+import { AquariumRenderer } from "./aquariumRenderer.ts";
 import html from "./index.html?raw";
 import "./style.css";
 
@@ -15,6 +17,7 @@ interface FishCard {
     fish: Fish;
     button: HTMLButtonElement;
     placement: HTMLElement;
+    preview: HTMLElement;
 }
 
 const addMessages = {
@@ -29,6 +32,12 @@ const toolDescriptions = {
     feed: "飼育中の魚に餌を与えます。",
     filter: "水槽の水質を改善します。",
     medicine: "飼育中の魚の病気を治療します。",
+};
+
+const levelUpMessages = {
+    "not-owned": "この魚は所持していません",
+    "insufficient-coins": "コインが足りません",
+    "level-limit": "これ以上レベルアップできません",
 };
 
 let dispose: (() => void) | undefined;
@@ -49,8 +58,13 @@ export const aquariumScene: Scene = {
         const action = container.querySelector<HTMLButtonElement>("[data-aquarium-action]")!;
         const details = container.querySelector<HTMLButtonElement>("[data-aquarium-details]")!;
         const config = container.querySelector<HTMLDialogElement>("[data-aquarium-config]")!;
-        const configArt = config.querySelector<HTMLCanvasElement>("[data-config-art]")!;
-        const configArtContext = configArt.getContext("2d");
+        const configInfo = config.querySelector<HTMLElement>("[data-config-info]")!;
+        const levelUp = config.querySelector<HTMLButtonElement>("[data-config-level-up]")!;
+        const levelUpCost = config.querySelector<HTMLElement>("[data-config-level-up-cost]")!;
+        const levelUpStatus = config.querySelector<HTMLElement>("[data-config-level-up-status]")!;
+        const evolve = config.querySelector<HTMLButtonElement>("[data-config-evolve]")!;
+        const evolutionComplete = config.querySelector<HTMLElement>("[data-config-evolution-complete]")!;
+        const configCard = config.querySelector<HTMLElement>("[data-config-card]")!;
         const configPosition = config.querySelector<HTMLElement>("[data-config-position]")!;
         const previousFish = config.querySelector<HTMLButtonElement>("[data-config-previous]")!;
         const nextFish = config.querySelector<HTMLButtonElement>("[data-config-next]")!;
@@ -81,6 +95,7 @@ export const aquariumScene: Scene = {
         }
 
         function openConfig(fish: Fish, index = fishCards.findIndex((card) => card.fish === fish)): void {
+            const switchedFish = !config.open || configIndex !== index;
             configIndex = index;
             const canBrowse = index >= 0 && fishCards.length > 1;
             previousFish.hidden = !canBrowse;
@@ -93,30 +108,34 @@ export const aquariumScene: Scene = {
             config.dataset.rarity = rarity;
             config.querySelector("[data-config-name]")!.textContent = fish.name;
             config.querySelector("[data-config-level]")!.textContent = level;
-            config.querySelector("[data-config-card-level]")!.textContent = level;
             config.querySelector("[data-config-rarity]")!.textContent = rarity;
-            config.querySelector("[data-config-card-rarity]")!.textContent = rarity;
             config.querySelector("[data-config-habitat]")!.textContent = HABITAT_LABELS[fish.habitat];
+            configCard.innerHTML = renderFishCardHtml(fish);
             const card = fishCards[index];
+            const coins = getCoins();
+            const cost = card ? getFishLevelUpCost(card.id) : undefined;
+            config.querySelector("[data-config-coins]")!.textContent = coins.toLocaleString("ja-JP");
+            levelUpCost.textContent = cost === undefined
+                ? levelUpMessages["level-limit"]
+                : `必要コイン ${cost.toLocaleString("ja-JP")}`;
+            levelUp.disabled = cost === undefined || coins < cost;
+            levelUpStatus.textContent = cost !== undefined && coins < cost ? levelUpMessages["insufficient-coins"] : "";
             const isPlaced = card ? aquarium.has(card.id) : aquarium.getFish().includes(fish);
             const placement = config.querySelector<HTMLElement>("[data-config-placement]")!;
             placement.textContent = isPlaced ? "飼育中" : "飼育していません";
             placement.classList.toggle("aquarium__config-positive", isPlaced);
-            if (configArtContext) {
-                configArtContext.clearRect(0, 0, configArt.width, configArt.height);
-                drawFish(configArtContext, rarity, configArt.width / 2, configArt.height / 2, 3.1);
-            }
-
             const evolutionRow = config.querySelector<HTMLElement>("[data-config-evolution-row]")!;
             evolutionRow.hidden = !(fish instanceof SuperFish);
             if (fish instanceof SuperFish) {
                 const { requiredLevel, requiredPlayCount } = fish.evolution;
                 const isEvolved = fish.isEvolved;
-                evolutionRow.dataset.evolution = isEvolved ? "complete" : "pending";
-                const complete = config.querySelector<HTMLElement>("[data-config-evolution-complete]")!;
+                const canEvolve = fish.canEvolve;
+                evolutionRow.dataset.evolution = isEvolved ? "complete" : canEvolve ? "ready" : "pending";
                 const levelCondition = config.querySelector<HTMLElement>("[data-config-evolution-level]")!;
                 const playCondition = config.querySelector<HTMLElement>("[data-config-evolution-plays]")!;
-                complete.hidden = !isEvolved;
+                evolutionComplete.hidden = !isEvolved;
+                evolve.hidden = isEvolved;
+                evolve.disabled = !card || !canEvolve;
                 levelCondition.hidden = isEvolved;
                 playCondition.hidden = isEvolved;
                 levelCondition.textContent = `レベル ${fish.level} / ${requiredLevel}`;
@@ -140,7 +159,7 @@ export const aquariumScene: Scene = {
             config.querySelector("[data-config-buffs]")!.replaceChildren(...items);
             config.querySelector<HTMLElement>("[data-config-no-buffs]")!.hidden = items.length > 0;
             if (!config.open) config.showModal();
-            config.scrollTop = 0;
+            if (switchedFish) configInfo.scrollTop = 0;
         }
 
         function browseFish(offset: -1 | 1): void {
@@ -168,18 +187,23 @@ export const aquariumScene: Scene = {
             renderer?.setFish(aquarium.getFish(), animateEntry);
         }
 
+        function updateFishCard({ button, fish, preview }: FishCard): void {
+            button.querySelector("[data-fish-name]")!.textContent = fish.name;
+            button.querySelector("[data-fish-rarity]")!.textContent = fish.currentRarity;
+            button.querySelector("[data-fish-level]")!.textContent = `Lv.${fish.level}`;
+            preview.innerHTML = renderFishCardHtml(fish);
+        }
+
         for (const [packId, pack] of Object.entries(cards)) {
             for (const [fishId, fish] of Object.entries(pack ?? {})) {
                 if (!fish?.isOwned) continue;
 
-                const button = template.content.querySelector("button")!.cloneNode(true) as HTMLButtonElement;
+                const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+                const button = row.querySelector("button")!;
                 const placement = button.querySelector<HTMLElement>("[data-fish-placement]")!;
-                const card: FishCard = { id: { packId, fishId }, fish, button, placement };
-                button.querySelector("[data-fish-name]")!.textContent = fish.name;
-                button.querySelector("[data-fish-rarity]")!.textContent = fish.currentRarity;
-                button.querySelector("[data-fish-level]")!.textContent = `Lv.${fish.level}`;
-                const thumbnail = button.querySelector("canvas")!.getContext("2d");
-                if (thumbnail) drawFish(thumbnail, fish.currentRarity, 56, 40, 1.35);
+                const preview = row.querySelector<HTMLElement>("[data-fish-preview]")!;
+                const card: FishCard = { id: { packId, fishId }, fish, button, placement, preview };
+                updateFishCard(card);
 
                 button.addEventListener("click", () => {
                     selected = card;
@@ -187,7 +211,7 @@ export const aquariumScene: Scene = {
                     updateControls();
                 }, { signal });
                 fishCards.push(card);
-                inventory.append(button);
+                inventory.append(row);
             }
         }
 
@@ -222,6 +246,31 @@ export const aquariumScene: Scene = {
         }, { signal });
         previousFish.addEventListener("click", () => browseFish(-1), { signal });
         nextFish.addEventListener("click", () => browseFish(1), { signal });
+        evolve.addEventListener("click", () => {
+            const card = fishCards[configIndex];
+            if (!card) return;
+
+            const evolved = evolveFish(card.id);
+            openConfig(card.fish, configIndex);
+            if (evolved) {
+                updateFishCard(card);
+                evolutionComplete.focus();
+            }
+        }, { signal });
+        levelUp.addEventListener("click", () => {
+            const card = fishCards[configIndex];
+            if (!card) return;
+
+            const result = levelUpFish(card.id);
+            openConfig(card.fish, configIndex);
+            if (result === "leveled-up") {
+                updateFishCard(card);
+                const shortage = levelUpStatus.textContent;
+                levelUpStatus.textContent = `Lv.${card.fish.level}に上がりました${shortage ? `。${shortage}` : ""}`;
+            } else {
+                levelUpStatus.textContent = levelUpMessages[result];
+            }
+        }, { signal });
         action.addEventListener("click", () => {
             if (!selected) return;
 
