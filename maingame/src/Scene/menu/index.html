@@ -1,18 +1,8 @@
 <section class="menu-scene" aria-label="メインメニュー">
-    <div class="menu-aquarium-bg" aria-hidden="true"></div>
-    <div class="menu-water-shimmer" aria-hidden="true"></div>
-    <div class="menu-bubbles" aria-hidden="true">
-        <span class="menu-bubble menu-bubble--1"></span>
-        <span class="menu-bubble menu-bubble--2"></span>
-        <span class="menu-bubble menu-bubble--3"></span>
-        <span class="menu-bubble menu-bubble--4"></span>
-        <span class="menu-bubble menu-bubble--5"></span>
-        <span class="menu-bubble menu-bubble--6"></span>
-        <span class="menu-bubble menu-bubble--7"></span>
-        <span class="menu-bubble menu-bubble--8"></span>
-    </div>
+    <!-- Live Underwater Atmosphere Canvas (matches AQUA NOTE title aesthetic) -->
+    <canvas class="menu-ambient-canvas" data-menu-ambient-canvas aria-hidden="true"></canvas>
 
-    <!-- Live Aquarium Fish Canvas (water zone only: below surface, above sand) -->
+    <!-- Live Aquarium Fish Canvas (water zone: below surface, above bottom bar) -->
     <canvas
         class="menu-aquarium-canvas"
         data-menu-aquarium-canvas
@@ -20,136 +10,147 @@
         role="img"
     ></canvas>
 
-    <!-- Subtle empty-tank hint (only visible when 0 fish in aquarium) -->
-    <div class="menu-empty-hint" data-menu-empty-tank hidden>
-        <p class="menu-empty-hint-text">水槽にまだ魚がいません</p>
-        <button type="button" class="menu-empty-hint-btn" data-menu-empty-action>
-            アクアリウムで魚を入れる →
-        </button>
-    </div>
+    <!-- Soft Atmospheric Readability Vignette (matches title-vignette) -->
+    <div class="menu-vignette" aria-hidden="true"></div>
 
-    <!-- Top-Right Status & Settings Pill Bar -->
-    <header class="menu-top-bar">
-        <div class="menu-top-item" title="所持コイン">
-            <span class="menu-coin-icon" aria-hidden="true">!</span>
-            <span class="menu-top-value" data-menu-coins>0</span>
+    <!-- Minimalist Overlay UI -->
+    <div class="menu-ui">
+        <!-- Top Row: Brand (Left) + Status & Settings Pills (Right) -->
+        <header class="menu-top">
+            <div class="menu-brand">
+                <div class="menu-subtitle">
+                    <svg class="menu-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M9 17V6l10-2v11" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="6.5" cy="17.5" r="2.5" fill="currentColor" stroke="none" />
+                        <circle cx="16.5" cy="15.5" r="2.5" fill="currentColor" stroke="none" />
+                    </svg>
+                    <span>水音と光の箱庭</span>
+                </div>
+                <h1 class="menu-logo">AQUA NOTE</h1>
+                <div class="menu-staff" aria-hidden="true">
+                    <span class="menu-staff-line"></span>
+                    <span class="menu-staff-dot"></span>
+                </div>
+            </div>
+
+            <div class="menu-top-controls">
+                <div class="menu-status-row">
+                    <div class="menu-pill" title="飼育中の魚">
+                        <span class="menu-pill-dot menu-pill-dot--sky" aria-hidden="true"></span>
+                        <span>水槽 <strong data-menu-top-tank>0 / 5</strong></span>
+                    </div>
+
+                    <button type="button" class="menu-pill menu-pill--btn menu-pill--alert" data-menu-care-alert hidden title="アクアリウムでお世話する">
+                        <span class="menu-pill-dot menu-pill-dot--alert" aria-hidden="true"></span>
+                        <span data-menu-care-text>要お世話</span>
+                    </button>
+
+                    <div class="menu-pill" title="所持コイン">
+                        <span class="menu-coin-dot" aria-hidden="true">!</span>
+                        <strong class="menu-num" data-menu-coins>0</strong>
+                    </div>
+
+                    <button type="button" class="menu-pill menu-pill--btn" data-menu-top-pack title="パック開封へ">
+                        <svg class="menu-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                            <rect x="5" y="3" width="14" height="18" rx="2.5" />
+                            <path d="M5 7.5h14M5 16.5h14" />
+                            <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+                        </svg>
+                        <span>パック × <strong class="menu-num" data-menu-packs>0</strong></span>
+                    </button>
+
+                    <button type="button" class="menu-pill menu-pill--btn" data-menu-settings aria-label="設定を開く">
+                        <svg class="menu-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                            <circle cx="12" cy="12" r="3" />
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>設定</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Center Empty Tank Hint (only visible when 0 fish in aquarium) -->
+        <div class="menu-empty-hint" data-menu-empty-tank hidden>
+            <p class="menu-empty-hint-text">水槽にまだ魚がいません</p>
+            <button type="button" class="menu-empty-hint-btn" data-menu-empty-action>
+                <span class="menu-pill-dot menu-pill-dot--gold" aria-hidden="true"></span>
+                <span>アクアリウムで魚を入れる</span>
+            </button>
         </div>
 
-        <div class="menu-top-divider" aria-hidden="true"></div>
+        <!-- Bottom Action Bar (Left: Aquarium / Center: Encyclopedia / Right: Pack + Rhythm) -->
+        <div class="menu-bottom-wrap">
+            <div class="menu-bottom-bar">
+                <button type="button" id="GoAquarium" class="menu-nav-btn menu-nav-btn--aquarium">
+                    <span class="menu-nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <path d="M6.5 6.5h11C19.5 9.5 20 15.5 16.5 19h-9C4 15.5 4.5 9.5 6.5 6.5Z" stroke-linejoin="round" />
+                            <path d="M5.5 13c2.2 1 4.3-1 6.5 0s4.3-1 6.5 0" stroke-linecap="round" />
+                            <path d="M10.2 15.4c1.3-1.2 2.9-1.2 4.1 0-1.2 1.2-2.8 1.2-4.1 0Zm0 0-1.6-1.1v2.2l1.6-1.1Z" fill="currentColor" stroke="none" />
+                        </svg>
+                    </span>
+                    <span class="menu-nav-texts">
+                        <span class="menu-nav-title">アクアリウム</span>
+                        <span class="menu-nav-sub">AQUARIUM</span>
+                    </span>
+                    <span class="menu-nav-chip" data-menu-nav-tank title="飼育中の魚">0/5</span>
+                </button>
 
-        <button type="button" class="menu-top-item menu-top-item--btn" data-menu-top-pack title="パック開封へ">
-            <svg class="menu-pack-mini-svg" viewBox="0 0 34 42" aria-hidden="true">
-                <rect x="4" y="4" width="26" height="34" rx="3" fill="#f3dfc1" stroke="#3c2a1e" stroke-width="2.2"/>
-                <path d="M4 10h26M4 32h26" stroke="#b98a5b" stroke-width="1.8"/>
-                <path d="M10 21h14" stroke="#c86b52" stroke-width="2.4" stroke-linecap="round"/>
-                <circle cx="17" cy="21" r="3.2" fill="#e08956"/>
-            </svg>
-            <span class="menu-top-text">パック × <strong data-menu-packs>0</strong></span>
-        </button>
+                <button type="button" class="menu-nav-btn menu-nav-btn--encyclopedia" data-menu-open-encyclopedia>
+                    <span class="menu-nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z" stroke-linejoin="round" />
+                            <path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19" stroke-linecap="round" />
+                            <path d="M13 2v7l2-1.5L17 9V2" stroke-linejoin="round" />
+                        </svg>
+                    </span>
+                    <span class="menu-nav-texts">
+                        <span class="menu-nav-title">図鑑</span>
+                        <span class="menu-nav-sub">ENCYCLOPEDIA</span>
+                    </span>
+                    <span class="menu-nav-chip menu-nav-chip--gold" data-menu-ency-count title="図鑑登録数">0/5!</span>
+                </button>
 
-        <div class="menu-top-divider" aria-hidden="true"></div>
+                <div class="menu-right-stack">
+                    <button type="button" id="GoPack" class="menu-nav-btn menu-nav-btn--pack">
+                        <span class="menu-nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                                <rect x="5" y="3" width="14" height="18" rx="2.5" />
+                                <path d="M5 7.5h14M5 16.5h14" />
+                                <path d="M12 10v3.2" stroke-linecap="round" />
+                                <circle cx="12" cy="14.7" r="0.8" fill="currentColor" stroke="none" />
+                            </svg>
+                        </span>
+                        <span class="menu-nav-texts">
+                            <span class="menu-nav-title">パック開封</span>
+                            <span class="menu-nav-sub">OPEN PACKS</span>
+                        </span>
+                    </button>
 
-        <button type="button" class="menu-top-item menu-top-item--btn" data-menu-settings aria-label="設定を開く">
-            <svg class="menu-gear-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                    fill="currentColor"
-                    d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.49.49 0 0 0 .49.42h3.84a.49.49 0 0 0 .49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.4A3.4 3.4 0 1 1 12 8.6a3.4 3.4 0 0 1 0 6.8Z"
-                />
-            </svg>
-            <span class="menu-top-text">設定</span>
-        </button>
-    </header>
+                    <button type="button" id="GoRhythmSelect" class="menu-hero-btn">
+                        <span class="menu-hero-ring" aria-hidden="true"></span>
+                        <span class="menu-hero-ring menu-hero-ring--delay" aria-hidden="true"></span>
+                        <span class="menu-hero-pill">
+                            <span class="menu-hero-dot" aria-hidden="true"></span>
+                            <span class="menu-nav-icon menu-nav-icon--hero" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                                    <path d="M9 17V6l10-2v11" stroke-linecap="round" stroke-linejoin="round" />
+                                    <circle cx="6.5" cy="17.5" r="2.3" fill="currentColor" stroke="none" />
+                                    <circle cx="16.5" cy="15.5" r="2.3" fill="currentColor" stroke="none" />
+                                </svg>
+                            </span>
+                            <span class="menu-nav-texts">
+                                <span class="menu-hero-title">釣り (音ゲー)</span>
+                                <span class="menu-hero-sub">RHYTHM FISHING</span>
+                            </span>
+                            <span class="menu-hero-dot" aria-hidden="true"></span>
+                        </span>
+                    </button>
+                </div>
+            </div>
 
-    <!-- Bottom Action Bar (Left: Aquarium / Center: Encyclopedia / Right: Pack + Rhythm) -->
-    <div class="menu-bottom-bar">
-        <button type="button" id="GoAquarium" class="menu-plaque menu-plaque--aquarium">
-            <span class="menu-plaque-icon menu-plaque-icon--bowl" aria-hidden="true">
-                <svg viewBox="0 0 64 64">
-                    <ellipse cx="32" cy="14" rx="18" ry="5" fill="#9de0e4" stroke="#e9f7f6" stroke-width="2.5"/>
-                    <path
-                        d="M15 15 C7 26, 7 46, 20 55 L44 55 C57 46, 57 26, 49 15"
-                        fill="#3a8ba1"
-                        fill-opacity="0.72"
-                        stroke="#e9f7f6"
-                        stroke-width="2.8"
-                    />
-                    <path d="M16 44 Q32 50 48 44 L44 54 L20 54 Z" fill="#d9c08e" opacity="0.82"/>
-                    <path d="M24 34 C29 28, 37 28, 42 34 C37 40, 29 40, 24 34 Z" fill="#f2f9f8"/>
-                    <path d="M24 34 L17 29 L19 34 L17 39 Z" fill="#f2f9f8"/>
-                    <circle cx="37" cy="33" r="1.7" fill="#183d4f"/>
-                    <circle cx="44" cy="24" r="2.2" fill="#e6fcff"/>
-                    <circle cx="48" cy="29" r="1.4" fill="#e6fcff"/>
-                </svg>
-            </span>
-            <span class="menu-plaque-texts">
-                <span class="menu-plaque-title">アクアリウム (飼育)</span>
-                <span class="menu-plaque-sub">AQUARIUM &amp; BREEDING</span>
-            </span>
-            <span class="menu-plaque-badge menu-plaque-badge--aquarium" data-menu-nav-tank title="飼育中の魚">0/5</span>
-        </button>
-
-        <button type="button" class="menu-plaque menu-plaque--encyclopedia" data-menu-open-encyclopedia>
-            <span class="menu-plaque-icon menu-plaque-icon--book" aria-hidden="true">
-                <svg viewBox="0 0 48 48">
-                    <rect x="10" y="7" width="28" height="34" rx="4" fill="#f5e3ba" stroke="#4f341b" stroke-width="2.4"/>
-                    <path d="M15 7v34" stroke="#b68b4c" stroke-width="2.6"/>
-                    <path d="M28 7v13l3-2.5L34 20V7" fill="#d48c46" stroke="#4f341b" stroke-width="1.8" stroke-linejoin="round"/>
-                </svg>
-            </span>
-            <span class="menu-plaque-texts">
-                <span class="menu-plaque-title">図鑑</span>
-                <span class="menu-plaque-sub">ENCYCLOPEDIA</span>
-            </span>
-            <span class="menu-plaque-badge menu-plaque-badge--ency" data-menu-ency-count title="図鑑登録数">0/5!</span>
-        </button>
-
-        <div class="menu-right-stack">
-            <button type="button" id="GoPack" class="menu-plaque menu-plaque--pack">
-                <span class="menu-pack-float" aria-hidden="true">
-                    <svg viewBox="0 0 56 68">
-                        <rect x="7" y="6" width="42" height="56" rx="5" fill="#f7cfb0" stroke="#4d2c22" stroke-width="2.6"/>
-                        <path d="M7 14h42M7 54h42" stroke="#c8835b" stroke-width="2.4"/>
-                        <rect x="13" y="20" width="30" height="28" rx="3" fill="#ffe5cc" opacity="0.65"/>
-                        <path d="M21 36 C25 28, 33 28, 37 34 C33 40, 25 40, 21 36 Z" fill="#e07a52" opacity="0.85"/>
-                        <circle cx="33" cy="33" r="1.6" fill="#4d2c22"/>
-                        <text x="28" y="28" text-anchor="middle" font-size="11" font-weight="900" fill="#c2522d">!</text>
-                    </svg>
-                </span>
-                <span class="menu-plaque-texts">
-                    <span class="menu-plaque-title">パック開封</span>
-                    <span class="menu-plaque-sub">OPEN PACKS</span>
-                </span>
-            </button>
-
-            <button type="button" id="GoRhythmSelect" class="menu-plaque menu-plaque--rhythm">
-                <span class="menu-plaque-icon menu-plaque-icon--rod" aria-hidden="true">
-                    <svg viewBox="0 0 64 64">
-                        <path
-                            d="M11 54 C19 36, 30 21, 50 11"
-                            fill="none"
-                            stroke="#f3dfb7"
-                            stroke-width="3.4"
-                            stroke-linecap="round"
-                        />
-                        <circle cx="20" cy="44" r="4.5" fill="none" stroke="#f3dfb7" stroke-width="2.4"/>
-                        <path d="M50 11 L47 36" fill="none" stroke="#f3dfb7" stroke-width="2" stroke-dasharray="3 2"/>
-                        <path
-                            d="M47 34 L47 46 C47 50, 40 53, 37 50 C34 47, 37 42, 43 43 L43 26 L56 22 L56 38 C56 42, 49 45, 47 42"
-                            fill="none"
-                            stroke="#f3dfb7"
-                            stroke-width="2.8"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                        />
-                        <ellipse cx="41" cy="48" rx="4.5" ry="3.4" fill="#f3dfb7"/>
-                        <ellipse cx="52" cy="40" rx="4.2" ry="3.2" fill="#f3dfb7"/>
-                    </svg>
-                </span>
-                <span class="menu-plaque-texts">
-                    <span class="menu-plaque-title">釣り (音ゲー)</span>
-                    <span class="menu-plaque-sub">PLAY RHYTHM FISHING</span>
-                </span>
-            </button>
+            <p class="menu-hint">泳いでいる魚をタップすると詳細を表示・水中タップで波紋が広がります</p>
         </div>
     </div>
 
@@ -162,7 +163,10 @@
             aria-labelledby="menu-settings-title"
         >
             <header class="menu-modal-header">
-                <h2 id="menu-settings-title" class="menu-modal-title">設定</h2>
+                <div class="menu-modal-heading-group">
+                    <h2 id="menu-settings-title" class="menu-modal-title">設定</h2>
+                    <span class="menu-modal-sub">SETTINGS</span>
+                </div>
                 <button
                     type="button"
                     class="menu-modal-close"
@@ -274,7 +278,9 @@
             aria-labelledby="menu-info-title"
         >
             <header class="menu-modal-header">
-                <h2 id="menu-info-title" class="menu-modal-title" data-menu-info-title>図鑑</h2>
+                <div class="menu-modal-heading-group">
+                    <h2 id="menu-info-title" class="menu-modal-title" data-menu-info-title>図鑑</h2>
+                </div>
                 <button
                     type="button"
                     class="menu-modal-close"
