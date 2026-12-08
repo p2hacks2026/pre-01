@@ -1,5 +1,5 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { aquarium } from "../../Aquarium/Aquarium.ts";
+import { aquarium, MAX_WATER_QUALITY } from "../../Aquarium/Aquarium.ts";
 import { cards } from "../../cards/cards.ts";
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
@@ -10,11 +10,14 @@ import { getCoins } from "../../coin/coin.ts";
 import {
     addFishToAquarium,
     aquariumFishEvents,
+    AQUARIUM_TOOL_PRICES,
     evolveFish,
     getFishLevelUpCost,
     levelUpFish,
     removeFishFromAquarium,
+    useAquariumTool,
 } from "../../SaveDataManager/saveDataManager.ts";
+import type { AquariumTool } from "../../SaveDataManager/saveDataManager.ts";
 import { AquariumRenderer } from "./aquariumRenderer.ts";
 import html from "./index.html?raw";
 import "./style.css";
@@ -39,8 +42,16 @@ const addMessages = {
 const toolDescriptions = {
     feed: "飼育中の魚に餌を与えます。",
     filter: "水槽の水質を改善します。",
-    medicine: "飼育中の魚の病気を治療します。",
+    medicine: "飼育中の病気の魚をまとめて治療します。",
 };
+
+const toolFailureMessages = {
+    "no-sick-fish": "飼育中に病気の魚がいません。",
+    "water-already-clean": "水質はすでに上限です。",
+    "insufficient-coins": "コインが足りません。",
+};
+
+const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
 
 const levelUpMessages = {
     "not-owned": "この魚は所持していません",
@@ -58,6 +69,11 @@ export const aquariumScene: Scene = {
         const menu = container.querySelector<HTMLElement>("[data-aquarium-menu]")!;
         const fishPanel = container.querySelector<HTMLElement>("[data-aquarium-fish-panel]")!;
         const toolPanel = container.querySelector<HTMLElement>("[data-aquarium-tool-panel]")!;
+        const waterQuality = menu.querySelector<HTMLElement>("[data-aquarium-water-quality]")!;
+        const toolCoins = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-coins]")!;
+        const toolCost = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-cost]")!;
+        const toolStatus = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-status]")!;
+        const useTool = toolPanel.querySelector<HTMLButtonElement>("[data-aquarium-use-tool]")!;
         const count = container.querySelector<HTMLElement>("[data-aquarium-count]")!;
         const emptyTank = container.querySelector<HTMLElement>("[data-aquarium-empty-tank]")!;
         const emptyInventory = container.querySelector<HTMLElement>("[data-aquarium-empty-inventory]")!;
@@ -93,6 +109,16 @@ export const aquariumScene: Scene = {
         let selected: FishCard | undefined;
         let configIndex = -1;
         let menuTrigger: HTMLButtonElement | undefined;
+        let selectedTool: AquariumTool | undefined;
+
+        function formatWaterQuality(): string {
+            return `${waterQualityFormat.format(aquarium.waterQuality)} / ${MAX_WATER_QUALITY}`;
+        }
+
+        function updateCareDisplay(): void {
+            waterQuality.textContent = formatWaterQuality();
+            toolCoins.textContent = getCoins().toLocaleString("ja-JP");
+        }
 
         function showPanel(panel: HTMLElement): void {
             menu.hidden = panel !== menu;
@@ -247,17 +273,35 @@ export const aquariumScene: Scene = {
             menuTrigger = inventoryMenu;
             showPanel(fishPanel);
         }, { signal });
-        for (const [tool, description] of Object.entries(toolDescriptions)) {
+        aquariumFishEvents.addEventListener("care-updated", updateCareDisplay, { signal });
+        for (const tool of ["feed", "filter", "medicine"] as const) {
             const button = menu.querySelector<HTMLButtonElement>(`[data-aquarium-tool="${tool}"]`)!;
             button.addEventListener("click", () => {
                 menuTrigger = button;
+                selectedTool = tool === "feed" ? undefined : tool;
                 toolPanel.querySelector("[data-aquarium-tool-title]")!.textContent = button.textContent?.trim() ?? "";
-                toolPanel.querySelector("[data-aquarium-tool-description]")!.textContent = description;
-                const coins = getCoins();
-                toolPanel.querySelector("[data-aquarium-tool-coins]")!.textContent = coins.toLocaleString("ja-JP");
+                toolPanel.querySelector("[data-aquarium-tool-description]")!.textContent = toolDescriptions[tool];
+                toolCost.textContent = selectedTool === undefined
+                    ? "未設定"
+                    : AQUARIUM_TOOL_PRICES[selectedTool].toLocaleString("ja-JP");
+                toolStatus.textContent = selectedTool === undefined ? "価格と効果が決まり次第、使用できます。" : "";
+                useTool.disabled = selectedTool === undefined;
+                updateCareDisplay();
                 showPanel(toolPanel);
             }, { signal });
         }
+        useTool.addEventListener("click", () => {
+            if (selectedTool === undefined) return;
+
+            const result = useAquariumTool(selectedTool);
+            if (result === "used") {
+                toolStatus.textContent = selectedTool === "medicine"
+                    ? "病気の魚を治療しました。"
+                    : `水質が ${formatWaterQuality()} に改善しました。`;
+            } else {
+                toolStatus.textContent = toolFailureMessages[result];
+            }
+        }, { signal });
         for (const panelBack of container.querySelectorAll("[data-aquarium-panel-back]")) {
             panelBack.addEventListener("click", () => showPanel(menu), { signal });
         }
@@ -287,6 +331,7 @@ export const aquariumScene: Scene = {
             if (!card) return;
 
             const result = levelUpFish(card.id);
+            updateCareDisplay();
             openConfig(card.fish, configIndex);
             if (result === "leveled-up") {
                 updateFishCard(card);
@@ -315,6 +360,7 @@ export const aquariumScene: Scene = {
 
         updateControls();
         updateTank();
+        updateCareDisplay();
     },
 
     exit(): void {

@@ -1,5 +1,6 @@
 import { PACK_IDS, PACK_RARITIES } from "../SaveData/rewards.ts";
 import type { PackCounts, RewardState } from "../SaveData/rewards.ts";
+import { MAX_WATER_QUALITY } from "../Aquarium/Aquarium.ts";
 
 const STORAGE_KEY = "game_rewards_v1";
 const LEGACY_STORAGE_KEY = "rhythmFishing_rewards_v1";
@@ -32,6 +33,10 @@ export function loadRewardState(): RewardState {
         const saved = JSON.parse(raw) as StoredRewards | null;
         state.totalCoins = readCount(saved?.totalCoins);
         state.aquariumUpdatedAt = readOptionalCount(saved?.aquariumUpdatedAt);
+        const waterQuality = saved?.aquariumWaterQuality;
+        if (typeof waterQuality === "number" && waterQuality >= 0 && waterQuality <= MAX_WATER_QUALITY) {
+            state.aquariumWaterQuality = waterQuality;
+        }
         if (Array.isArray(saved?.fishProgress)) {
             state.fishProgress = saved.fishProgress.flatMap((fish) =>
                 typeof fish?.packId === "string" && typeof fish?.fishId === "string"

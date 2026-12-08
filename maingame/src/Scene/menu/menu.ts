@@ -118,6 +118,7 @@ function resetAllSaveData(): void {
     for (const id of aquarium.getFishIds()) {
         removeFishFromAquarium(id);
     }
+    aquarium.restoreWaterQuality();
 
     for (const pack of Object.values(cards)) {
         for (const fish of Object.values(pack ?? {})) {
@@ -408,6 +409,13 @@ export const menuScene: Scene = {
                 pill.className = value < 0 ? "menu-buff-pill menu-buff-pill--negative" : "menu-buff-pill";
                 const formatted = Math.round(value * 100) / 100;
                 pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${formatted >= 0 ? `+${formatted}` : formatted}`;
+                buffPills.append(pill);
+            }
+            if (activeBuffs.sicknessProbabilityMultiplier < 1) {
+                const pill = document.createElement("span");
+                pill.className = "menu-buff-pill menu-buff-pill--negative";
+                const penalty = Math.round((1 - activeBuffs.sicknessProbabilityMultiplier) * 100);
+                pill.textContent = `病気による確率低下 −${penalty}%`;
                 buffPills.append(pill);
             }
             if (buffPills.childElementCount > 0) {

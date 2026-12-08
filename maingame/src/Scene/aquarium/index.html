@@ -32,7 +32,7 @@
         </div>
         <dl class="aquarium__water-quality">
             <dt>水質</dt>
-            <dd>未計測</dd>
+            <dd data-aquarium-water-quality></dd>
         </dl>
     </section>
 
@@ -59,12 +59,12 @@
             <p data-aquarium-tool-description></p>
             <dl>
                 <div><dt>所持コイン</dt><dd data-aquarium-tool-coins></dd></div>
-                <div><dt>使用コスト</dt><dd>未設定</dd></div>
+                <div><dt>使用コスト</dt><dd data-aquarium-tool-cost></dd></div>
             </dl>
         </div>
         <footer class="aquarium__tool-controls">
-            <p>価格と効果が決まり次第、使用できます。</p>
-            <button type="button" disabled>使用する</button>
+            <p role="status" data-aquarium-tool-status></p>
+            <button type="button" data-aquarium-use-tool disabled>使用する</button>
         </footer>
     </section>
 

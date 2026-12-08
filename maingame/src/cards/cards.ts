@@ -30,3 +30,16 @@ export const cards:Cards = {
     pack05:{
     },
 }
+
+export const DEBUG_SICK_FISH_ID = { packId: "debug", fishId: "sickFish" } as const;
+
+if (import.meta.env.DEV) {
+    cards[DEBUG_SICK_FISH_ID.packId] = {
+        [DEBUG_SICK_FISH_ID.fishId]: new Fish("病気テスト魚", "C", "river", [
+            { type: "coinChance", baseValue: 0.1, levelBonus: 0 },
+            { type: "packChance", baseValue: 0.1, levelBonus: 0 },
+            { type: "rarePackChance", baseValue: 0.1, levelBonus: 0 },
+            { type: "missCancel", baseValue: 0.1, levelBonus: 0 },
+        ], { maxHp: 100, maxHunger: 10080 }),
+    };
+}

@@ -24,4 +24,5 @@ export interface RewardState {
     fishProgress?: FishProgress[];
     aquariumFishIds?: FishId[];
     aquariumUpdatedAt?: number;
+    aquariumWaterQuality?: number;
 }
