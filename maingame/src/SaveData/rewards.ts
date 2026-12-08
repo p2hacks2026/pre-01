@@ -13,6 +13,7 @@ export interface FishProgress extends FishId {
     maxHunger?: number;
     hp?: number;
     hunger?: number;
+    isSick?: boolean;
     playCount?: number;
     isEvolved?: boolean;
 }
