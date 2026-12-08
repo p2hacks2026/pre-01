@@ -2,9 +2,11 @@
 .rf-card {
     position: relative;
     aspect-ratio: 2 / 3;
+    container-type: inline-size;
     border-radius: 10px;
     overflow: hidden;
     flex-shrink: 0;
+    font-family: system-ui, sans-serif;
 }
 
 .rf-card-frame {
@@ -17,25 +19,24 @@
 
 .rf-card-hab-circle {
     position: absolute;
-    top: 4.5%;
-    left: 6%;
-    width: 18%;
-    aspect-ratio: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: clamp(8px, 0.9vw, 11px);
+    top: 10.2%;
+    left: 15.3%;
+    transform: translate(-50%, -50%);
+    font-size: 10cqw;
+    line-height: 1;
     font-weight: 900;
     color: #fde047;
 }
 
 .rf-card-top-label {
     position: absolute;
-    top: 5.5%;
-    left: 26%;
-    right: 26%;
+    top: 10.2%;
+    left: 28%;
+    right: 28%;
+    transform: translateY(-50%);
     text-align: center;
-    font-size: clamp(7px, 0.78vw, 9px);
+    font-size: 7cqw;
+    line-height: 1;
     font-weight: 800;
     color: #e0f2fe;
     white-space: nowrap;
@@ -62,11 +63,13 @@
 
 .rf-card-name {
     position: absolute;
-    left: 16%;
-    right: 16%;
-    top: 59.5%;
+    left: 23%;
+    right: 23%;
+    top: 61.6%;
+    transform: translateY(-50%);
     text-align: center;
-    font-size: clamp(8px, 0.85vw, 10px);
+    font-size: 6cqw;
+    line-height: 1;
     font-weight: 900;
     color: #ffffff;
     white-space: nowrap;
@@ -76,11 +79,11 @@
 
 .rf-card-effect {
     position: absolute;
-    left: 14%;
-    right: 14%;
-    top: 69.5%;
-    bottom: 12%;
-    font-size: clamp(6.5px, 0.7vw, 8.5px);
+    left: 17%;
+    right: 17%;
+    top: 71%;
+    bottom: 17%;
+    font-size: 7cqw;
     line-height: 1.25;
     color: #e2e8f0;
     overflow: hidden;
@@ -88,11 +91,13 @@
 
 .rf-card-bottom-hab {
     position: absolute;
-    left: 28%;
-    right: 28%;
-    bottom: 2.5%;
+    left: 35%;
+    right: 35%;
+    top: 94.1%;
+    transform: translateY(-50%);
     text-align: center;
-    font-size: clamp(6.5px, 0.68vw, 8px);
+    font-size: 6cqw;
+    line-height: 1;
     font-weight: 800;
     color: #bae6fd;
 }
