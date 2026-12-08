@@ -7,7 +7,13 @@ import { SuperFish } from "../../fishData/class/superFish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import { getCoins } from "../../coin/coin.ts";
-import { evolveFish, getFishLevelUpCost, levelUpFish } from "../../SaveDataManager/saveDataManager.ts";
+import {
+    addFishToAquarium,
+    evolveFish,
+    getFishLevelUpCost,
+    levelUpFish,
+    removeFishFromAquarium,
+} from "../../SaveDataManager/saveDataManager.ts";
 import { AquariumRenderer } from "./aquariumRenderer.ts";
 import html from "./index.html?raw";
 import "./style.css";
@@ -277,10 +283,10 @@ export const aquariumScene: Scene = {
             const { id } = selected;
             let animateEntry = false;
             if (aquarium.has(id)) {
-                aquarium.remove(id);
+                removeFishFromAquarium(id);
                 status.textContent = "水槽から取り出しました";
             } else {
-                const result = aquarium.add(id);
+                const result = addFishToAquarium(id);
                 status.textContent = addMessages[result];
                 animateEntry = result === "added";
             }

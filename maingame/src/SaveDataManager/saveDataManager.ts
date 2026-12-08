@@ -1,3 +1,4 @@
+import { aquarium } from "../Aquarium/Aquarium.ts";
 import { addCoins, consumeCoins, getCoins, setCoins } from "../coin/coin.ts";
 import { cards } from "../cards/cards.ts";
 import { acquireFish, getCards } from "../cards/getCard.ts";
@@ -30,10 +31,13 @@ export function initSaveData(): void {
             fish.restoreEvolution(isEvolved);
         }
     }
+    for (const id of saved.aquariumFishIds ?? []) {
+        aquarium.add(id);
+    }
     initialized = true;
 }
 
-/** Persists the current coin balance, unopened pack inventory and fish progress. */
+/** Persists the current coin balance, unopened pack inventory, fish progress and aquarium. */
 export function saveRewards(): void {
     initSaveData();
     const fishProgress = Object.entries(cards).flatMap(([packId, pack]) =>
@@ -45,7 +49,26 @@ export function saveRewards(): void {
                 playCount: fish instanceof SuperFish ? fish.playCount : undefined,
                 isEvolved: fish instanceof SuperFish ? fish.isEvolved : undefined,
             }] : []));
-    saveRewardState({ totalCoins: getCoins(), packsByPackId, fishProgress });
+    saveRewardState({
+        totalCoins: getCoins(),
+        packsByPackId,
+        fishProgress,
+        aquariumFishIds: aquarium.getFishIds(),
+    });
+}
+
+export function addFishToAquarium(id: FishId): ReturnType<typeof aquarium.add> {
+    initSaveData();
+    const result = aquarium.add(id);
+    if (result === "added") saveRewards();
+    return result;
+}
+
+export function removeFishFromAquarium(id: FishId): boolean {
+    initSaveData();
+    if (!aquarium.remove(id)) return false;
+    saveRewards();
+    return true;
 }
 
 export function spendCoins(amount: number): boolean {
