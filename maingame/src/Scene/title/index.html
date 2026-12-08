@@ -1,2 +1,99 @@
-<span>titleScene</span>
-<input type="button" id="GoMenu" value="GoMenu">
+<div class="title-scene" id="title-viewport">
+  <!-- Live Underwater 60fps Canvas -->
+  <canvas id="scene-canvas" class="title-canvas"></canvas>
+
+  <!-- Soft Atmospheric Readability Gradient -->
+  <div class="title-vignette"></div>
+
+  <!-- Minimalist Title Screen Overlay -->
+  <div id="title-ui" class="title-ui">
+    <!-- Top Row: Title Logo (Left) + Habitat Badge & Preview Controls (Right) -->
+    <div class="title-top">
+      <div class="title-brand">
+        <!-- Subtle musical note + subtitle -->
+        <div class="title-subtitle">
+          <svg class="title-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M9 17V6l10-2v11" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="6.5" cy="17.5" r="2.5" fill="currentColor" stroke="none" />
+            <circle cx="16.5" cy="15.5" r="2.5" fill="currentColor" stroke="none" />
+          </svg>
+          <span>水音と光の箱庭</span>
+        </div>
+
+        <!-- Main Title Typography -->
+        <h1 class="title-logo">AQUA NOTE</h1>
+
+        <!-- Delicate staff-like light line -->
+        <div class="title-staff">
+          <span class="title-staff-line"></span>
+          <span class="title-staff-dot"></span>
+        </div>
+      </div>
+
+      <!-- Top-Right: Habitat Indicator, BGM/SFX Toggles, Stage, Fish & BGM Mood Switchers -->
+      <div class="title-controls">
+        <div class="title-status-row">
+          <div class="title-badge">
+            <span class="title-badge-dot"></span>
+            <span id="stage-badge">穏やかな外海</span>
+          </div>
+
+          <button id="btn-bgm" type="button" class="title-audio-btn" aria-pressed="true">
+            <span id="dot-bgm" class="title-audio-dot is-on"></span>
+            <span id="label-bgm">BGM ON</span>
+          </button>
+
+          <button id="btn-sfx" type="button" class="title-audio-btn" aria-pressed="true">
+            <span id="dot-sfx" class="title-audio-dot is-on"></span>
+            <span id="label-sfx">効果音 ON</span>
+          </button>
+        </div>
+
+        <div class="title-switchers">
+          <div class="title-pill-group" role="group" aria-label="舞台選択">
+            <span class="title-pill-label">舞台</span>
+            <button type="button" data-stage="ocean" class="title-pill-btn stage-btn is-active">海</button>
+            <button type="button" data-stage="deep" class="title-pill-btn stage-btn">深海</button>
+            <button type="button" data-stage="river" class="title-pill-btn stage-btn">川</button>
+            <button type="button" data-stage="tank" class="title-pill-btn stage-btn">水槽</button>
+          </div>
+
+          <div class="title-pill-group" role="group" aria-label="魚種選択">
+            <span class="title-pill-label">魚案</span>
+            <button type="button" data-fish="betta" class="title-pill-btn fish-btn is-active">ヒレ優美</button>
+            <button type="button" data-fish="lumi" class="title-pill-btn fish-btn">発光魚</button>
+            <button type="button" data-fish="school" class="title-pill-btn fish-btn">小魚の群れ</button>
+            <button type="button" data-fish="manta" class="title-pill-btn fish-btn">マンタ</button>
+          </div>
+
+          <div class="title-pill-group" role="group" aria-label="BGM曲調選択">
+            <span class="title-pill-label">曲調</span>
+            <button type="button" data-bgm="dreamy" class="title-pill-btn bgm-btn is-active">幻想的</button>
+            <button type="button" data-bgm="tropical" class="title-pill-btn bgm-btn">トロピカル</button>
+            <button type="button" data-bgm="crescendo" class="title-pill-btn bgm-btn">展開あり</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-Center: Pure Rhythm-Game TAP TO START with Pulsing Note Ring -->
+    <div class="title-bottom">
+      <button id="btn-start" type="button" class="title-start-btn">
+        <span class="tap-ring" aria-hidden="true"></span>
+        <span class="tap-ring-delay" aria-hidden="true"></span>
+        <span class="title-start-pill">
+          <span class="title-start-dot" aria-hidden="true"></span>
+          <span class="breathe-text title-start-label">TAP TO START</span>
+          <span class="title-start-dot" aria-hidden="true"></span>
+        </span>
+      </button>
+
+      <p class="title-hint">
+        水中をタップすると音の波紋が広がり、魚が寄ってきます
+      </p>
+    </div>
+  </div>
+
+  <!-- Start Transition Veil -->
+  <div id="started-overlay" class="title-started-overlay" aria-hidden="true"></div>
+</div>
