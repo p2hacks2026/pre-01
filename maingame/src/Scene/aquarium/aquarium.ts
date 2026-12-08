@@ -19,6 +19,7 @@ import {
     useAquariumTool,
 } from "../../SaveDataManager/saveDataManager.ts";
 import type { AquariumTool } from "../../SaveDataManager/saveDataManager.ts";
+import { createAmbientBackdrop } from "../ambientBackdrop.ts";
 import { AquariumRenderer } from "./aquariumRenderer.ts";
 import html from "./index.html?raw";
 import "./style.css";
@@ -28,7 +29,6 @@ interface FishCard {
     fish: Fish;
     row: HTMLElement;
     button: HTMLButtonElement;
-    placement: HTMLElement;
     preview: HTMLElement;
 }
 
@@ -71,15 +71,20 @@ export const aquariumScene: Scene = {
         const menu = container.querySelector<HTMLElement>("[data-aquarium-menu]")!;
         const fishPanel = container.querySelector<HTMLElement>("[data-aquarium-fish-panel]")!;
         const toolPanel = container.querySelector<HTMLElement>("[data-aquarium-tool-panel]")!;
-        const waterQuality = menu.querySelector<HTMLElement>("[data-aquarium-water-quality]")!;
+        const waterQuality = container.querySelector<HTMLElement>("[data-aquarium-water-quality]")!;
         const toolCoins = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-coins]")!;
         const toolCost = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-cost]")!;
         const toolStatus = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-status]")!;
         const useTool = toolPanel.querySelector<HTMLButtonElement>("[data-aquarium-use-tool]")!;
         const count = container.querySelector<HTMLElement>("[data-aquarium-count]")!;
         const emptyTank = container.querySelector<HTMLElement>("[data-aquarium-empty-tank]")!;
-        const emptyInventory = container.querySelector<HTMLElement>("[data-aquarium-empty-inventory]")!;
-        const inventory = container.querySelector<HTMLElement>("[data-aquarium-inventory]")!;
+        const inventory = fishPanel.querySelector<HTMLElement>("[data-aquarium-inventory]")!;
+        const keptFilter = fishPanel.querySelector<HTMLButtonElement>("#aquarium-kept-filter")!;
+        const storedFilter = fishPanel.querySelector<HTMLButtonElement>("#aquarium-stored-filter")!;
+        const keptGroup = inventory.querySelector<HTMLElement>("#aquarium-kept-group")!;
+        const storedGroup = inventory.querySelector<HTMLElement>("#aquarium-stored-group")!;
+        const keptFish = keptGroup.querySelector("ul")!;
+        const storedFish = storedGroup.querySelector("ul")!;
         const template = container.querySelector<HTMLTemplateElement>("[data-aquarium-card]")!;
         const action = container.querySelector<HTMLButtonElement>("[data-aquarium-action]")!;
         const details = container.querySelector<HTMLButtonElement>("[data-aquarium-details]")!;
@@ -101,19 +106,23 @@ export const aquariumScene: Scene = {
         const configCard = config.querySelector<HTMLElement>("[data-config-card]")!;
         const configNavigation = config.querySelector<HTMLElement>(".aquarium__config-navigation")!;
         const configPosition = config.querySelector<HTMLElement>("[data-config-position]")!;
+        const configPlacement = config.querySelector<HTMLElement>("[data-config-placement]")!;
         const previousFish = config.querySelector<HTMLButtonElement>("[data-config-previous]")!;
         const nextFish = config.querySelector<HTMLButtonElement>("[data-config-next]")!;
         const status = container.querySelector<HTMLElement>("[data-aquarium-status]")!;
         const canvas = container.querySelector<HTMLCanvasElement>("[data-aquarium-canvas]")!;
+        const ambientCanvas = container.querySelector<HTMLCanvasElement>("[data-aquarium-ambient]")!;
 
         const events = new AbortController();
         const { signal } = events;
+        const ambientBackdrop = createAmbientBackdrop(ambientCanvas);
         const context = canvas.getContext("2d");
         const renderer = context ? new AquariumRenderer(context) : undefined;
         dispose = () => {
             events.abort();
             config.close();
             renderer?.stop();
+            ambientBackdrop?.stop();
         };
 
         const fishCards: FishCard[] = [];
@@ -181,12 +190,24 @@ export const aquariumScene: Scene = {
             }
         }
 
+        function getConfigFishGroup(isPlaced: boolean): FishCard[] {
+            return fishCards.filter((card) => aquarium.has(card.id) === isPlaced);
+        }
+
         function openConfig(fish: Fish, index = fishCards.findIndex((card) => card.fish === fish)): void {
             const switchedFish = !config.open || configIndex !== index;
             configIndex = index;
-            const canBrowse = index >= 0 && fishCards.length > 1;
+            const card = fishCards[index];
+            const isPlaced = card ? aquarium.has(card.id) : aquarium.getFish().includes(fish);
+            const groupLabel = isPlaced ? "飼育中" : "未飼育";
+            const group = getConfigFishGroup(isPlaced);
+            const position = card ? group.indexOf(card) : -1;
+            const canBrowse = position >= 0 && group.length > 1;
+            configPlacement.textContent = groupLabel;
+            configPlacement.classList.toggle("aquarium__config-positive", isPlaced);
             configNavigation.hidden = !canBrowse;
-            configPosition.textContent = canBrowse ? `${index + 1} / ${fishCards.length}` : "";
+            configNavigation.setAttribute("aria-label", `${groupLabel}の魚の切り替え`);
+            configPosition.textContent = canBrowse ? `${position + 1} / ${group.length}` : "";
 
             const rarity = fish.currentRarity;
             const level = `Lv.${fish.level}`;
@@ -196,7 +217,6 @@ export const aquariumScene: Scene = {
             config.querySelector("[data-config-rarity]")!.textContent = rarity;
             config.querySelector("[data-config-habitat]")!.textContent = HABITAT_LABELS[fish.habitat];
             configCard.innerHTML = renderFishCardHtml(fish);
-            const card = fishCards[index];
             const coins = getCoins();
             const cost = card ? getFishLevelUpCost(card.id) : undefined;
             config.querySelector("[data-config-coins]")!.textContent = coins.toLocaleString("ja-JP");
@@ -205,10 +225,6 @@ export const aquariumScene: Scene = {
                 : `必要コイン ${cost.toLocaleString("ja-JP")}`;
             levelUp.disabled = cost === undefined || coins < cost;
             levelUpStatus.textContent = cost !== undefined && coins < cost ? levelUpMessages["insufficient-coins"] : "";
-            const isPlaced = card ? aquarium.has(card.id) : aquarium.getFish().includes(fish);
-            const placement = config.querySelector<HTMLElement>("[data-config-placement]")!;
-            placement.textContent = isPlaced ? "飼育中" : "飼育していません";
-            placement.classList.toggle("aquarium__config-positive", isPlaced);
             const evolutionRow = config.querySelector<HTMLElement>("[data-config-evolution-row]")!;
             evolutionRow.hidden = !(fish instanceof SuperFish);
             if (fish instanceof SuperFish) {
@@ -241,17 +257,24 @@ export const aquariumScene: Scene = {
         }
 
         function browseFish(offset: -1 | 1): void {
-            const count = fishCards.length;
-            if (configIndex < 0 || count < 2) return;
+            const card = fishCards[configIndex];
+            if (!card) return;
 
-            const index = (configIndex + offset + count) % count;
-            openConfig(fishCards[index].fish, index);
+            const group = getConfigFishGroup(aquarium.has(card.id));
+            if (group.length < 2) return;
+
+            const next = group[(group.indexOf(card) + offset + group.length) % group.length];
+            openConfig(next.fish);
         }
 
         function updateControls(): void {
-            for (const card of fishCards) {
+            for (const [index, card] of fishCards.entries()) {
                 card.button.setAttribute("aria-pressed", String(selected === card));
-                card.placement.hidden = !aquarium.has(card.id);
+                const list = aquarium.has(card.id) ? keptFish : storedFish;
+                if (card.row.parentElement === list) continue;
+
+                const nextCard = fishCards.find((next, nextIndex) => nextIndex > index && next.row.parentElement === list);
+                list.insertBefore(card.row, nextCard?.row ?? null);
             }
             const isPlaced = selected !== undefined && aquarium.has(selected.id);
             action.textContent = isPlaced ? "水槽から取り出す" : "水槽に入れる";
@@ -263,6 +286,19 @@ export const aquariumScene: Scene = {
             count.textContent = `${aquarium.count} / ${aquarium.capacity}`;
             emptyTank.hidden = aquarium.count > 0;
             renderer?.setFish(aquarium.getFish(), animateEntry);
+        }
+
+        function showFishGroup(showKept: boolean): void {
+            if (showKept === !keptGroup.hidden) return;
+
+            keptGroup.hidden = !showKept;
+            storedGroup.hidden = showKept;
+            keptFilter.setAttribute("aria-pressed", String(showKept));
+            storedFilter.setAttribute("aria-pressed", String(!showKept));
+            inventory.scrollTop = 0;
+            selected = undefined;
+            status.textContent = "";
+            updateControls();
         }
 
         function updateFishCard({ button, fish, preview }: FishCard): void {
@@ -278,9 +314,8 @@ export const aquariumScene: Scene = {
 
                 const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
                 const button = row.querySelector("button")!;
-                const placement = button.querySelector<HTMLElement>("[data-fish-placement]")!;
                 const preview = row.querySelector<HTMLElement>("[data-fish-preview]")!;
-                const card: FishCard = { id: { packId, fishId }, fish, row, button, placement, preview };
+                const card: FishCard = { id: { packId, fishId }, fish, row, button, preview };
                 updateFishCard(card);
 
                 button.addEventListener("click", () => {
@@ -289,12 +324,11 @@ export const aquariumScene: Scene = {
                     updateControls();
                 }, { signal });
                 fishCards.push(card);
-                inventory.append(row);
             }
         }
 
-        emptyInventory.hidden = fishCards.length > 0;
         aquariumFishEvents.addEventListener("fish-died", () => {
+            renderer?.animateDeaths();
             const openCard = fishCards[configIndex];
             for (let index = fishCards.length - 1; index >= 0; index--) {
                 const card = fishCards[index];
@@ -307,7 +341,6 @@ export const aquariumScene: Scene = {
                 if (openCard?.fish.isOwned) openConfig(openCard.fish);
                 else config.close();
             }
-            emptyInventory.hidden = fishCards.length > 0;
             updateControls();
             updateTank();
         }, { signal });
@@ -317,6 +350,8 @@ export const aquariumScene: Scene = {
             menuTrigger = inventoryMenu;
             showPanel(fishPanel);
         }, { signal });
+        keptFilter.addEventListener("click", () => showFishGroup(true), { signal });
+        storedFilter.addEventListener("click", () => showFishGroup(false), { signal });
         aquariumFishEvents.addEventListener("care-updated", () => {
             updateCareDisplay();
             const card = fishCards[configIndex];
@@ -355,8 +390,16 @@ export const aquariumScene: Scene = {
         }
         canvas.addEventListener("click", (event) => {
             const bounds = canvas.getBoundingClientRect();
-            const fish = renderer?.getFishAt(event.clientX - bounds.left, event.clientY - bounds.top);
-            if (fish) openConfig(fish);
+            const x = event.clientX - bounds.left;
+            const y = event.clientY - bounds.top;
+            const fish = renderer?.getFishAt(x, y);
+            if (fish) {
+                openConfig(fish);
+                return;
+            }
+
+            ambientBackdrop?.addRipple(event.clientX, event.clientY);
+            renderer?.attractFish(x, y);
         }, { signal });
         details.addEventListener("click", () => {
             if (selected) openConfig(selected.fish);
@@ -409,15 +452,21 @@ export const aquariumScene: Scene = {
         action.addEventListener("click", () => {
             if (!selected) return;
 
-            const { id } = selected;
+            const { fish, id } = selected;
             let animateEntry = false;
             if (aquarium.has(id)) {
-                removeFishFromAquarium(id);
-                status.textContent = "水槽から取り出しました";
+                if (removeFishFromAquarium(id)) {
+                    renderer?.startExit(fish);
+                    status.textContent = "水槽から取り出しました";
+                }
             } else {
                 const result = addFishToAquarium(id);
                 status.textContent = addMessages[result];
                 animateEntry = result === "added";
+            }
+            if (aquarium.has(id) !== !keptGroup.hidden) {
+                selected = undefined;
+                (keptGroup.hidden ? storedFilter : keptFilter).focus();
             }
             updateControls();
             updateTank(animateEntry);
