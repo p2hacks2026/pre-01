@@ -3,17 +3,18 @@ import type { Fish } from "../fishData/class/fish.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../fishData/fishLabels.ts";
 import type { Rarity } from "../fishData/type/rarity.ts";
 import type { HabitatType } from "../fishData/type/habitType.ts";
-import cardCUrl from "./frames/card_C.jpg";
-import cardRUrl from "./frames/card_R.jpg";
-import cardSRUrl from "./frames/card_SR.jpg";
-import cardExRUrl from "./frames/card_exR.jpg";
+import cardCUrl from "../image/cards_frame/card_C.jpg";
+import cardRUrl from "../image/cards_frame/card_R.jpg";
+import cardSRUrl from "../image/cards_frame/card_SR.jpg";
+import cardQuestionRUrl from "../image/cards_frame/card_questionR.jpg";
+import cardExclamationRUrl from "../image/cards_frame/card_exclamationR.jpg";
 
 export const CARD_FRAME_URLS: Record<Rarity, string> = {
     C: cardCUrl,
     R: cardRUrl,
     SR: cardSRUrl,
-    "?R": cardExRUrl,
-    "!R": cardExRUrl,
+    "?R": cardQuestionRUrl,
+    "!R": cardExclamationRUrl,
 };
 
 export function getHabitatIcon(habitat: HabitatType): string {
