@@ -1,0 +1,382 @@
+@keyframes titleGentleBreathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes titleRingPulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.title-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #041c32;
+  color: #f8fafc;
+  color-scheme: dark;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  container-type: inline-size;
+}
+
+.title-scene *,
+.title-scene *::before,
+.title-scene *::after {
+  box-sizing: border-box;
+}
+
+.title-scene .title-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.title-scene .title-vignette {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 62% 30%, rgba(255, 255, 255, 0) 32%, rgba(2, 14, 28, 0.42) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0) 30%, rgba(2, 12, 26, 0.46) 100%);
+}
+
+.title-scene .title-ui {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(14px, 3.2cqw, 36px);
+  transition: opacity 700ms ease, transform 700ms ease;
+}
+
+.title-scene .title-ui.is-hidden {
+  opacity: 0;
+}
+
+.title-scene .title-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: clamp(8px, 2cqw, 24px);
+}
+
+.title-scene .title-brand {
+  max-width: 48%;
+}
+
+.title-scene .title-subtitle {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 0.75cqw, 10px);
+  font-size: clamp(10px, 1.3cqw, 14px);
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  color: rgba(254, 243, 199, 0.9);
+  text-shadow: 0 2px 10px rgba(2, 16, 32, 0.7);
+}
+
+.title-scene .title-note-icon {
+  width: clamp(13px, 1.7cqw, 18px);
+  height: clamp(13px, 1.7cqw, 18px);
+  flex-shrink: 0;
+}
+
+.title-scene .title-logo {
+  margin: clamp(4px, 0.7cqw, 8px) 0 0;
+  font-size: clamp(24px, 5cqw, 56px);
+  font-weight: 300;
+  letter-spacing: 0.22em;
+  line-height: 1;
+  color: #f8fafc;
+  text-shadow:
+    0 4px 24px rgba(2, 18, 36, 0.75),
+    0 0 26px rgba(125, 211, 252, 0.45);
+  white-space: nowrap;
+}
+
+.title-scene .title-staff {
+  margin-top: clamp(7px, 1.1cqw, 12px);
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 0.8cqw, 10px);
+}
+
+.title-scene .title-staff-line {
+  display: block;
+  height: 1px;
+  width: clamp(72px, 12cqw, 136px);
+  background: linear-gradient(90deg, rgba(253, 224, 71, 0.85), rgba(186, 230, 253, 0.45), transparent);
+}
+
+.title-scene .title-staff-dot {
+  display: inline-block;
+  width: clamp(5px, 0.65cqw, 7px);
+  height: clamp(5px, 0.65cqw, 7px);
+  border-radius: 9999px;
+  background: #fde68a;
+  box-shadow: 0 0 8px #fde68a;
+}
+
+/* Top-Right Controls */
+.title-scene .title-controls {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: clamp(5px, 0.75cqw, 8px);
+}
+
+.title-scene .title-status-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 0.7cqw, 8px);
+}
+
+.title-scene .title-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(5px, 0.6cqw, 7px);
+  padding: clamp(3px, 0.45cqw, 5px) clamp(8px, 1.1cqw, 12px);
+  border-radius: 9999px;
+  font-size: clamp(9px, 1.15cqw, 12px);
+  letter-spacing: 0.08em;
+  background: rgba(4, 18, 34, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(240, 249, 255, 0.9);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.title-scene .title-badge-dot {
+  display: inline-block;
+  width: clamp(5px, 0.6cqw, 6px);
+  height: clamp(5px, 0.6cqw, 6px);
+  border-radius: 9999px;
+  background: #7dd3fc;
+}
+
+.title-scene .title-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(4px, 0.55cqw, 6px);
+  padding: clamp(3px, 0.45cqw, 5px) clamp(8px, 1cqw, 11px);
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(4, 18, 34, 0.42);
+  color: rgba(240, 249, 255, 0.92);
+  font-size: clamp(9px, 1.15cqw, 12px);
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.title-scene .title-audio-btn:hover {
+  border-color: rgba(253, 230, 138, 0.65);
+  background: rgba(8, 28, 52, 0.56);
+}
+
+.title-scene .title-audio-btn:focus-visible,
+.title-scene .title-pill-btn:focus-visible {
+  outline: 2px solid #fde68a;
+  outline-offset: 2px;
+}
+
+.title-scene .title-audio-dot {
+  display: inline-block;
+  width: clamp(6px, 0.7cqw, 8px);
+  height: clamp(6px, 0.7cqw, 8px);
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.7);
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.title-scene .title-audio-dot.is-on {
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.75);
+}
+
+.title-scene .title-switchers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: clamp(4px, 0.55cqw, 6px);
+}
+
+.title-scene .title-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(4, 18, 34, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.title-scene .title-pill-label {
+  padding: 0 clamp(4px, 0.6cqw, 7px);
+  font-size: clamp(8px, 1.05cqw, 11px);
+  color: rgba(186, 230, 253, 0.72);
+  white-space: nowrap;
+}
+
+.title-scene .title-pill-btn {
+  padding: clamp(2px, 0.35cqw, 4px) clamp(6px, 0.8cqw, 9px);
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(224, 242, 254, 0.75);
+  font-size: clamp(9px, 1.1cqw, 12px);
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.title-scene .title-pill-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.title-scene .title-pill-btn.is-active {
+  background: rgba(253, 230, 138, 0.9);
+  color: #06182c;
+}
+
+/* Bottom TAP TO START */
+.title-scene .title-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: clamp(2px, 0.8cqw, 10px);
+}
+
+.title-scene .title-start-btn {
+  pointer-events: auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(6px, 1cqw, 11px) clamp(20px, 3cqw, 34px);
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 200ms ease;
+}
+
+.title-scene .title-start-btn:hover {
+  transform: scale(1.05);
+}
+
+.title-scene .title-start-btn:active {
+  transform: scale(0.95);
+}
+
+.title-scene .title-start-btn:focus {
+  outline: none;
+}
+
+.title-scene .title-start-btn:focus-visible .title-start-pill {
+  box-shadow: 0 0 0 2px #fde68a, 0 0 24px rgba(56, 189, 248, 0.45);
+}
+
+.title-scene .tap-ring,
+.title-scene .tap-ring-delay {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+}
+
+.title-scene .tap-ring {
+  border: 1.5px solid rgba(254, 240, 138, 0.65);
+  animation: titleRingPulse 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.title-scene .tap-ring-delay {
+  border: 1px solid rgba(186, 230, 253, 0.55);
+  animation: titleRingPulse 2.5s cubic-bezier(0.22, 1, 0.36, 1) 1.25s infinite;
+}
+
+.title-scene .title-start-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 1.1cqw, 12px);
+  padding: clamp(6px, 0.9cqw, 10px) clamp(18px, 2.6cqw, 28px);
+  border-radius: 9999px;
+  background: rgba(4, 20, 38, 0.36);
+  border: 1px solid rgba(254, 243, 199, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.25);
+}
+
+.title-scene .title-start-dot {
+  display: inline-block;
+  width: clamp(6px, 0.8cqw, 8px);
+  height: clamp(6px, 0.8cqw, 8px);
+  border-radius: 9999px;
+  background: #fde68a;
+  box-shadow: 0 0 10px #fde68a;
+}
+
+.title-scene .breathe-text {
+  animation: titleGentleBreathe 2.5s ease-in-out infinite;
+}
+
+.title-scene .title-start-label {
+  font-size: clamp(11px, 1.5cqw, 16px);
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  color: #fefce8;
+  text-shadow: 0 1px 10px rgba(2, 16, 32, 0.9);
+  white-space: nowrap;
+}
+
+.title-scene .title-hint {
+  margin: clamp(6px, 0.9cqw, 10px) 0 0;
+  font-size: clamp(9px, 1.2cqw, 13px);
+  letter-spacing: 0.08em;
+  color: rgba(224, 242, 254, 0.68);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+  text-align: center;
+}
+
+/* Transition Veil when moving to Menu */
+.title-scene .title-started-overlay {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(186, 230, 253, 0.26), rgba(3, 14, 28, 0.86) 72%);
+  transition: opacity 700ms ease;
+}
+
+.title-scene .title-started-overlay.is-visible {
+  opacity: 1;
+}
