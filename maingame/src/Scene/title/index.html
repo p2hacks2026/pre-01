@@ -7,73 +7,101 @@
 
   <!-- Minimalist Title Screen Overlay -->
   <div id="title-ui" class="title-ui">
-    <!-- Top Row: Title Logo (Left) + Habitat Badge & Preview Controls (Right) -->
+    <!-- Top Row: Title Logo (Left) -->
     <div class="title-top">
       <div class="title-brand">
-        <!-- Subtle musical note + subtitle -->
-        <div class="title-subtitle">
-          <svg class="title-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M9 17V6l10-2v11" stroke-linecap="round" stroke-linejoin="round" />
-            <circle cx="6.5" cy="17.5" r="2.5" fill="currentColor" stroke="none" />
-            <circle cx="16.5" cy="15.5" r="2.5" fill="currentColor" stroke="none" />
+        <!-- Crisp Legible Japanese Rhythm-Game Rf!sh SVG Logo -->
+        <h1 class="title-logo-heading">
+          <svg id="rfish-logo" class="title-logo-svg" viewBox="0 0 380 128" role="img" aria-label="Rf!sh">
+            <defs>
+              <linearGradient id="titlePearlGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="72%" stop-color="#f8fdff" />
+                <stop offset="100%" stop-color="#e0f2fe" />
+              </linearGradient>
+              <linearGradient id="titleGoldHeroGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="28%" stop-color="#fef08a" />
+                <stop offset="74%" stop-color="#fbbf24" />
+                <stop offset="100%" stop-color="#38bdf8" />
+              </linearGradient>
+              <linearGradient id="titleStaffGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0" />
+                <stop offset="14%" stop-color="#ffffff" stop-opacity="0.62" />
+                <stop offset="40%" stop-color="#fef08a" stop-opacity="0.88" />
+                <stop offset="82%" stop-color="#bae6fd" stop-opacity="0.54" />
+                <stop offset="100%" stop-color="#bae6fd" stop-opacity="0" />
+              </linearGradient>
+              <filter id="titleLogoShadow" x="-16%" y="-20%" width="132%" height="148%">
+                <feDropShadow dx="0" dy="1.5" stdDeviation="1.4" flood-color="#031a30" flood-opacity="0.52" />
+                <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#031e38" flood-opacity="0.48" />
+              </filter>
+              <radialGradient id="titleBangHalo" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fef08a" stop-opacity="0.42" />
+                <stop offset="55%" stop-color="#7dd3fc" stop-opacity="0.14" />
+                <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+
+            <g filter="url(#titleLogoShadow)">
+              <!-- Smooth Flowing Japanese Rhythm-Game Staff Waves -->
+              <path d="M 12 109 Q 104 105, 196 109 T 358 107" fill="none" stroke="url(#titleStaffGrad)" stroke-width="1.2" stroke-linecap="round" />
+              <path d="M 22 114 Q 112 110, 202 114 T 292 113" fill="none" stroke="url(#titleStaffGrad)" stroke-width="0.65" stroke-linecap="round" opacity="0.55" />
+
+              <!-- Subtle Pearl Note Markers on Staff Line -->
+              <circle cx="62" cy="107.2" r="2.2" fill="none" stroke="#bae6fd" stroke-width="0.95" opacity="0.78" />
+              <circle cx="144" cy="108.4" r="3.0" fill="#fef08a" opacity="0.92" />
+              <circle cx="232" cy="109.2" r="2.0" fill="none" stroke="#e0f2fe" stroke-width="0.9" opacity="0.70" />
+
+              <!-- Crisp Legible Slanted Japanese Game Typography: Rf ! sh -->
+              <g transform="translate(8, 0) skewX(-5)">
+                <!-- Soft Halo & Concentric Ripple under '!' -->
+                <circle cx="137" cy="87" r="24" fill="url(#titleBangHalo)" />
+                <ellipse cx="137" cy="90" rx="18" ry="5.5" fill="none" stroke="#fde68a" stroke-width="1.05" opacity="0.72" />
+                <ellipse cx="137" cy="90" rx="28" ry="9" fill="none" stroke="#bae6fd" stroke-width="0.75" opacity="0.44" />
+
+                <!-- Highly Legible Smooth Pearl-White Typography -->
+                <text x="120" y="92" text-anchor="end" fill="url(#titlePearlGrad)"
+                      font-family="'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', system-ui, sans-serif"
+                      font-size="86" font-weight="500" letter-spacing="2">Rf</text>
+                <text x="164" y="92" text-anchor="start" fill="url(#titlePearlGrad)"
+                      font-family="'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', system-ui, sans-serif"
+                      font-size="86" font-weight="500" letter-spacing="2">sh</text>
+
+                <!-- Centerpiece '!': Silky Luminous Japanese Eighth-Note + Glowing Pearl Droplet -->
+                <g class="title-bang-hero">
+                  <path d="M 140 16 C 144 16, 145 21, 144 27 L 139 70 C 138.6 73, 135.4 73, 135.2 70 L 136 24 C 136.4 18, 137.8 16, 140 16 Z" fill="url(#titleGoldHeroGrad)" />
+                  <path d="M 141 18 C 157 22, 168 34, 162 50 C 158 57, 152 60, 148 61 C 156 52, 158 40, 151 32 C 147 28, 143 26, 141 26 Z" fill="url(#titleGoldHeroGrad)" opacity="0.96" />
+                  <circle cx="137" cy="87" r="5.8" fill="url(#titleGoldHeroGrad)" />
+                  <circle cx="135.4" cy="85.3" r="1.9" fill="#ffffff" opacity="0.96" />
+
+                  <!-- Curved Japanese 4-Point Light Sparkles -->
+                  <path d="M 171 17 Q 172 22.5, 177.5 23.5 Q 172 24.5, 171 30 Q 170 24.5, 164.5 23.5 Q 170 22.5, 171 17 Z" fill="#fffef2" opacity="0.94" />
+                  <path d="M 124 75 Q 124.7 78.6, 128.2 79.2 Q 124.7 79.8, 124 83.4 Q 123.3 79.8, 119.8 79.2 Q 123.3 78.6, 124 75 Z" fill="#e0f7ff" opacity="0.82" />
+                </g>
+              </g>
+
+              <!-- Smooth Translucent Glass Fish Silhouette beside 'sh' -->
+              <g opacity="0.84">
+                <path d="M 342 73 C 330 62, 312 62, 299 73 C 312 84, 330 84, 342 73 Z" fill="#e0f7ff" fill-opacity="0.18" stroke="#f0f9ff" stroke-width="1.2" stroke-linejoin="round" />
+                <path d="M 299 73 C 291 65, 284 65, 287 73 C 284 81, 291 81, 299 73 Z" fill="#fef08a" fill-opacity="0.24" stroke="#bae6fd" stroke-width="1.05" stroke-linejoin="round" />
+                <circle cx="331" cy="71.8" r="1.4" fill="#ffffff" />
+                <!-- Smooth Rising Glass Bubbles -->
+                <circle cx="348" cy="64" r="2.1" fill="none" stroke="#bae6fd" stroke-width="0.95" />
+                <circle cx="354" cy="55" r="1.4" fill="#fef08a" opacity="0.86" />
+              </g>
+            </g>
           </svg>
-          <span>水音と光の箱庭</span>
-        </div>
-
-        <!-- Main Title Typography -->
-        <h1 class="title-logo">AQUA NOTE</h1>
-
-        <!-- Delicate staff-like light line -->
-        <div class="title-staff">
-          <span class="title-staff-line"></span>
-          <span class="title-staff-dot"></span>
-        </div>
+        </h1>
       </div>
 
-      <!-- Top-Right: Habitat Indicator, BGM/SFX Toggles, Stage, Fish & BGM Mood Switchers -->
-      <div class="title-controls">
-        <div class="title-status-row">
-          <div class="title-badge">
-            <span class="title-badge-dot"></span>
-            <span id="stage-badge">穏やかな外海</span>
-          </div>
-
-          <button id="btn-bgm" type="button" class="title-audio-btn" aria-pressed="true">
-            <span id="dot-bgm" class="title-audio-dot is-on"></span>
-            <span id="label-bgm">BGM ON</span>
-          </button>
-
-          <button id="btn-sfx" type="button" class="title-audio-btn" aria-pressed="true">
-            <span id="dot-sfx" class="title-audio-dot is-on"></span>
-            <span id="label-sfx">効果音 ON</span>
-          </button>
-        </div>
-
-        <div class="title-switchers">
-          <div class="title-pill-group" role="group" aria-label="舞台選択">
-            <span class="title-pill-label">舞台</span>
-            <button type="button" data-stage="ocean" class="title-pill-btn stage-btn is-active">海</button>
-            <button type="button" data-stage="deep" class="title-pill-btn stage-btn">深海</button>
-            <button type="button" data-stage="river" class="title-pill-btn stage-btn">川</button>
-            <button type="button" data-stage="tank" class="title-pill-btn stage-btn">水槽</button>
-          </div>
-
-          <div class="title-pill-group" role="group" aria-label="魚種選択">
-            <span class="title-pill-label">魚案</span>
-            <button type="button" data-fish="betta" class="title-pill-btn fish-btn is-active">ヒレ優美</button>
-            <button type="button" data-fish="lumi" class="title-pill-btn fish-btn">発光魚</button>
-            <button type="button" data-fish="school" class="title-pill-btn fish-btn">小魚の群れ</button>
-            <button type="button" data-fish="manta" class="title-pill-btn fish-btn">マンタ</button>
-          </div>
-
-          <div class="title-pill-group" role="group" aria-label="BGM曲調選択">
-            <span class="title-pill-label">曲調</span>
-            <button type="button" data-bgm="dreamy" class="title-pill-btn bgm-btn is-active">幻想的</button>
-            <button type="button" data-bgm="tropical" class="title-pill-btn bgm-btn">トロピカル</button>
-            <button type="button" data-bgm="crescendo" class="title-pill-btn bgm-btn">展開あり</button>
-          </div>
-        </div>
-      </div>
+      <!-- Top-Right: Settings Button -->
+      <button id="btn-settings" type="button" class="title-settings-btn" aria-haspopup="dialog" aria-controls="title-settings-modal" aria-label="設定を開く">
+        <svg class="title-settings-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.49.49 0 0 0 .49.42h3.84a.49.49 0 0 0 .49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.4A3.4 3.4 0 1 1 12 8.6a3.4 3.4 0 0 1 0 6.8Z" />
+        </svg>
+        <span>設定</span>
+      </button>
     </div>
 
     <!-- Bottom-Center: Pure Rhythm-Game TAP TO START with Pulsing Note Ring -->
@@ -87,10 +115,49 @@
           <span class="title-start-dot" aria-hidden="true"></span>
         </span>
       </button>
+    </div>
+  </div>
 
-      <p class="title-hint">
-        水中をタップすると音の波紋が広がり、魚が寄ってきます
-      </p>
+  <!-- Settings Modal -->
+  <div id="title-settings-modal" class="title-modal-backdrop" hidden>
+    <div class="title-modal" role="dialog" aria-modal="true" aria-labelledby="title-settings-heading">
+      <header class="title-modal-header">
+        <h2 id="title-settings-heading" class="title-modal-title">設定</h2>
+        <button id="btn-settings-close" type="button" class="title-modal-close" aria-label="設定を閉じる">✕</button>
+      </header>
+
+      <div class="title-modal-body">
+        <section class="title-setting-section" aria-labelledby="title-sound-heading">
+          <h3 id="title-sound-heading" class="title-setting-heading">サウンド</h3>
+          <div class="title-setting-toggle-row">
+            <button id="btn-bgm" type="button" class="title-setting-toggle" aria-pressed="true">
+              <span class="title-setting-toggle-name">BGM</span>
+              <span class="title-setting-toggle-state">
+                <span id="dot-bgm" class="title-audio-dot is-on" aria-hidden="true"></span>
+                <span id="label-bgm">ON</span>
+              </span>
+            </button>
+
+            <button id="btn-sfx" type="button" class="title-setting-toggle" aria-pressed="true">
+              <span class="title-setting-toggle-name">効果音</span>
+              <span class="title-setting-toggle-state">
+                <span id="dot-sfx" class="title-audio-dot is-on" aria-hidden="true"></span>
+                <span id="label-sfx">ON</span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <section class="title-setting-section" aria-labelledby="title-fish-heading">
+          <h3 id="title-fish-heading" class="title-setting-heading">タイトル画面の魚</h3>
+          <div class="title-fish-grid" role="group" aria-label="タイトル画面の魚選択">
+            <button type="button" data-fish="betta" class="title-fish-option fish-btn is-active" aria-pressed="true">ヒレ優美</button>
+            <button type="button" data-fish="lumi" class="title-fish-option fish-btn" aria-pressed="false">発光魚</button>
+            <button type="button" data-fish="school" class="title-fish-option fish-btn" aria-pressed="false">小魚の群れ</button>
+            <button type="button" data-fish="manta" class="title-fish-option fish-btn" aria-pressed="false">マンタ</button>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
