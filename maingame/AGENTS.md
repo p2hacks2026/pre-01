@@ -11,6 +11,8 @@
 - 永続化する報酬付与・消費には `src/SaveDataManager/saveDataManager.ts` の公開APIを使います。音ゲー報酬には `grantRewards()`、単独の魚付与には `grantFish()`、コイン消費には `spendCoins()` を使います。パック在庫は `getUnopenedPackCount()`、`getTotalUnopenedPacks()`、`addUnopenedPacks()`、`consumeUnopenedPacks()` を使います。`src/coin/coin.ts` の更新系API（`addCoins()` / `consumeCoins()` / `setCoins()`）や `src/cards/getCard.ts` の `acquireFish()` はメモリ更新のみで永続化されないため、シーンから直接呼ばないでください。
 - 生息環境・バフ名の日本語ラベルは `src/fishData/fishLabels.ts`（`HABITAT_LABELS` / `BUFF_LABELS`）、カード描画・効果文生成は `src/cards/cardAssets.ts`（`renderFishCardHtml()` / `formatFishEffects()`）を共有利用し、シーン内に重複定義しないでください。
 - シーン内に魚情報、所持状態、共有残高、共有在庫の別管理を追加しないでください。共通層の `Aquarium/`、`cards/`、`coin/`、`fishData/`、`SaveData/`、`SaveDataManager/` から `Scene/` への依存を追加しないでください。
+- 音量とミュートは `src/settings/audioSettings.ts` を共有利用します。`settings/` から `Scene/` への依存も追加しないでください。
+- 共有セーブの初期化には `resetSaveData()`、パック開封時の在庫消費と魚付与には `openPackRewards()` を使います。
 
 ## 担当範囲をまたぐ変更
 

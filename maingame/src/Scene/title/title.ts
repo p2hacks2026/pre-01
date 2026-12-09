@@ -1,6 +1,5 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { getMasterVolume } from "../menu/menu.ts";
-import { isSoundMuted, setSoundMuted } from "../rhythmSelect/songs.ts";
+import { getMasterVolume, isSoundMuted, setSoundMuted } from "../../settings/audioSettings.ts";
 import {
     TitleBgmPlayer,
     getSharedAudioContext,
@@ -225,8 +224,7 @@ export const titleScene: Scene = {
             if (isSoundMuted()) {
                 setSoundMuted(false);
             }
-            const nextVol = getMasterVolume();
-            masterVolume = nextVol > 0 ? nextVol : 0.8;
+            masterVolume = getMasterVolume();
             bgmPlayer.setMasterVolume(masterVolume);
         };
 
@@ -1034,6 +1032,11 @@ export const titleScene: Scene = {
         const onStartClick = (e: MouseEvent): void => {
             e.stopPropagation();
             if (started) return;
+            try {
+                void document.documentElement.requestFullscreen?.().catch(() => {});
+            } catch {
+                // Fullscreen is optional on this device.
+            }
             const rect = canvas.getBoundingClientRect();
             ripples.push({
                 x: rect.width * 0.5,
@@ -1156,7 +1159,6 @@ export const titleScene: Scene = {
     exit(): void {
         cleanupScene?.();
         cleanupScene = null;
-        document.documentElement.requestFullscreen();
     },
 };
 

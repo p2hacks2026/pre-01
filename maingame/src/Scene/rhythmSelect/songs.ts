@@ -286,7 +286,6 @@ interface RhythmSessionState {
     selectedSongId: string;
     selectedDifficulty: Difficulty;
     noteSpeed: number; // 1.0 to 4.5
-    soundMuted: boolean;
     lastResult: RhythmPlayResult | null;
 }
 
@@ -314,7 +313,6 @@ const sessionState: RhythmSessionState = {
     selectedSongId: SONGS[0].id,
     selectedDifficulty: "easy",
     noteSpeed: loadSavedNoteSpeed(),
-    soundMuted: false,
     lastResult: null,
 };
 
@@ -397,12 +395,14 @@ export function setNoteSpeed(speed: number): void {
     }
 }
 
-export function isSoundMuted(): boolean {
-    return sessionState.soundMuted;
-}
-
-export function setSoundMuted(muted: boolean): void {
-    sessionState.soundMuted = muted;
+export function resetRhythmSaveData(): void {
+    sessionState.lastResult = null;
+    try {
+        localStorage.removeItem(SCORE_STORAGE_KEY);
+        localStorage.removeItem(TANK_STAMINA_STORAGE_KEY);
+    } catch {
+        // Ignore storage errors
+    }
 }
 
 export function getLastResult(): RhythmPlayResult | null {

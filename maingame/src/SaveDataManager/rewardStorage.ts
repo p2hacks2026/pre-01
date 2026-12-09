@@ -84,3 +84,11 @@ export function saveRewardState(state: RewardState): void {
         // Keep the in-memory state available for the current session.
     }
 }
+
+export function removeLegacyRewardState(): void {
+    try {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+        // Storage may be unavailable.
+    }
+}
