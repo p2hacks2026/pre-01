@@ -1,5 +1,5 @@
 import type { SongAudioTrack, SongInfo } from "../rhythmSelect/songs.ts";
-import { getMasterVolume } from "../menu/menu.ts";
+import { getMasterVolume } from "../../settings/audioSettings.ts";
 import mainSongUrl from "./main_song.mp3";
 import seijakuSongUrl from "./seijaku_no_soko_e.mp4";
 import unmeiSongUrl from "./unmei_wo_nurikaete.mp3";

@@ -50,18 +50,18 @@ export function computeActiveFishBuffs(): ActiveBuffSummary {
 
 /**
  * Advances stocked SuperFish when the caller's play completion condition is met.
- * Returns names of any SuperFish that evolved on this play!
+ * Returns names of SuperFish that became eligible to evolve on this play.
  */
 export function advanceSuperFishPlayCounts(): string[] {
-    const newlyEvolved: string[] = [];
+    const newlyReady: string[] = [];
     for (const fish of aquarium.getFish()) {
         if (fish instanceof SuperFish) {
-            const wasEvolved = fish.isEvolved;
+            const wasReady = fish.isEvolved || fish.canEvolve;
             fish.playCount += 1;
-            if (!wasEvolved && fish.isEvolved) {
-                newlyEvolved.push(fish.name);
+            if (!wasReady && fish.canEvolve) {
+                newlyReady.push(fish.name);
             }
         }
     }
-    return newlyEvolved;
+    return newlyReady;
 }

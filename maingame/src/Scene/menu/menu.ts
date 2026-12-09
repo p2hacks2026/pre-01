@@ -13,36 +13,33 @@ import type { Fish } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import type { BuffType } from "../../fishData/type/buffType.ts";
-import { PACK_IDS, PACK_RARITIES } from "../../SaveData/rewards.ts";
+import { PACK_IDS } from "../../SaveData/rewards.ts";
 import {
     aquariumFishEvents,
-    consumeUnopenedPacks,
     getTotalUnopenedPacks,
-    getUnopenedPackCount,
     initSaveData,
-    removeFishFromAquarium,
-    saveRewards,
-    spendCoins,
+    resetSaveData,
     tickAquariumVitals,
 } from "../../SaveDataManager/saveDataManager.ts";
+import {
+    getMasterVolume,
+    getMasterVolumePercent,
+    isSoundMuted,
+    setMasterVolumePercent,
+    setSoundMuted,
+} from "../../settings/audioSettings.ts";
 import { AquariumRenderer } from "../aquarium/aquariumRenderer.ts";
 import { createAmbientBackdrop } from "../ambientBackdrop.ts";
 import {
     getCurrentTankHp,
     getNoteSpeed,
     getTankRegenRatePerSec,
-    isSoundMuted,
+    resetRhythmSaveData,
     setNoteSpeed,
-    setSoundMuted,
 } from "../rhythmSelect/songs.ts";
 import html from "./index.html?raw";
 import "./style.css";
 
-const SETTINGS_STORAGE_KEY = "rhythmFishing_settings_v1";
-const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
-const TANK_STAMINA_STORAGE_KEY = "rhythmFishing_tankStamina_v1";
-const LEGACY_INVENTORY_STORAGE_KEY = "rhythmFishing_rewards_v1";
-const DEFAULT_VOLUME = 80;
 const LOW_VITAL_RATIO = 0.25;
 const LOW_WATER_QUALITY_THRESHOLD = 50;
 const HP_RING_CIRCUMFERENCE = 2 * Math.PI * 23;
@@ -65,49 +62,12 @@ const BUFF_TYPES: readonly BuffType[] = [
     "missCancel",
 ];
 
-interface MenuSettings {
-    masterVolume: number; // 0..100
-}
-
 let dispose: (() => void) | undefined;
-
-function clampVolume(value: number): number {
-    if (!Number.isFinite(value)) return DEFAULT_VOLUME;
-    return Math.max(0, Math.min(100, Math.round(value)));
-}
-
-function loadSettings(): MenuSettings {
-    try {
-        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-        if (raw) {
-            const parsed = JSON.parse(raw) as Partial<MenuSettings>;
-            if (typeof parsed.masterVolume === "number") {
-                return { masterVolume: clampVolume(parsed.masterVolume) };
-            }
-        }
-    } catch {
-        // Ignore storage errors
-    }
-    return { masterVolume: DEFAULT_VOLUME };
-}
-
-function saveSettings(settings: MenuSettings): void {
-    try {
-        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-        // Ignore storage quota errors
-    }
-}
-
-export function getMasterVolume(): number {
-    if (isSoundMuted()) return 0;
-    return loadSettings().masterVolume / 100;
-}
 
 function getAllRegisteredFish(): Fish[] {
     const list: Fish[] = [];
-    for (const pack of Object.values(cards)) {
-        for (const fish of Object.values(pack ?? {})) {
+    for (const packId of PACK_IDS) {
+        for (const fish of Object.values(cards[packId] ?? {})) {
             if (fish) list.push(fish);
         }
     }
@@ -127,48 +87,8 @@ function isFishWeakened(fish: Fish): boolean {
 }
 
 function resetAllSaveData(): void {
-    initSaveData();
-
-    const currentCoins = getCoins();
-    if (currentCoins > 0) {
-        spendCoins(currentCoins);
-    }
-
-    for (const packId of PACK_IDS) {
-        for (const rarity of PACK_RARITIES) {
-            const count = getUnopenedPackCount(packId, rarity);
-            if (count > 0) {
-                consumeUnopenedPacks(packId, rarity, count);
-            }
-        }
-    }
-
-    for (const id of aquarium.getFishIds()) {
-        removeFishFromAquarium(id);
-    }
-    aquarium.restoreWaterQuality();
-
-    for (const pack of Object.values(cards)) {
-        for (const fish of Object.values(pack ?? {})) {
-            if (!fish) continue;
-            fish.restoreVitals({});
-            fish.level = 0;
-            if (fish instanceof SuperFish) {
-                fish.playCount = 0;
-                fish.restoreEvolution(false);
-            }
-        }
-    }
-
-    saveRewards();
-
-    try {
-        localStorage.removeItem(SCORE_STORAGE_KEY);
-        localStorage.removeItem(TANK_STAMINA_STORAGE_KEY);
-        localStorage.removeItem(LEGACY_INVENTORY_STORAGE_KEY);
-    } catch {
-        // Ignore storage errors
-    }
+    resetSaveData();
+    resetRhythmSaveData();
 }
 
 export const menuScene: Scene = {
@@ -271,17 +191,6 @@ export const menuScene: Scene = {
             }
         };
 
-        const storedSettings = loadSettings();
-        let masterVolume = isSoundMuted()
-            ? 0
-            : storedSettings.masterVolume > 0
-                ? storedSettings.masterVolume
-                : DEFAULT_VOLUME;
-        let lastNonZeroVolume = storedSettings.masterVolume > 0 ? storedSettings.masterVolume : DEFAULT_VOLUME;
-        if (!isSoundMuted() && storedSettings.masterVolume === 0) {
-            saveSettings({ masterVolume });
-        }
-
         const playTestTone = (volumePercent: number): void => {
             if (volumePercent <= 0) return;
             const AudioCtx =
@@ -353,8 +262,8 @@ export const menuScene: Scene = {
         };
 
         const syncVolumeUi = (): void => {
-            const muted = isSoundMuted() || masterVolume === 0;
-            const displayVolume = muted ? 0 : masterVolume;
+            const muted = isSoundMuted();
+            const displayVolume = muted ? 0 : getMasterVolumePercent();
             const icon = muted ? "🔇" : displayVolume < 45 ? "🔉" : "🔊";
 
             settingsMuteBtn.textContent = icon;
@@ -366,27 +275,13 @@ export const menuScene: Scene = {
         };
 
         const applyVolume = (nextVolume: number): void => {
-            const clamped = clampVolume(nextVolume);
-            masterVolume = clamped;
-            if (clamped > 0) {
-                lastNonZeroVolume = clamped;
-                setSoundMuted(false);
-            } else {
-                setSoundMuted(true);
-            }
-            saveSettings({ masterVolume: clamped });
+            setMasterVolumePercent(nextVolume);
             syncVolumeUi();
         };
 
         const toggleMute = (): void => {
-            const currentlyMuted = isSoundMuted() || masterVolume === 0;
-            if (currentlyMuted) {
-                applyVolume(lastNonZeroVolume > 0 ? lastNonZeroVolume : DEFAULT_VOLUME);
-            } else {
-                lastNonZeroVolume = masterVolume > 0 ? masterVolume : DEFAULT_VOLUME;
-                setSoundMuted(true);
-                syncVolumeUi();
-            }
+            setSoundMuted(!isSoundMuted());
+            syncVolumeUi();
         };
 
         const syncSpeedUi = (): void => {
@@ -734,7 +629,7 @@ export const menuScene: Scene = {
         volumeSlider.addEventListener(
             "change",
             () => {
-                playTestTone(isSoundMuted() ? 0 : masterVolume);
+                playTestTone(getMasterVolume() * 100);
             },
             { signal },
         );
@@ -742,7 +637,7 @@ export const menuScene: Scene = {
         volumeTestBtn.addEventListener(
             "click",
             () => {
-                const activeVolume = isSoundMuted() ? 0 : masterVolume;
+                const activeVolume = getMasterVolume() * 100;
                 if (activeVolume === 0) {
                     settingsStatusEl.textContent = "ミュート中です。音量を上げるとテスト音が再生されます。";
                     return;

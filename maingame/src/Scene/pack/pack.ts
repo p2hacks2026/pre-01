@@ -6,13 +6,13 @@ import { getCards, getFishIdsByPack } from "../../cards/getCard.ts";
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import { PACK_RARITIES } from "../../SaveData/rewards.ts";
-import type { PackRarity } from "../../SaveData/rewards.ts";
+import type { PackCounts, PackRarity } from "../../SaveData/rewards.ts";
 import {
-    consumeUnopenedPacks,
     getTotalUnopenedPacks,
-    grantFish,
     initSaveData,
+    openPackRewards,
 } from "../../SaveDataManager/saveDataManager.ts";
+import { isSoundMuted, setSoundMuted } from "../../settings/audioSettings.ts";
 import {
     buildPackCoverSvg,
     escapeHtml,
@@ -314,10 +314,9 @@ export const packScene: Scene = {
             isConsuming = true;
             try {
                 const usedGrades: PackRarity[] = [];
+                const consumption: Partial<PackCounts> = {};
                 for (const step of plan) {
-                    if (!consumeUnopenedPacks(pack.packId, step.grade, step.take)) {
-                        return;
-                    }
+                    consumption[step.grade] = step.take;
                     for (let i = 0; i < step.take; i++) usedGrades.push(step.grade);
                 }
 
@@ -326,23 +325,9 @@ export const packScene: Scene = {
                     rolledIds.push(...rollPackFishIds(pack.packId, grade));
                 }
 
-                const drawn: DrawnCard[] = [];
-                for (const id of rolledIds) {
-                    const beforeFish = getCards(id.packId, id.fishId);
-                    if (!beforeFish) continue;
-                    const wasUnowned = !beforeFish.isOwned;
-                    const granted = grantFish(id);
-                    if (!granted) continue;
-                    drawn.push({
-                        id,
-                        fish: granted,
-                        rarity: granted.currentRarity,
-                        isNew: wasUnowned,
-                        newLevel: granted.level,
-                    });
-                }
-
-                if (drawn.length === 0) return;
+                if (rolledIds.length !== usedGrades.length * CARDS_PER_PACK) return;
+                const drawn = openPackRewards(pack.packId, consumption, rolledIds);
+                if (!drawn) return;
 
                 let maxRank = 1;
                 for (const card of drawn) {
@@ -1440,10 +1425,16 @@ export const packScene: Scene = {
         });
         openOneBtn.addEventListener("click", () => { audio.ensure(); audio.playClick(); openConfirmModal("single"); });
         openTenBtn.addEventListener("click", () => { audio.ensure(); audio.playClick(); openConfirmModal("ten"); });
-        q("#pkMuteBtn").addEventListener("click", () => {
-            const isMuted = audio.toggleMute();
-            q("#pkMuteBtn").textContent = isMuted ? "🔇" : "🔊";
-            if (!isMuted) audio.playClick();
+        const muteBtn = q("#pkMuteBtn");
+        const syncMuteButton = (): void => {
+            muteBtn.textContent = isSoundMuted() ? "🔇" : "🔊";
+        };
+        syncMuteButton();
+        muteBtn.addEventListener("click", () => {
+            setSoundMuted(!isSoundMuted());
+            syncMuteButton();
+            audio.ensure();
+            if (!isSoundMuted()) audio.playClick();
         });
 
         const onKeyDown = (e: KeyboardEvent): void => {

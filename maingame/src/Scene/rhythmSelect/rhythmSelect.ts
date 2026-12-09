@@ -2,6 +2,12 @@ import type { Scene } from "../../SceneChanger/Scene.ts";
 import { computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
 import { getCoins } from "../../coin/coin.ts";
 import { getTotalUnopenedPacks, tickAquariumVitals } from "../../SaveDataManager/saveDataManager.ts";
+import {
+    getMasterVolumePercent,
+    isSoundMuted,
+    setMasterVolumePercent,
+    setSoundMuted,
+} from "../../settings/audioSettings.ts";
 import html from "./index.html?raw";
 import "./style.css";
 import {
@@ -12,11 +18,9 @@ import {
     getSelectedDifficulty,
     getSelectedSong,
     getTankRegenRatePerSec,
-    isSoundMuted,
     setNoteSpeed,
     setSelectedDifficulty,
     setSelectedSongId,
-    setSoundMuted,
 } from "./songs.ts";
 import type { Difficulty } from "./songs.ts";
 import { RhythmAudioEngine } from "../rhythmGame/audioEngine.ts";
@@ -58,11 +62,10 @@ export const rhythmSelectScene: Scene = {
         const diffButtons = Array.from(container.querySelectorAll<HTMLButtonElement>(".rs-diff-tab"));
 
         tickAquariumVitals();
-        const fishBuffs = computeActiveFishBuffs();
-        const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
-        const regenRate = getTankRegenRatePerSec(fishBuffs.habitatRegeneration);
-
         const updateTankStaminaUi = (): void => {
+            const fishBuffs = computeActiveFishBuffs();
+            const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
+            const regenRate = getTankRegenRatePerSec(fishBuffs.habitatRegeneration);
             const hp = getCurrentTankHp(maxTankHp, fishBuffs.habitatRegeneration);
             const rounded = Math.floor(hp);
             const pct = maxTankHp > 0 ? Math.min(100, (hp / maxTankHp) * 100) : 0;
@@ -85,41 +88,19 @@ export const rhythmSelectScene: Scene = {
             startBtn.style.opacity = rounded <= 0 ? "0.6" : "1";
         };
 
-        const SETTINGS_STORAGE_KEY = "rhythmFishing_settings_v1";
-        const loadVolumePct = (): number => {
-            try {
-                const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw) as { masterVolume?: number };
-                    if (typeof parsed.masterVolume === "number") {
-                        return Math.max(0, Math.min(100, Math.round(parsed.masterVolume)));
-                    }
-                }
-            } catch {
-                // ignore
-            }
-            return 80;
-        };
-        const saveVolumePct = (v: number): void => {
-            try {
-                localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ masterVolume: v }));
-            } catch {
-                // ignore
-            }
-        };
-
         const updateWallet = (): void => {
             totalCoinsEl.textContent = getCoins().toLocaleString();
             totalPacksEl.textContent = `${getTotalUnopenedPacks()}`;
         };
 
-        const updateMuteButton = (): void => {
-            muteBtn.textContent = isSoundMuted() ? "🔇 OFF" : "🔊 ON";
+        const syncVolumeUi = (): void => {
+            const muted = isSoundMuted();
+            const volume = muted ? 0 : getMasterVolumePercent();
+            muteBtn.textContent = muted ? "🔇 OFF" : "🔊 ON";
+            volRange.value = String(volume);
+            volText.textContent = `${volume}%`;
+            previewAudio?.setMuted(muted);
         };
-
-        const initialVol = loadVolumePct();
-        volRange.value = String(initialVol);
-        volText.textContent = `${initialVol}%`;
 
         const renderDetail = (): void => {
             const song = getSelectedSong();
@@ -218,21 +199,13 @@ export const rhythmSelectScene: Scene = {
         });
 
         muteBtn.addEventListener("click", () => {
-            const next = !isSoundMuted();
-            setSoundMuted(next);
-            previewAudio?.setMuted(next);
-            updateMuteButton();
+            setSoundMuted(!isSoundMuted());
+            syncVolumeUi();
         });
 
         volRange.addEventListener("input", () => {
-            const val = Number(volRange.value);
-            volText.textContent = `${val}%`;
-            saveVolumePct(val);
-            if (isSoundMuted() && val > 0) {
-                setSoundMuted(false);
-                updateMuteButton();
-            }
-            previewAudio?.setMuted(isSoundMuted());
+            setMasterVolumePercent(Number(volRange.value));
+            syncVolumeUi();
         });
 
         container.querySelector("#rsSettingsBtn")?.addEventListener("click", () => {
@@ -278,7 +251,7 @@ export const rhythmSelectScene: Scene = {
         });
 
         updateWallet();
-        updateMuteButton();
+        syncVolumeUi();
         updateTankStaminaUi();
         if (staminaTimer !== null) window.clearInterval(staminaTimer);
         staminaTimer = window.setInterval(updateTankStaminaUi, 500);

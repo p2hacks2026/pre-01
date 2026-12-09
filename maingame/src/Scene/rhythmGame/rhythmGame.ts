@@ -279,7 +279,7 @@ export const rhythmGameScene: Scene = {
             const packWeight = Math.max(0.05, 0.15 + fishBuffs.packChance);
             const directWeight = 0.05;
             const directStart = coinWeight + packWeight;
-            const totalWeight = directStart + directWeight;
+            const totalWeight = Math.max(1.0, directStart + directWeight);
             const r = Math.random() * totalWeight;
 
             const addCoinReward = (): void => {
@@ -293,7 +293,7 @@ export const rhythmGameScene: Scene = {
                 // Card pack drop; combo, difficulty & rarePackChance buff boost guaranteed-rarity packs
                 const rareBoost =
                     Math.min(0.18, combo * 0.002) +
-                    (difficulty === "hard" ? 0.08 : difficulty === "normal" ? 0.04 : 0) +
+                    (difficulty === "expert" ? 0.12 : difficulty === "hard" ? 0.08 : difficulty === "normal" ? 0.04 : 0) +
                     Math.max(0, fishBuffs.rarePackChance);
                 const pr = Math.random();
                 let rarity: PackRarity = "normal";
@@ -309,10 +309,10 @@ export const rhythmGameScene: Scene = {
                     audio.playPackDropSfx(false);
                 }
                 return { kind: "pack", packRarity: rarity };
-            } else {
+            } else if (r < directStart + directWeight) {
                 // 5% Direct Card Catch!
                 const cr = Math.random();
-                const diffBonus = difficulty === "hard" ? 0.06 : difficulty === "normal" ? 0.03 : 0;
+                const diffBonus = difficulty === "expert" ? 0.09 : difficulty === "hard" ? 0.06 : difficulty === "normal" ? 0.03 : 0;
                 const rarity = cr < 0.04 + diffBonus * 0.4 ? "?R"
                     : cr < 0.16 + diffBonus ? "SR"
                     : cr < 0.48 ? "R" : "C";
@@ -339,6 +339,7 @@ export const rhythmGameScene: Scene = {
                 );
                 return { kind: "card", cardRarity: picked.currentRarity };
             }
+            return { kind: "fish" };
         };
 
         const applyRodDamage = (side: TrackSide, amount: number): void => {

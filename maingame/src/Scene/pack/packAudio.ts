@@ -1,9 +1,8 @@
 import type { Rarity } from "../../fishData/type/rarity.ts";
+import { getMasterVolume } from "../../settings/audioSettings.ts";
 
 export interface PackAudioController {
     ensure(): void;
-    isMuted(): boolean;
-    toggleMute(): boolean;
     playClick(): void;
     playTick(): void;
     playWhoosh(): void;
@@ -21,14 +20,20 @@ export interface PackAudioController {
 
 export function createPackAudio(): PackAudioController {
     let audioCtx: AudioContext | null = null;
-    let muted = false;
+    let masterGain: GainNode | null = null;
 
     function ensureContext(): AudioContext | null {
-        if (muted) return null;
+        const volume = getMasterVolume();
+        if (masterGain) masterGain.gain.value = volume;
+        if (volume === 0) return null;
         if (!audioCtx) {
             const AudioCtor = window.AudioContext
                 ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-            if (AudioCtor) audioCtx = new AudioCtor();
+            if (!AudioCtor) return null;
+            audioCtx = new AudioCtor();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = volume;
+            masterGain.connect(audioCtx.destination);
         }
         if (audioCtx && audioCtx.state === "suspended") {
             void audioCtx.resume().catch(() => {});
@@ -54,7 +59,7 @@ export function createPackAudio(): PackAudioController {
         gain.gain.exponentialRampToValueAtTime(vol, now + 0.014);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(masterGain!);
         osc.start(now);
         osc.stop(now + dur + 0.02);
     }
@@ -62,15 +67,6 @@ export function createPackAudio(): PackAudioController {
     return {
         ensure(): void {
             ensureContext();
-        },
-
-        isMuted(): boolean {
-            return muted;
-        },
-
-        toggleMute(): boolean {
-            muted = !muted;
-            return muted;
         },
 
         playClick(): void {
@@ -106,7 +102,7 @@ export function createPackAudio(): PackAudioController {
             gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
             src.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(masterGain!);
             src.start();
         },
 
@@ -127,7 +123,7 @@ export function createPackAudio(): PackAudioController {
             gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
             src.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(masterGain!);
             src.start();
             playTone(1320, 0.14, "sine", 0.09, 0);
             playTone(1760, 0.18, "triangle", 0.07, 0.02);
@@ -159,7 +155,7 @@ export function createPackAudio(): PackAudioController {
             gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
             src.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(masterGain!);
             src.start();
 
             // Ascending bright pentatonic scale across the 10 packs
@@ -188,7 +184,7 @@ export function createPackAudio(): PackAudioController {
                 gain.gain.exponentialRampToValueAtTime(0.055, start + 0.014);
                 gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.08);
                 osc.connect(gain);
-                gain.connect(ctx.destination);
+                gain.connect(masterGain!);
                 osc.start(start);
                 osc.stop(start + 0.09);
             });
@@ -241,6 +237,7 @@ export function createPackAudio(): PackAudioController {
             if (audioCtx) {
                 void audioCtx.close().catch(() => {});
                 audioCtx = null;
+                masterGain = null;
             }
         },
     };

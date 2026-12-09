@@ -7,7 +7,7 @@ import type { Fish } from "../fishData/class/fish.ts";
 import type { FishId } from "../fishData/interface/fishId.ts";
 import { PACK_RARITIES } from "../SaveData/rewards.ts";
 import type { PackCounts, PackId, PackRarity, RewardState } from "../SaveData/rewards.ts";
-import { loadRewardState, saveRewardState } from "./rewardStorage.ts";
+import { loadRewardState, removeLegacyRewardState, saveRewardState } from "./rewardStorage.ts";
 
 let initialized = false;
 let packsByPackId: RewardState["packsByPackId"] = {};
@@ -53,6 +53,31 @@ export function initSaveData(): void {
     }
     initialized = true;
     advanceAquariumVitals(Date.now());
+}
+
+export function resetSaveData(): void {
+    // Reset replaces all saved state, so skip loading and advancing old aquarium data.
+    initialized = true;
+    setCoins(0);
+    packsByPackId = {};
+    for (const id of aquarium.getFishIds()) aquarium.remove(id);
+    aquarium.restoreWaterQuality();
+    aquariumUpdatedAt = undefined;
+
+    for (const pack of Object.values(cards)) {
+        for (const fish of Object.values(pack ?? {})) {
+            if (!fish) continue;
+            fish.level = 0;
+            fish.restoreVitals({});
+            if (fish instanceof SuperFish) {
+                fish.playCount = 0;
+                fish.restoreEvolution(false);
+            }
+        }
+    }
+
+    saveRewards();
+    removeLegacyRewardState();
 }
 
 /** Persists the current coin balance, unopened pack inventory, fish progress and aquarium. */
@@ -257,6 +282,36 @@ export function consumeUnopenedPacks(packId: PackId, rarity: PackRarity, amount 
     packsByPackId[packId] = { ...packsByPackId[packId], [rarity]: count - amount };
     saveRewards();
     return true;
+}
+
+/** Validates the entire opening before consuming packs or acquiring any fish. */
+export function openPackRewards(
+    packId: PackId,
+    consumption: Readonly<Partial<PackCounts>>,
+    fishIds: readonly FishId[],
+) {
+    initSaveData();
+    const updatedPacks = {} as PackCounts;
+    let packCount = 0;
+    for (const rarity of PACK_RARITIES) {
+        const amount = consumption[rarity] ?? 0;
+        const available = getUnopenedPackCount(packId, rarity);
+        if (!Number.isSafeInteger(amount) || amount < 0 || amount > available) return undefined;
+        updatedPacks[rarity] = available - amount;
+        packCount += amount;
+    }
+    if (packCount === 0 || fishIds.length === 0) return undefined;
+    for (const id of fishIds) {
+        if (id.packId !== packId || !getCards(id.packId, id.fishId)) return undefined;
+    }
+
+    packsByPackId[packId] = updatedPacks;
+    const drawn = fishIds.map((id) => {
+        const fish = acquireFish(id)!; // All IDs were validated above.
+        return { id, fish, rarity: fish.currentRarity, isNew: fish.level === 1, newLevel: fish.level };
+    });
+    saveRewards();
+    return drawn;
 }
 
 /** Call once when the activity that earned these rewards is finalized. */
