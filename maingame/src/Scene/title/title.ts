@@ -3,17 +3,24 @@ import { getMasterVolume, isSoundMuted, setSoundMuted } from "../../settings/aud
 import {
     TitleBgmPlayer,
     getSharedAudioContext,
-    type BgmMood,
     type BgmStageKey,
 } from "./bgmPlayer.ts";
 import html from "./index.html?raw";
 import "./style.css";
 
-type StageKey = BgmStageKey;
+type StageKey = Extract<BgmStageKey, "ocean" | "deep">;
 type FishType = "betta" | "lumi" | "school" | "manta";
 
+const TITLE_FISH_STORAGE_KEY = "rhythmFishing_titleFish_v1";
+
+interface SchoolFishMember {
+    ox: number;
+    oy: number;
+    phase: number;
+    size: number;
+}
+
 interface StagePalette {
-    label: string;
     top: string;
     mid: string;
     bottom: string;
@@ -31,8 +38,8 @@ interface StagePalette {
 }
 
 interface Ripple {
-    x: number;
-    y: number;
+    nx: number;
+    ny: number;
     age: number;
     maxAge: number;
     maxR: number;
@@ -56,33 +63,26 @@ interface Mote {
     phase: number;
 }
 
-interface SchoolFishMember {
-    ox: number;
-    oy: number;
-    phase: number;
-    size: number;
-}
-
 const STAGES: Record<StageKey, StagePalette> = {
+    // 朝〜夕方（5:00〜17:59）: 朝の光が差し込む海
     ocean: {
-        label: "穏やかな外海",
-        top: "#1e88a8",
-        mid: "#0b4b6f",
-        bottom: "#041c32",
-        surfaceGlow: "rgba(224, 249, 255, 0.85)",
-        rayColor: "rgba(186, 242, 255, 0.18)",
-        rayCore: "rgba(254, 249, 195, 0.16)",
-        rayCount: 8,
-        rayStrength: 1.0,
+        top: "#2ba4c7",
+        mid: "#0e5c82",
+        bottom: "#05233d",
+        surfaceGlow: "rgba(255, 250, 232, 0.92)",
+        rayColor: "rgba(186, 244, 255, 0.22)",
+        rayCore: "rgba(254, 243, 199, 0.24)",
+        rayCount: 9,
+        rayStrength: 1.12,
         moteColor: "#fef9c3",
-        silhouette: "#052238",
+        silhouette: "#062a42",
         accentGlow: "#fde68a",
         fishBodyA: "#ffedd5",
         fishBodyB: "#fb923c",
-        fishFin: "rgba(254, 215, 170, 0.72)",
+        fishFin: "rgba(254, 215, 170, 0.76)",
     },
+    // 夜（18:00〜4:59）: 星降る深海
     deep: {
-        label: "星降る深海",
         top: "#0b2545",
         mid: "#06142e",
         bottom: "#020714",
@@ -98,81 +98,64 @@ const STAGES: Record<StageKey, StagePalette> = {
         fishBodyB: "#38bdf8",
         fishFin: "rgba(103, 232, 249, 0.78)",
     },
-    river: {
-        label: "木漏れ日の清流",
-        top: "#2ca58d",
-        mid: "#126666",
-        bottom: "#08333a",
-        surfaceGlow: "rgba(254, 252, 232, 0.88)",
-        rayColor: "rgba(204, 251, 241, 0.2)",
-        rayCore: "rgba(253, 230, 138, 0.22)",
-        rayCount: 9,
-        rayStrength: 1.15,
-        moteColor: "#fef08a",
-        silhouette: "#092e33",
-        accentGlow: "#fcd34d",
-        fishBodyA: "#ecfeff",
-        fishBodyB: "#34d399",
-        fishFin: "rgba(253, 230, 138, 0.74)",
-    },
-    tank: {
-        label: "光満ちる水槽",
-        top: "#2b9eb3",
-        mid: "#14617a",
-        bottom: "#093145",
-        surfaceGlow: "rgba(240, 253, 255, 0.92)",
-        rayColor: "rgba(207, 250, 254, 0.19)",
-        rayCore: "rgba(255, 251, 235, 0.17)",
-        rayCount: 7,
-        rayStrength: 1.05,
-        moteColor: "#e0f2fe",
-        silhouette: "#0b384c",
-        accentGlow: "#fde68a",
-        fishBodyA: "#fff1f2",
-        fishBodyB: "#f472b6",
-        fishFin: "rgba(251, 207, 232, 0.78)",
-    },
 };
 
 const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
 const START_ARPEGGIO = [523.25, 659.25, 783.99, 1046.5, 1318.5];
 
 let cleanupScene: (() => void) | null = null;
+let preferredBgmOn = true;
+let preferredSfxOn = true;
 
-function isStageKey(value: string | undefined): value is StageKey {
-    return value === "ocean" || value === "deep" || value === "river" || value === "tank";
+function getStageByTimeOfDay(date = new Date()): StageKey {
+    const hour = date.getHours();
+    return hour >= 5 && hour < 18 ? "ocean" : "deep";
 }
 
-function isFishType(value: string | undefined): value is FishType {
+function isFishType(value: string | undefined | null): value is FishType {
     return value === "betta" || value === "lumi" || value === "school" || value === "manta";
 }
 
-function isBgmMood(value: string | undefined): value is BgmMood {
-    return value === "dreamy" || value === "tropical" || value === "crescendo";
+function loadSavedFishType(): FishType {
+    try {
+        const saved = localStorage.getItem(TITLE_FISH_STORAGE_KEY);
+        if (isFishType(saved)) return saved;
+    } catch {
+        // Ignore storage errors
+    }
+    return "betta";
+}
+
+function saveFishType(next: FishType): void {
+    try {
+        localStorage.setItem(TITLE_FISH_STORAGE_KEY, next);
+    } catch {
+        // Ignore storage errors
+    }
 }
 
 export const titleScene: Scene = {
     enter(container: HTMLElement, changeScene): void {
         cleanupScene?.();
         cleanupScene = null;
-        
+
         container.innerHTML = html;
 
         const viewport = container.querySelector<HTMLElement>("#title-viewport");
         const canvas = container.querySelector<HTMLCanvasElement>("#scene-canvas");
         const titleUI = container.querySelector<HTMLElement>("#title-ui");
         const startedOverlay = container.querySelector<HTMLElement>("#started-overlay");
-        const stageBadge = container.querySelector<HTMLElement>("#stage-badge");
         const btnStart = container.querySelector<HTMLButtonElement>("#btn-start");
+        const btnSettings = container.querySelector<HTMLButtonElement>("#btn-settings");
+        const settingsModal = container.querySelector<HTMLElement>("#title-settings-modal");
+        const btnSettingsClose = container.querySelector<HTMLButtonElement>("#btn-settings-close");
         const btnBgm = container.querySelector<HTMLButtonElement>("#btn-bgm");
         const dotBgm = container.querySelector<HTMLElement>("#dot-bgm");
         const labelBgm = container.querySelector<HTMLElement>("#label-bgm");
         const btnSfx = container.querySelector<HTMLButtonElement>("#btn-sfx");
         const dotSfx = container.querySelector<HTMLElement>("#dot-sfx");
         const labelSfx = container.querySelector<HTMLElement>("#label-sfx");
-        const stageButtons = Array.from(container.querySelectorAll<HTMLButtonElement>(".stage-btn"));
         const fishButtons = Array.from(container.querySelectorAll<HTMLButtonElement>(".fish-btn"));
-        const bgmButtons = Array.from(container.querySelectorAll<HTMLButtonElement>(".bgm-btn"));
 
         if (!viewport || !canvas) return;
         const ctx = canvas.getContext("2d");
@@ -184,11 +167,18 @@ export const titleScene: Scene = {
 
         const initialMuted = isSoundMuted();
         const initialVolume = getMasterVolume();
-        let stage: StageKey = "ocean";
-        let fishType: FishType = "betta";
+        const audible = !initialMuted && initialVolume > 0;
+        let stage: StageKey = getStageByTimeOfDay();
+        let fishType: FishType = loadSavedFishType();
         let masterVolume = initialVolume;
-        let bgmOn = !initialMuted && initialVolume > 0;
-        let sfxOn = !initialMuted && initialVolume > 0;
+        let bgmOn = audible ? preferredBgmOn : false;
+        let sfxOn = audible ? preferredSfxOn : false;
+        if (audible && !bgmOn && !sfxOn) {
+            bgmOn = true;
+            sfxOn = true;
+            preferredBgmOn = true;
+            preferredSfxOn = true;
+        }
         let started = false;
         let startBloom = 0;
         let suspendedByVisibility = false;
@@ -196,25 +186,36 @@ export const titleScene: Scene = {
         const syncAudioButtons = (): void => {
             btnBgm?.setAttribute("aria-pressed", String(bgmOn));
             dotBgm?.classList.toggle("is-on", bgmOn);
-            if (labelBgm) labelBgm.textContent = bgmOn ? "BGM ON" : "BGM OFF";
+            if (labelBgm) labelBgm.textContent = bgmOn ? "ON" : "OFF";
 
             btnSfx?.setAttribute("aria-pressed", String(sfxOn));
             dotSfx?.classList.toggle("is-on", sfxOn);
-            if (labelSfx) labelSfx.textContent = sfxOn ? "効果音 ON" : "効果音 OFF";
+            if (labelSfx) labelSfx.textContent = sfxOn ? "ON" : "OFF";
         };
         syncAudioButtons();
+
+        const syncFishButtons = (): void => {
+            fishButtons.forEach((b) => {
+                const active = b.dataset.fish === fishType;
+                b.classList.toggle("is-active", active);
+                b.setAttribute("aria-pressed", String(active));
+            });
+        };
+        syncFishButtons();
 
         const bgmPlayer = new TitleBgmPlayer();
         bgmPlayer.setStage(stage);
         bgmPlayer.setMasterVolume(masterVolume, 0.01);
-        bgmPlayer.preload("dreamy");
         if (bgmOn) {
+            bgmPlayer.preload();
             bgmPlayer.tryAutoStartIfUnlocked();
         } else {
             bgmPlayer.setEnabled(false);
         }
 
         const syncSharedMuteState = (): void => {
+            preferredBgmOn = bgmOn;
+            preferredSfxOn = sfxOn;
             if (!bgmOn && !sfxOn) {
                 setSoundMuted(true);
                 masterVolume = 0;
@@ -227,6 +228,14 @@ export const titleScene: Scene = {
             masterVolume = getMasterVolume();
             bgmPlayer.setMasterVolume(masterVolume);
         };
+
+        const timeSyncInterval = window.setInterval(() => {
+            const nextStage = getStageByTimeOfDay();
+            if (nextStage !== stage) {
+                stage = nextStage;
+                bgmPlayer.setStage(stage);
+            }
+        }, 30_000);
 
         let attractX: number | null = null;
         let attractY: number | null = null;
@@ -440,7 +449,7 @@ export const titleScene: Scene = {
                 ctx.lineTo(W, H);
                 ctx.closePath();
                 ctx.fill();
-            } else if (stage === "deep") {
+            } else {
                 ctx.globalAlpha = 0.8;
                 ctx.beginPath();
                 ctx.moveTo(0, H);
@@ -466,64 +475,6 @@ export const titleScene: Scene = {
                     ctx.arc(x, y, 24, 0, Math.PI * 2);
                     ctx.fill();
                 });
-                ctx.restore();
-            } else if (stage === "river") {
-                ctx.globalAlpha = 0.72;
-                for (let i = 0; i < 9; i++) {
-                    const rx = W * (0.04 + i * 0.12);
-                    const ry = H * (0.96 + (i % 2) * 0.03);
-                    ctx.beginPath();
-                    ctx.ellipse(rx, ry, 42 + (i % 3) * 18, 16 + (i % 2) * 8, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-                ctx.strokeStyle = s.silhouette;
-                ctx.lineWidth = 3.2;
-                ctx.lineCap = "round";
-                [0.06, 0.1, 0.88, 0.92, 0.95].forEach((gx, idx) => {
-                    const baseX = gx * W;
-                    const h = H * (0.24 + (idx % 3) * 0.08);
-                    const sway = Math.sin(t * 1.7 + idx) * 18;
-                    ctx.beginPath();
-                    ctx.moveTo(baseX, H + 4);
-                    ctx.quadraticCurveTo(baseX + sway * 0.5, H - h * 0.5, baseX + sway, H - h);
-                    ctx.stroke();
-                });
-            } else if (stage === "tank") {
-                ctx.globalAlpha = 0.55;
-                ctx.beginPath();
-                ctx.moveTo(0, H);
-                ctx.quadraticCurveTo(W * 0.5, H * 0.93, W, H * 0.97);
-                ctx.lineTo(W, H);
-                ctx.closePath();
-                ctx.fill();
-
-                ctx.strokeStyle = "#0d4a5e";
-                ctx.lineWidth = 3.5;
-                ctx.lineCap = "round";
-                [0.82, 0.86, 0.9, 0.94].forEach((px, idx) => {
-                    const x = px * W;
-                    const h = H * (0.22 + (idx % 2) * 0.12);
-                    const sway = Math.sin(t * 1.4 + idx * 1.1) * 10;
-                    ctx.beginPath();
-                    ctx.moveTo(x, H);
-                    ctx.quadraticCurveTo(x + sway * 0.4, H - h * 0.55, x + sway, H - h);
-                    ctx.stroke();
-                });
-
-                ctx.save();
-                ctx.globalCompositeOperation = "screen";
-                const glassGrad = ctx.createLinearGradient(W * 0.86, 0, W * 0.96, H);
-                glassGrad.addColorStop(0, "rgba(255,255,255,0.10)");
-                glassGrad.addColorStop(0.5, "rgba(255,255,255,0.02)");
-                glassGrad.addColorStop(1, "rgba(255,255,255,0.08)");
-                ctx.fillStyle = glassGrad;
-                ctx.beginPath();
-                ctx.moveTo(W * 0.88, 0);
-                ctx.lineTo(W * 0.93, 0);
-                ctx.lineTo(W * 0.84, H);
-                ctx.lineTo(W * 0.79, H);
-                ctx.closePath();
-                ctx.fill();
                 ctx.restore();
             }
 
@@ -874,11 +825,11 @@ export const titleScene: Scene = {
             });
             ctx.restore();
 
-            bubbles.forEach((b, idx) => {
-                b.y -= b.vy * dt * (stage === "tank" && idx % 4 === 0 ? 1.5 : 1);
+            bubbles.forEach((b) => {
+                b.y -= b.vy * dt;
                 if (b.y < -0.04) {
                     b.y = 1.04;
-                    b.x = stage === "tank" && idx % 4 === 0 ? 0.86 + Math.random() * 0.06 : Math.random();
+                    b.x = Math.random();
                 }
                 const bx = (b.x + Math.sin(t * 2 + b.wobble) * b.wobbleAmp) * W;
                 const by = b.y * H;
@@ -919,6 +870,8 @@ export const titleScene: Scene = {
                 const prog = rp.age / rp.maxAge;
                 const ease = 1 - Math.pow(1 - prog, 3);
                 const rad = 10 + ease * rp.maxR;
+                const rx = rp.nx * W;
+                const ry = rp.ny * H;
 
                 ctx.save();
                 ctx.globalCompositeOperation = "screen";
@@ -926,20 +879,20 @@ export const titleScene: Scene = {
                 ctx.globalAlpha = (1 - prog) * 0.85;
                 ctx.lineWidth = 2.2 * (1 - prog * 0.5);
                 ctx.beginPath();
-                ctx.arc(rp.x, rp.y, rad, 0, Math.PI * 2);
+                ctx.arc(rx, ry, rad, 0, Math.PI * 2);
                 ctx.stroke();
 
                 ctx.strokeStyle = "#e0f2fe";
                 ctx.globalAlpha = (1 - prog) * 0.55;
                 ctx.lineWidth = 1.1;
                 ctx.beginPath();
-                ctx.arc(rp.x, rp.y, rad * 0.64, 0, Math.PI * 2);
+                ctx.arc(rx, ry, rad * 0.64, 0, Math.PI * 2);
                 ctx.stroke();
 
                 ctx.fillStyle = "#fef9c3";
                 ctx.globalAlpha = (1 - prog) * 0.9;
                 ctx.beginPath();
-                ctx.arc(rp.x, rp.y - prog * 28, 2.5 * (1 - prog * 0.4), 0, Math.PI * 2);
+                ctx.arc(rx, ry - prog * 28, 2.5 * (1 - prog * 0.4), 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
             }
@@ -989,7 +942,7 @@ export const titleScene: Scene = {
         const unlockBgmOnGesture = (e: Event): void => {
             if (!bgmOn || started || masterVolume <= 0) return;
             const target = e.target as HTMLElement | null;
-            if (target?.closest("#btn-bgm, #btn-start, .bgm-btn")) return;
+            if (target?.closest("#btn-bgm, #btn-start")) return;
             void bgmPlayer.startOrResume();
         };
         viewport.addEventListener("pointerdown", unlockBgmOnGesture, { capture: true, signal });
@@ -1014,110 +967,62 @@ export const titleScene: Scene = {
             { signal },
         );
 
-        // --- Event Handlers ---
-        const onCanvasClick = (e: MouseEvent): void => {
-            if (started) return;
-            const rect = canvas.getBoundingClientRect();
-            if (rect.width <= 0 || rect.height <= 0) return;
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-            ripples.push({ x, y, age: 0, maxAge: 1.25, maxR: 62 });
-            attractX = x / rect.width;
-            attractY = y / rect.height;
-            attractTimer = 3.2;
-            playTapRippleNote();
+        // --- Settings Modal Helpers ---
+        const isSettingsOpen = (): boolean => Boolean(settingsModal && !settingsModal.hidden);
+
+        const openSettings = (): void => {
+            if (started || !settingsModal) return;
+            settingsModal.hidden = false;
+            btnSettings?.setAttribute("aria-expanded", "true");
+            playWaterChime(783.99, 0.3, 0.036);
+            btnSettingsClose?.focus();
         };
-        canvas.addEventListener("click", onCanvasClick, { signal });
 
-        const onStartClick = (e: MouseEvent): void => {
-            e.stopPropagation();
-            if (started) return;
-            try {
-                void document.documentElement.requestFullscreen?.().catch(() => {});
-            } catch {
-                // Fullscreen is optional on this device.
-            }
-            const rect = canvas.getBoundingClientRect();
-            ripples.push({
-                x: rect.width * 0.5,
-                y: rect.height * 0.82,
-                age: 0,
-                maxAge: 1.4,
-                maxR: 130,
-            });
-            playStartArpeggio();
-            bgmPlayer.fadeOutAndLock(0.6);
-            started = true;
-            startBloom = 0;
-            if (btnStart) {
-                btnStart.disabled = true;
-            }
-            titleUI?.classList.add("is-hidden");
-            scheduleTimer(() => {
-                startedOverlay?.classList.add("is-visible");
-            }, 250);
-            scheduleTimer(() => {
-                changeScene("menuScene");
-            }, 900);
+        const closeSettings = (restoreFocus = false): void => {
+            if (!settingsModal || settingsModal.hidden) return;
+            settingsModal.hidden = true;
+            btnSettings?.setAttribute("aria-expanded", "false");
+            if (restoreFocus) btnSettings?.focus();
         };
-        btnStart?.addEventListener("click", onStartClick, { signal });
+        btnSettings?.setAttribute("aria-expanded", "false");
 
-        stageButtons.forEach((btn) => {
-            btn.addEventListener(
-                "click",
-                () => {
-                    if (started) return;
-                    const nextStage = btn.dataset.stage;
-                    if (!isStageKey(nextStage)) return;
-                    stage = nextStage;
-                    bgmPlayer.setStage(stage);
-                    if (stageBadge) stageBadge.textContent = STAGES[stage].label;
-                    stageButtons.forEach((b) => {
-                        b.classList.toggle("is-active", b.dataset.stage === stage);
-                    });
-                    playWaterChime(
-                        stage === "deep" ? 440 : stage === "river" ? 659.25 : 587.33,
-                        0.45,
-                        0.04,
-                    );
-                },
-                { signal },
-            );
-        });
+        btnSettings?.addEventListener(
+            "click",
+            (e) => {
+                e.stopPropagation();
+                openSettings();
+            },
+            { signal },
+        );
 
-        fishButtons.forEach((btn) => {
-            btn.addEventListener(
-                "click",
-                () => {
-                    if (started) return;
-                    const nextFish = btn.dataset.fish;
-                    if (!isFishType(nextFish)) return;
-                    fishType = nextFish;
-                    fishButtons.forEach((b) => {
-                        b.classList.toggle("is-active", b.dataset.fish === fishType);
-                    });
-                    playWaterChime(783.99, 0.35, 0.038);
-                },
-                { signal },
-            );
-        });
+        btnSettingsClose?.addEventListener(
+            "click",
+            (e) => {
+                e.stopPropagation();
+                closeSettings(true);
+            },
+            { signal },
+        );
 
-        bgmButtons.forEach((btn) => {
-            btn.addEventListener(
-                "click",
-                () => {
-                    if (started) return;
-                    const nextMood = btn.dataset.bgm;
-                    if (!isBgmMood(nextMood)) return;
-                    bgmButtons.forEach((b) => {
-                        b.classList.toggle("is-active", b.dataset.bgm === nextMood);
-                    });
-                    bgmPlayer.setMood(nextMood);
-                    playWaterChime(659.25, 0.35, 0.036);
-                },
-                { signal },
-            );
-        });
+        settingsModal?.addEventListener(
+            "click",
+            (e) => {
+                if (e.target === settingsModal) {
+                    closeSettings(true);
+                }
+            },
+            { signal },
+        );
+
+        document.addEventListener(
+            "keydown",
+            (e) => {
+                if (e.key === "Escape" && isSettingsOpen()) {
+                    closeSettings(true);
+                }
+            },
+            { signal },
+        );
 
         btnBgm?.addEventListener(
             "click",
@@ -1134,7 +1039,8 @@ export const titleScene: Scene = {
 
         btnSfx?.addEventListener(
             "click",
-            () => {
+            (e) => {
+                e.stopPropagation();
                 if (started) return;
                 sfxOn = !sfxOn;
                 syncAudioButtons();
@@ -1144,10 +1050,83 @@ export const titleScene: Scene = {
             { signal },
         );
 
+        fishButtons.forEach((btn) => {
+            btn.addEventListener(
+                "click",
+                (e) => {
+                    e.stopPropagation();
+                    if (started) return;
+                    const nextFish = btn.dataset.fish;
+                    if (!isFishType(nextFish)) return;
+                    fishType = nextFish;
+                    saveFishType(fishType);
+                    syncFishButtons();
+                    playWaterChime(783.99, 0.35, 0.038);
+                },
+                { signal },
+            );
+        });
+
+        // --- Event Handlers ---
+        const onCanvasClick = (e: MouseEvent): void => {
+            if (started || isSettingsOpen()) return;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            const nx = (e.clientX - rect.left) / rect.width;
+            const ny = (e.clientY - rect.top) / rect.height;
+            ripples.push({ nx, ny, age: 0, maxAge: 1.25, maxR: 62 });
+            attractX = nx;
+            attractY = ny;
+            attractTimer = 3.2;
+            playTapRippleNote();
+        };
+        canvas.addEventListener("click", onCanvasClick, { signal });
+
+        const onStartClick = (e: MouseEvent): void => {
+            e.stopPropagation();
+            if (started) return;
+            closeSettings(false);
+            if (!document.fullscreenElement) {
+                try {
+                    void document.documentElement.requestFullscreen?.().catch(() => {});
+                } catch {
+                    // Fullscreen is optional on this device.
+                }
+            }
+            // Unlock AudioContext synchronously inside the user gesture before scheduled arpeggio
+            getAudio();
+            ripples.push({
+                nx: 0.5,
+                ny: 0.82,
+                age: 0,
+                maxAge: 1.4,
+                maxR: 130,
+            });
+            playStartArpeggio();
+            bgmPlayer.fadeOutAndLock(0.6);
+            started = true;
+            startBloom = 0;
+            if (btnStart) {
+                btnStart.disabled = true;
+            }
+            if (btnSettings) {
+                btnSettings.disabled = true;
+            }
+            titleUI?.classList.add("is-hidden");
+            scheduleTimer(() => {
+                startedOverlay?.classList.add("is-visible");
+            }, 250);
+            scheduleTimer(() => {
+                changeScene("menuScene");
+            }, 900);
+        };
+        btnStart?.addEventListener("click", onStartClick, { signal });
+
         cleanupScene = () => {
             disposed = true;
             suspendedByVisibility = false;
             cancelAnimationFrame(rafId);
+            window.clearInterval(timeSyncInterval);
             events.abort();
             resizeObserver?.disconnect();
             timers.forEach((id) => window.clearTimeout(id));

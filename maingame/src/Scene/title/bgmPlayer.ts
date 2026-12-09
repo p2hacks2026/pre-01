@@ -1,60 +1,28 @@
 import dreamyPianoUrl from "./audio/bgm_dreamy_piano.wav";
 import dreamySteelpanUrl from "./audio/bgm_dreamy_steelpan.wav";
-import dreamyMarimbaUrl from "./audio/bgm_dreamy_marimba.wav";
 import dreamyGlockenspielUrl from "./audio/bgm_dreamy_glockenspiel.wav";
 
-import tropicalPianoUrl from "./audio/bgm_tropical_piano.wav";
-import tropicalSteelpanUrl from "./audio/bgm_tropical_steelpan.wav";
-import tropicalMarimbaUrl from "./audio/bgm_tropical_marimba.wav";
-import tropicalGlockenspielUrl from "./audio/bgm_tropical_glockenspiel.wav";
-
-import crescendoPianoUrl from "./audio/bgm_crescendo_piano.wav";
-import crescendoSteelpanUrl from "./audio/bgm_crescendo_steelpan.wav";
-import crescendoMarimbaUrl from "./audio/bgm_crescendo_marimba.wav";
-import crescendoGlockenspielUrl from "./audio/bgm_crescendo_glockenspiel.wav";
-
-export type BgmMood = "dreamy" | "tropical" | "crescendo";
-export type BgmStageKey = "ocean" | "deep" | "river" | "tank";
-type InstrumentKey = "piano" | "steelpan" | "marimba" | "glockenspiel";
+export type BgmStageKey = "ocean" | "deep";
+type InstrumentKey = "piano" | "steelpan" | "glockenspiel";
 
 const INSTRUMENTS: readonly InstrumentKey[] = [
     "piano",
     "steelpan",
-    "marimba",
     "glockenspiel",
 ];
 
-export const BGM_META: Record<BgmMood, { label: string; bpm: number }> = {
-    dreamy: { label: "幻想的 (BPM 76)", bpm: 76 },
-    tropical: { label: "トロピカル (BPM 105)", bpm: 105 },
-    crescendo: { label: "展開あり (BPM 88)", bpm: 88 },
-};
+const BGM_BPM = 76;
+const BASE_MASTER_GAIN = 0.82;
 
-const STEM_URLS: Record<BgmMood, Record<InstrumentKey, string>> = {
-    dreamy: {
-        piano: dreamyPianoUrl,
-        steelpan: dreamySteelpanUrl,
-        marimba: dreamyMarimbaUrl,
-        glockenspiel: dreamyGlockenspielUrl,
-    },
-    tropical: {
-        piano: tropicalPianoUrl,
-        steelpan: tropicalSteelpanUrl,
-        marimba: tropicalMarimbaUrl,
-        glockenspiel: tropicalGlockenspielUrl,
-    },
-    crescendo: {
-        piano: crescendoPianoUrl,
-        steelpan: crescendoSteelpanUrl,
-        marimba: crescendoMarimbaUrl,
-        glockenspiel: crescendoGlockenspielUrl,
-    },
+const STEM_URLS: Record<InstrumentKey, string> = {
+    piano: dreamyPianoUrl,
+    steelpan: dreamySteelpanUrl,
+    glockenspiel: dreamyGlockenspielUrl,
 };
 
 const INSTRUMENT_PAN: Record<InstrumentKey, number> = {
-    piano: -0.12,
-    steelpan: 0.18,
-    marimba: -0.28,
+    piano: -0.18,
+    steelpan: 0.16,
     glockenspiel: 0.30,
 };
 
@@ -67,28 +35,16 @@ interface StageAudioProfile {
 
 const STAGE_PROFILES: Record<BgmStageKey, StageAudioProfile> = {
     ocean: {
-        gains: { piano: 0.54, steelpan: 0.74, marimba: 0.48, glockenspiel: 0.46 },
-        filterFreq: 9800,
-        reverbWet: 0.34,
+        gains: { piano: 0.62, steelpan: 0.78, glockenspiel: 0.48 },
+        filterFreq: 10200,
+        reverbWet: 0.36,
         reverbDry: 0.88,
     },
     deep: {
-        gains: { piano: 0.70, steelpan: 0.24, marimba: 0.20, glockenspiel: 0.78 },
-        filterFreq: 3100,
+        gains: { piano: 0.74, steelpan: 0.26, glockenspiel: 0.80 },
+        filterFreq: 3200,
         reverbWet: 0.64,
         reverbDry: 0.66,
-    },
-    river: {
-        gains: { piano: 0.48, steelpan: 0.56, marimba: 0.80, glockenspiel: 0.52 },
-        filterFreq: 11800,
-        reverbWet: 0.20,
-        reverbDry: 0.94,
-    },
-    tank: {
-        gains: { piano: 0.64, steelpan: 0.50, marimba: 0.52, glockenspiel: 0.74 },
-        filterFreq: 10600,
-        reverbWet: 0.44,
-        reverbDry: 0.84,
     },
 };
 
@@ -104,13 +60,10 @@ type AudioWindow = Window & {
     __titleBgmActiveStoppers?: Set<() => void>;
 };
 
-const BASE_MASTER_GAIN = 0.82;
-
-// Cached per-AudioContext decoded buffers across scene re-entries
 let sharedAudioCtx: AudioContext | null = null;
 let sharedReverbBuffer: AudioBuffer | null = null;
-const decodedCache = new Map<BgmMood, Record<InstrumentKey, AudioBuffer>>();
-const pendingDecodes = new Map<BgmMood, Promise<Record<InstrumentKey, AudioBuffer>>>();
+let decodedBuffers: Record<InstrumentKey, AudioBuffer> | null = null;
+let pendingDecode: Promise<Record<InstrumentKey, AudioBuffer>> | null = null;
 
 function getGlobalStoppers(): Set<() => void> {
     const win = window as AudioWindow;
@@ -135,8 +88,8 @@ export function getSharedAudioContext(): AudioContext | null {
     if (sharedAudioCtx && sharedAudioCtx.state === "closed") {
         sharedAudioCtx = null;
         sharedReverbBuffer = null;
-        decodedCache.clear();
-        pendingDecodes.clear();
+        decodedBuffers = null;
+        pendingDecode = null;
     }
     if (!sharedAudioCtx) {
         const win = window as AudioWindow;
@@ -170,20 +123,13 @@ function getOrCreateReverbIR(ac: AudioContext): AudioBuffer {
     return ir;
 }
 
-async function loadMoodBuffers(
-    ac: AudioContext,
-    mood: BgmMood,
-): Promise<Record<InstrumentKey, AudioBuffer>> {
-    const cached = decodedCache.get(mood);
-    if (cached) return cached;
+async function loadStemBuffers(ac: AudioContext): Promise<Record<InstrumentKey, AudioBuffer>> {
+    if (decodedBuffers) return decodedBuffers;
+    if (pendingDecode) return pendingDecode;
 
-    const inflight = pendingDecodes.get(mood);
-    if (inflight) return inflight;
-
-    const urls = STEM_URLS[mood];
-    const promise = Promise.all(
+    pendingDecode = Promise.all(
         INSTRUMENTS.map(async (inst) => {
-            const res = await fetch(urls[inst]);
+            const res = await fetch(STEM_URLS[inst]);
             if (!res.ok) {
                 throw new Error(`Failed to load title BGM stem "${inst}" (${res.status})`);
             }
@@ -194,17 +140,16 @@ async function loadMoodBuffers(
     )
         .then((entries) => {
             const record = Object.fromEntries(entries) as Record<InstrumentKey, AudioBuffer>;
-            decodedCache.set(mood, record);
-            pendingDecodes.delete(mood);
+            decodedBuffers = record;
+            pendingDecode = null;
             return record;
         })
         .catch((err) => {
-            pendingDecodes.delete(mood);
+            pendingDecode = null;
             throw err;
         });
 
-    pendingDecodes.set(mood, promise);
-    return promise;
+    return pendingDecode;
 }
 
 function hardStopGroup(group: ActivePlaybackGroup): void {
@@ -242,7 +187,6 @@ export class TitleBgmPlayer {
     private lockedStopped = false;
     private disposed = false;
     private masterVolume = 1;
-    private mood: BgmMood = "dreamy";
     private stage: BgmStageKey = "ocean";
     private playToken = 0;
 
@@ -257,7 +201,6 @@ export class TitleBgmPlayer {
     private readonly globalStopper: () => void;
 
     constructor() {
-        // Ensure no orphaned BGM from HMR or prior scene entry is still playing
         stopAllTitleBgmInstances();
         this.globalStopper = () => {
             this.dispose();
@@ -265,16 +208,8 @@ export class TitleBgmPlayer {
         getGlobalStoppers().add(this.globalStopper);
     }
 
-    public getMood(): BgmMood {
-        return this.mood;
-    }
-
     public getBpm(): number {
-        return BGM_META[this.mood].bpm;
-    }
-
-    public isEnabled(): boolean {
-        return this.enabled;
+        return BGM_BPM;
     }
 
     public setMasterVolume(volume: number, rampSec = 0.12): void {
@@ -291,16 +226,12 @@ export class TitleBgmPlayer {
         gainParam.linearRampToValueAtTime(this.getTargetMasterGain(), now + Math.max(0.01, rampSec));
     }
 
-    public preload(mood: BgmMood = this.mood): void {
+    public preload(): void {
         const ac = getSharedAudioContext();
         if (!ac) return;
-        loadMoodBuffers(ac, mood).catch(() => {});
+        loadStemBuffers(ac).catch(() => {});
     }
 
-    /**
-     * Try starting BGM immediately only if AudioContext is already unlocked.
-     * Avoids creating a dangling ac.resume() promise before any user gesture.
-     */
     public tryAutoStartIfUnlocked(): void {
         if (
             this.disposed ||
@@ -313,12 +244,10 @@ export class TitleBgmPlayer {
         }
         const ac = getSharedAudioContext();
         if (!ac || ac.state !== "running") return;
-        void this.startCurrentMood(ac, 0.7);
+        const token = ++this.playToken;
+        void this.startLoopWithToken(ac, token, 0.7);
     }
 
-    /**
-     * Call inside a user gesture to unlock AudioContext and start BGM.
-     */
     public async startOrResume(): Promise<void> {
         if (this.disposed || this.lockedStopped || !this.enabled || this.masterVolume <= 0) return;
         if (this.activeGroup) return;
@@ -348,7 +277,7 @@ export class TitleBgmPlayer {
         }
 
         if (this.activeGroup) return;
-        await this.startCurrentMoodWithToken(ac, token, 0.65);
+        await this.startLoopWithToken(ac, token, 0.65);
     }
 
     public setEnabled(next: boolean): void {
@@ -363,48 +292,11 @@ export class TitleBgmPlayer {
         }
     }
 
-    public setMood(nextMood: BgmMood): void {
-        if (this.disposed || this.lockedStopped) return;
-        const moodChanged = this.mood !== nextMood;
-        this.mood = nextMood;
-        this.preload(nextMood);
-
-        if (!this.enabled || this.masterVolume <= 0) return;
-        if (!moodChanged && this.activeGroup) return;
-
-        const ac = getSharedAudioContext();
-        if (!ac) return;
-
-        const token = ++this.playToken;
-        if (ac.state === "suspended") {
-            ac.resume()
-                .then(() => {
-                    if (
-                        !this.disposed &&
-                        !this.lockedStopped &&
-                        this.enabled &&
-                        token === this.playToken &&
-                        ac.state === "running"
-                    ) {
-                        void this.startCurrentMoodWithToken(ac, token, 0.45);
-                    }
-                })
-                .catch(() => {});
-            return;
-        }
-
-        void this.startCurrentMoodWithToken(ac, token, 0.45);
-    }
-
     public setStage(nextStage: BgmStageKey): void {
         this.stage = nextStage;
         this.applyStageProfile(0.55);
     }
 
-    /**
-     * Permanently fade out and lock this player against any further restarts
-     * (used when TAP TO START transitions out of the title scene).
-     */
     public fadeOutAndLock(durationSec = 0.6): void {
         this.lockedStopped = true;
         this.enabled = false;
@@ -421,21 +313,18 @@ export class TitleBgmPlayer {
         this.hardStopAll();
     }
 
-    private async startCurrentMood(ac: AudioContext, fadeInSec: number): Promise<void> {
-        const token = ++this.playToken;
-        await this.startCurrentMoodWithToken(ac, token, fadeInSec);
+    private getTargetMasterGain(): number {
+        return BASE_MASTER_GAIN * this.masterVolume;
     }
 
-    private async startCurrentMoodWithToken(
+    private async startLoopWithToken(
         ac: AudioContext,
         token: number,
         fadeInSec: number,
     ): Promise<void> {
-        const targetMood = this.mood;
-
         let buffers: Record<InstrumentKey, AudioBuffer>;
         try {
-            buffers = await loadMoodBuffers(ac, targetMood);
+            buffers = await loadStemBuffers(ac);
         } catch {
             return;
         }
@@ -451,7 +340,6 @@ export class TitleBgmPlayer {
             return;
         }
 
-        // Stop any previous active or fading playback cleanly
         this.hardStopAll();
 
         const now = ac.currentTime;
@@ -535,10 +423,6 @@ export class TitleBgmPlayer {
         this.wetGain = wetGain;
     }
 
-    private getTargetMasterGain(): number {
-        return BASE_MASTER_GAIN * this.masterVolume;
-    }
-
     private applyStageProfile(rampSec: number): void {
         const ac = sharedAudioCtx;
         if (!ac || ac.state === "closed" || !this.activeGroup) return;
@@ -571,7 +455,6 @@ export class TitleBgmPlayer {
     }
 
     private fadeOutActive(durationSec: number): void {
-        // Hard-stop any previously fading groups immediately
         this.fadingGroups.forEach((g) => hardStopGroup(g));
         this.fadingGroups.clear();
 
@@ -596,7 +479,6 @@ export class TitleBgmPlayer {
         holdParamAtNow(group.masterGain.gain, now);
         group.masterGain.gain.linearRampToValueAtTime(0.0, stopAt);
 
-        // Schedule sample-accurate stop directly on the Web Audio clock
         group.sources.forEach((src) => {
             try {
                 src.stop(stopAt + 0.01);
