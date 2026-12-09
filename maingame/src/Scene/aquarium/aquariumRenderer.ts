@@ -1,5 +1,9 @@
-import type { Fish } from "../../fishData/class/fish.ts";
+import type { Fish, FishMovementType } from "../../fishData/class/fish.ts";
 import type { Rarity } from "../../fishData/type/rarity.ts";
+import { bottomSwimY, clamp, feedingProfiles, getBiteTransform, swimByType } from "./aquariumMotion.ts";
+import type { Drift } from "./aquariumMotion.ts";
+import { fishSilhouettes } from "./fishSilhouettes.ts";
+import { FishSprites } from "./fishSprites.ts";
 
 const fishColors: Record<Rarity, string> = {
     C: "#7ee5f5",
@@ -40,9 +44,14 @@ const swimRippleDuration = 0.55;
 const feedingX = 0.28;
 const feedingY = 0.38;
 const foodFallProgressBeforeTurn = 0.3;
-const peckInterval = 0.23;
 const pelletCount = 3;
-const feedingDurationAfterDrop = (pelletCount - 1) * peckInterval + 0.32;
+const pelletCrumbDuration = 0.18;
+const peckIntervals: Record<FishMovementType, number> = { Fish: 0.23, Jellyfish: 0.58, Squid: 0.26, GiantIsopod: 0.24 };
+const biteHalfDurations: Record<FishMovementType, number> = { Fish: 0.09, Jellyfish: 0.24, Squid: 0.10, GiantIsopod: 0.08 };
+
+function getFoodDepth(type: FishMovementType): number {
+    return type === "GiantIsopod" ? bottomSwimY : feedingY;
+}
 
 function needsCare(fish: Fish): boolean {
     return fish.isSick || fish.hunger <= fish.maxHunger * lowVitalRatio;
@@ -96,16 +105,26 @@ function straightCourse(heading: number, burst = false): SwimCourse {
 function drawFish(
     context: CanvasRenderingContext2D,
     rarity: Rarity,
+    type: FishMovementType,
     x: number,
     y: number,
     scale: number,
     heading: number,
     bellyUp = false,
+    stretchX = 1,
+    stretchY = 1,
 ): void {
     context.save();
     context.translate(x, y);
     context.rotate(heading);
-    context.scale(scale, scale);
+    context.scale(scale * stretchX, scale * stretchY);
+    if (type !== "Fish") {
+        const facingLeft = type !== "Jellyfish" && Math.cos(heading) < 0;
+        if (facingLeft !== bellyUp) context.scale(1, -1);
+        fishSilhouettes[type](context, fishColors[rarity]);
+        context.restore();
+        return;
+    }
     context.fillStyle = fishColors[rarity];
 
     context.beginPath();
@@ -168,6 +187,8 @@ interface Swimmer {
     course: SwimCourse;
     heading: number;
     rippleCooldown: number;
+    animationAge: number;
+    drift: Drift;
     entry?: { x: number; y: number; age: number };
     feeding?: Feeding;
 }
@@ -176,6 +197,10 @@ interface Feeding {
     turnStart: number;
     dropDuration: number;
     age: number;
+    phase: "ApproachingFood" | "Eating" | "Returning"; // No feeding object while idle.
+    peckInterval: number;
+    biteHalfDuration: number;
+    eatingDuration: number;
     origin?: FeedingOrigin;
 }
 
@@ -189,6 +214,8 @@ interface FeedingPose {
     x: number;
     y: number;
     heading: number;
+    stretchX: number;
+    stretchY: number;
 }
 
 interface FishHitRegion {
@@ -235,37 +262,54 @@ function getFallingPelletY(progress: number, foodY: number, scale: number, index
     return startY + (foodY - startY) * progress ** 1.3;
 }
 
-function getFeedingPose(feeding: Feeding, origin: FeedingOrigin, width: number, height: number, margin: number, scale: number): FeedingPose {
+function getFeedingPose(type: FishMovementType, feeding: Feeding, origin: FeedingOrigin, width: number, height: number, margin: number, scale: number): FeedingPose {
     const startX = margin + origin.x * width;
     const startY = margin + origin.y * height;
     const foodX = margin + feedingX * width;
-    const foodY = margin + feedingY * height;
+    const foodY = margin + getFoodDepth(type) * height;
     const dx = foodX - startX;
     const dy = foodY - startY;
-    const heading = Math.hypot(dx, dy) > scale ? Math.atan2(dy, dx) : origin.heading;
-    const { turnStart, dropDuration, age } = feeding;
-    const biteIndex = Math.max(0, Math.min(pelletCount - 1, Math.round((age - dropDuration) / peckInterval)));
-    const biteTime = dropDuration + biteIndex * peckInterval;
-    const peck = Math.max(0, 1 - Math.abs(age - biteTime) / 0.1);
-    const reach = (42 - 8 * peck) * scale;
+    const bottomDweller = type === "GiantIsopod";
+    // Jellyfish hover directly above the food so pellets rise through their tentacles.
+    const heading = type === "Jellyfish" ? Math.PI / 2 : bottomDweller ? (dx < 0 ? Math.PI : 0)
+        : Math.hypot(dx, dy) > scale ? Math.atan2(dy, dx) : origin.heading;
+    const { turnStart, dropDuration, age, peckInterval, biteHalfDuration } = feeding;
+    const firstBite = dropDuration + biteHalfDuration;
+    const biteIndex = clamp(Math.round((age - firstBite) / peckInterval), 0, pelletCount - 1);
+    const biteAge = age - (firstBite + biteIndex * peckInterval);
+    const pulse = clamp(1 - Math.abs(biteAge) / biteHalfDuration);
+    const { offset, scaleX: stretchX, scaleY: stretchY } = getBiteTransform(type, Math.sin(pulse * Math.PI / 2) ** 2);
+    const reach = feedingProfiles[type].reach * scale;
     const swimStart = turnStart + noticeDuration;
     const swimAge = Math.max(0, age - swimStart);
-    const approach = Math.min(1, swimAge / (dropDuration - swimStart - 0.12));
+    const progress = clamp(swimAge / (dropDuration - swimStart));
     const turnEnd = turnStart + noticeTurnDuration;
     const firstPelletY = getFallingPelletY(turnEnd / dropDuration, foodY, scale, 0);
     const noticeHeading = Math.atan2(firstPelletY - startY, foodX - 3 * scale - startX);
-    const facing = age < turnEnd
+    let facing = age < turnEnd
         ? easeHeading((age - turnStart) / noticeTurnDuration, origin.heading, noticeHeading)
         : easeHeading(Math.min(1, swimAge / 0.2), noticeHeading, heading);
+    if (type === "Jellyfish") facing = easeHeading(clamp((age - turnStart) / noticeDuration), origin.heading, 0);
+    if (type === "Squid") {
+        facing = easeHeading(clamp((age - turnStart) / noticeDuration), origin.heading, heading);
+    }
+    if (bottomDweller) facing = heading;
+    // Use the same margin as normal swimming and expand it with the current eating pose.
+    const clearance = margin * Math.max(1, stretchX, stretchY);
     return {
-        x: easePosition(approach, startX, foodX - Math.cos(heading) * reach),
-        y: easePosition(approach, startY, foodY - Math.sin(heading) * reach),
+        x: clamp(easePosition(progress, startX, foodX - Math.cos(heading) * reach) + Math.cos(heading) * offset * scale,
+            clearance, width + 2 * margin - clearance),
+        y: clamp(easePosition(progress, startY, foodY - Math.sin(heading) * reach) + (bottomDweller ? 0 : Math.sin(heading) * offset * scale),
+            clearance, height + 2 * margin - clearance),
         heading: facing,
+        stretchX,
+        stretchY,
     };
 }
 
 export class AquariumRenderer {
     private readonly context: CanvasRenderingContext2D;
+    private readonly sprites = new FishSprites();
     private readonly resizeObserver: ResizeObserver;
     private readonly hitRegions: FishHitRegion[] = [];
     private readonly departures = new Map<Fish, Departure>();
@@ -298,9 +342,11 @@ export class AquariumRenderer {
                 const x = animateEntry ? 0.16 + Math.random() * 0.3 : 0.15 + Math.random() * 0.7;
                 const initialY = animateEntry ? 0.28 + Math.random() * 0.25 : 0.15 + Math.random() * 0.7;
                 const minY = isWeakened(current) ? weakSwimMinY : 0;
-                const y = minY + initialY * (1 - minY);
+                const y = current.movementType === "GiantIsopod" ? bottomSwimY : minY + initialY * (1 - minY);
                 const direction = Math.random() < 0.5 ? -1 : 1;
                 const swimHeading = Math.atan2((Math.random() - 0.5) * 0.9, direction);
+                const entryHeading = direction > 0 ? 0.55 : Math.PI - 0.55;
+                const initialHeading = animateEntry ? entryHeading : swimHeading;
                 const cruiseSpeed = 48 + Math.random() * 34;
                 swimmer = {
                     x,
@@ -309,8 +355,11 @@ export class AquariumRenderer {
                     cruiseSpeed,
                     speed: cruiseSpeed,
                     course: straightCourse(swimHeading),
-                    heading: animateEntry ? (direction > 0 ? 0.55 : Math.PI - 0.55) : swimHeading,
+                    heading: current.movementType === "Jellyfish" ? 0
+                        : initialHeading + (current.movementType === "Squid" ? Math.PI : 0),
                     rippleCooldown: 0,
+                    animationAge: 0,
+                    drift: { age: x * 5, direction, vx: 0, vy: 0, heading: swimHeading },
                     entry: animateEntry ? { x, y, age: 0 } : undefined,
                 };
             }
@@ -380,18 +429,27 @@ export class AquariumRenderer {
     feedFish(fish: Fish): void {
         const swimmer = this.swimmers.get(fish);
         const scale = this.fishScale;
-        if (!swimmer || scale <= 0) return;
+        if (!swimmer || swimmer.feeding || fish.hp <= 0 || scale <= 0) return;
 
         const margin = fishMargin * scale;
+        const type = fish.movementType;
+        const profile = feedingProfiles[type];
         const dx = (feedingX - swimmer.x) * (this.width - 2 * margin);
-        const dy = (feedingY - swimmer.y) * (this.height - 2 * margin);
+        const dy = (getFoodDepth(type) - swimmer.y) * (this.height - 2 * margin);
         const distance = Math.hypot(dx, dy);
-        const swimDuration = Math.max(1.05, Math.min(2.35, distance / (220 * scale)));
+        const travelTime = distance / (profile.approachSpeed * scale);
+        const swimDuration = Math.max(profile.minApproach, type === "Fish" ? Math.min(2.35, travelTime) : travelTime);
         const dropDuration = (noticeDuration + swimDuration) / (1 - foodFallProgressBeforeTurn);
+        const peckInterval = peckIntervals[type];
+        const biteHalfDuration = biteHalfDurations[type];
         swimmer.feeding = {
             turnStart: dropDuration * foodFallProgressBeforeTurn,
             dropDuration,
             age: 0,
+            phase: "ApproachingFood",
+            peckInterval,
+            biteHalfDuration,
+            eatingDuration: (pelletCount - 1) * peckInterval + 2 * biteHalfDuration,
         };
     }
 
@@ -617,26 +675,43 @@ export class AquariumRenderer {
         swimmer.y = Math.max(minY, Math.min(1, y));
     }
 
-    private drawPellets({ age, dropDuration }: Feeding, foodX: number, foodY: number, scale: number): void {
+    private drawSwimmer(fish: Fish, x: number, y: number, scale: number, heading: number, age: number,
+        pose?: FeedingPose, bellyUp = false): void {
+        const { stretchX = 1, stretchY = 1 } = pose ?? {};
+        if (fish.sprite && this.sprites.draw(this.context, fish.sprite, x, y, scale * stretchX, scale * stretchY, heading, age, bellyUp)) return;
+        drawFish(this.context, fish.currentRarity, fish.movementType, x, y, scale, heading, bellyUp, stretchX, stretchY);
+    }
+
+    private drawPellets(
+        { age, dropDuration, peckInterval, biteHalfDuration }: Feeding,
+        foodX: number, foodY: number, scale: number,
+        absorbInto?: { x: number; y: number },
+    ): void {
         const { context } = this;
         context.save();
         for (let index = 0; index < pelletCount; index++) {
-            const biteTime = dropDuration + index * peckInterval;
+            const landingTime = dropDuration + index * peckInterval;
+            const consumeTime = landingTime + (absorbInto ? 2 : 1) * biteHalfDuration;
             const x = foodX + (index - 1) * 3 * scale;
             const y = foodY + (index % 2) * 3 * scale;
-            if (age < biteTime) {
-                const progress = age / biteTime;
+            if (age < consumeTime) {
+                const progress = clamp(age / landingTime);
                 const sway = (index - 1) * Math.sin(progress * Math.PI) * 6 * scale;
                 const fallY = getFallingPelletY(progress, y, scale, index);
+                const absorption = absorbInto ? clamp((age - landingTime) / (consumeTime - landingTime)) : 0;
+                const size = scale * (1 - absorption);
+                const pelletX = absorbInto ? easePosition(absorption, x + sway, absorbInto.x) : x + sway;
+                const pelletY = absorbInto ? easePosition(absorption, fallY, absorbInto.y) : fallY;
+                context.globalAlpha = 1 - absorption ** 2;
                 context.fillStyle = "#f6c77c";
                 context.strokeStyle = "#805023";
-                context.lineWidth = scale;
+                context.lineWidth = size;
                 context.beginPath();
-                context.ellipse(x + sway, fallY, 3 * scale, 2.25 * scale, progress * Math.PI, 0, Math.PI * 2);
+                context.ellipse(pelletX, pelletY, 3 * size, 2.25 * size, progress * Math.PI, 0, Math.PI * 2);
                 context.fill();
                 context.stroke();
-            } else if (age - biteTime < 0.18) {
-                const burst = (age - biteTime) / 0.18;
+            } else if (!absorbInto && age - consumeTime < pelletCrumbDuration) {
+                const burst = (age - consumeTime) / pelletCrumbDuration;
                 context.globalAlpha = 1 - burst;
                 context.fillStyle = "#ffe3a0";
                 for (const angle of [-2.5, -1.3, 0.2]) {
@@ -673,8 +748,16 @@ export class AquariumRenderer {
         const reacting = tapNoticeRemaining > 0;
         const tapTurnProgress = Math.min(1, (noticeDuration - tapNoticeRemaining) / noticeTurnDuration);
         for (const [fish, swimmer] of this.swimmers) {
-            if (fish.hp <= 0) continue;
+            if (fish.hp <= 0) {
+                swimmer.feeding = undefined;
+                continue;
+            }
+            if (scale <= 0) continue;
 
+            const type = fish.movementType;
+            // The squid artwork points toward its arms, opposite the leading mantle tip.
+            const swimFacingOffset = type === "Squid" ? Math.PI : 0;
+            swimmer.animationAge += elapsed;
             const tapStartHeading = attraction?.responders.get(fish);
             const responding = !swimmer.feeding && tapStartHeading !== undefined && canFollowTap(fish) ? attraction : undefined;
             const previousX = swimmer.x;
@@ -682,37 +765,54 @@ export class AquariumRenderer {
             const entry = swimmer.entry;
             if (entry) entry.age += elapsed;
             const drop = Math.min((entry?.age ?? dropDuration) / dropDuration, 1);
-            const feeding = drop === 1 && scale > 0 ? swimmer.feeding : undefined;
+            const feeding = drop === 1 ? swimmer.feeding : undefined;
             let feedingPose: FeedingPose | undefined;
+            let swimElapsed = elapsed;
             if (feeding) {
                 feeding.age += elapsed;
-                if (feeding.age >= feeding.dropDuration + feedingDurationAfterDrop) {
-                    swimmer.feeding = undefined;
-                    swimmer.swimHeading = swimmer.heading;
-                    swimmer.course = straightCourse(swimmer.heading);
+                // Pellet visibility is independent of the return timer and the already-applied care effect.
+                const returnAge = feeding.age - feeding.dropDuration - feeding.eatingDuration;
+                if (returnAge >= 0) {
+                    if (feeding.phase !== "Returning") {
+                        feeding.phase = "Returning";
+                        swimmer.swimHeading = swimmer.heading;
+                        swimmer.course = straightCourse(swimmer.heading);
+                        swimmer.speed = 0;
+                        swimmer.drift.vx = swimmer.drift.vy = 0;
+                        swimmer.drift.course = undefined;
+                    }
+                    const returnTime = feedingProfiles[type].returnTime;
+                    swimElapsed = Math.min(elapsed, returnAge) * easePosition(clamp(returnAge / returnTime), 0, 1);
+                    if (returnAge >= returnTime) swimmer.feeding = undefined;
                 } else if (feeding.age >= feeding.turnStart) {
+                    if (feeding.age >= feeding.dropDuration) feeding.phase = "Eating";
                     feeding.origin ??= { x: swimmer.x, y: swimmer.y, heading: swimmer.heading };
-                    feedingPose = getFeedingPose(feeding, feeding.origin, swimWidth, swimHeight, margin, scale);
+                    feedingPose = getFeedingPose(type, feeding, feeding.origin, swimWidth, swimHeight, margin, scale);
                     swimmer.x = (feedingPose.x - margin) / swimWidth;
                     swimmer.y = (feedingPose.y - margin) / swimHeight;
                 }
             }
+            let motionHeading: number | undefined;
             if (!feedingPose && drop === 1 && !(responding && reacting)) {
                 const hpSpeed = (fish.hp / fish.maxHp) ** 1.7;
-                const swimTime = elapsed * hpSpeed * (needsCare(fish) ? weakSwimSpeed : 1);
+                const swimTime = swimElapsed * hpSpeed * (needsCare(fish) ? weakSwimSpeed : 1);
                 const minY = isWeakened(fish) ? weakSwimMinY : 0;
-                if (responding) {
-                    const slot = responding.targets.get(fish);
-                    const targetX = ((slot?.x ?? responding.x * this.width) - margin) / swimWidth;
-                    const targetY = ((slot?.y ?? responding.y * this.height) - margin) / swimHeight;
-                    const dx = Math.max(0, Math.min(1, targetX)) - swimmer.x;
-                    const dy = Math.max(minY, Math.min(1, targetY)) - swimmer.y;
+                const slot = responding?.targets.get(fish);
+                const target = responding && {
+                    x: clamp(((slot?.x ?? responding.x * this.width) - margin) / swimWidth),
+                    y: clamp(((slot?.y ?? responding.y * this.height) - margin) / swimHeight, minY),
+                };
+                if (type !== "Fish" && swimmer.y >= minY && swimElapsed > 0) {
+                    motionHeading = swimByType(type, swimmer, swimTime, swimWidth / scale, swimHeight / scale, minY, target);
+                } else if (target && type === "Fish") {
+                    const dx = target.x - swimmer.x;
+                    const dy = target.y - swimmer.y;
                     const approach = 1 - Math.exp(-attractionResponse * swimTime);
                     swimmer.x += dx * approach;
                     if (swimmer.y >= minY) {
                         swimmer.y += dy * approach;
                     }
-                } else if (swimmer.y >= minY) {
+                } else if (type === "Fish" && swimmer.y >= minY && (feeding?.phase !== "Returning" || swimElapsed > 0)) {
                     this.swimFreely(swimmer, swimTime, swimWidth, swimHeight, minY, scale);
                 }
 
@@ -731,9 +831,13 @@ export class AquariumRenderer {
             let targetHeading = swimmer.heading;
             if (feedingPose) {
                 targetHeading = feedingPose.heading;
+            } else if (motionHeading !== undefined) {
+                targetHeading = motionHeading + swimFacingOffset;
+            } else if (type === "Jellyfish" || (type === "GiantIsopod" && drop === 1)) {
+                targetHeading = type === "Jellyfish" ? 0 : Math.cos(swimmer.heading) < 0 ? Math.PI : 0;
             } else if (drop < 1) {
                 const entryTilt = 0.55 * (1 - drop);
-                targetHeading = Math.cos(swimmer.swimHeading) > 0 ? entryTilt : Math.PI - entryTilt;
+                targetHeading = (Math.cos(swimmer.swimHeading) > 0 ? entryTilt : Math.PI - entryTilt) + swimFacingOffset;
             } else if (distance > facingThreshold) {
                 targetHeading = Math.atan2(dy, dx);
             } else if (responding) {
@@ -744,9 +848,9 @@ export class AquariumRenderer {
                     targetHeading = reacting ? easeHeading(tapTurnProgress, tapStartHeading ?? swimmer.heading, tapHeading) : tapHeading;
                 }
             }
-            const heading = feedingPose || (responding && reacting && drop === 1)
+            const heading = feedingPose || (type === "GiantIsopod" && drop === 1) || (responding && reacting && drop === 1)
                 ? targetHeading
-                : turnToward(swimmer.heading, targetHeading, elapsed);
+                : turnToward(swimmer.heading, targetHeading, feeding?.phase === "Returning" && type !== "Squid" ? swimElapsed : elapsed);
             swimmer.heading = heading;
             if (responding && !reacting && drop === 1) swimmer.swimHeading = heading;
             swimmer.rippleCooldown = Math.max(0, swimmer.rippleCooldown - elapsed);
@@ -754,17 +858,19 @@ export class AquariumRenderer {
             const attractionRipple = responding !== undefined && distance > fastAttractionSpeed * scale * elapsed;
             if (swimmer.rippleCooldown === 0 && (burstRipple || attractionRipple)) {
                 const offset = 28 * scale;
+                const wakeHeading = type === "Squid" ? Math.atan2(dy, dx) : targetHeading;
                 this.swimRipples.push({
-                    x: (x - offset * Math.cos(targetHeading)) / this.width,
-                    y: (y - offset * Math.sin(targetHeading)) / this.height,
-                    heading: targetHeading,
+                    x: (x - offset * Math.cos(wakeHeading)) / this.width,
+                    y: (y - offset * Math.sin(wakeHeading)) / this.height,
+                    heading: wakeHeading,
                     age: 0,
                 });
                 swimmer.rippleCooldown = swimRippleInterval;
             }
-            drawFish(this.context, fish.currentRarity, x, y, scale, heading);
+            this.drawSwimmer(fish, x, y, scale, heading, swimmer.animationAge, feedingPose);
             if (feeding && swimmer.feeding === feeding) {
-                this.drawPellets(feeding, margin + feedingX * swimWidth, margin + feedingY * swimHeight, scale);
+                this.drawPellets(feeding, margin + feedingX * swimWidth, margin + getFoodDepth(type) * swimHeight, scale,
+                    type === "Jellyfish" ? { x, y } : undefined);
             }
             if (scale > 0 && y + 22 * scale > 0) {
                 this.hitRegions.push({ fish, x, y, scale, heading });
@@ -789,7 +895,7 @@ export class AquariumRenderer {
             departure.heading = turnToward(departure.heading, exitHeading, elapsed);
             const x = easePosition(progress, startX, endX);
             const y = easePosition(progress, startY, -margin);
-            drawFish(this.context, fish.currentRarity, x, y, scale, departure.heading);
+            this.drawSwimmer(fish, x, y, scale, departure.heading, departure.age);
         }
         for (const [fish, float] of this.deathFloats) {
             float.age += elapsed;
@@ -804,7 +910,7 @@ export class AquariumRenderer {
             const y = easePosition(progress, startY, surfaceY);
             this.context.save();
             this.context.globalAlpha = 1 - Math.max(0, float.age - deathRiseDuration) / deathFadeDuration;
-            drawFish(this.context, fish.currentRarity, float.x * this.width, y, scale, float.heading, true);
+            this.drawSwimmer(fish, float.x * this.width, y, scale, float.heading, float.age, undefined, true);
             this.context.restore();
         }
         const tapReactionProgress = reacting && tapNoticeRemaining <= surpriseDuration
