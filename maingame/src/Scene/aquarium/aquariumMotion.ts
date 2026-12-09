@@ -52,10 +52,30 @@ const edgeLookAhead = 0.3;
 const idleDepthResponse = 0.65;
 const stoppedSpeed = 0.25;
 const squidMinFacingSpeed = 5;
+const isopodTurnRate = Math.PI / 0.42;
 const tau = 2 * Math.PI;
 
 export function clamp(value: number, min = 0, max = 1): number {
     return Math.max(min, Math.min(max, value));
+}
+
+export function easePosition(progress: number, start: number, end: number): number {
+    const ease = progress * progress * (3 - 2 * progress);
+    return start + (end - start) * ease;
+}
+
+export function headingDifference(heading: number, target: number): number {
+    const difference = target - heading;
+    return Math.atan2(Math.sin(difference), Math.cos(difference));
+}
+
+export function easeHeading(progress: number, heading: number, target: number): number {
+    return heading + easePosition(progress, 0, headingDifference(heading, target));
+}
+
+export function advanceIsopodYaw(yaw: number, target: number, elapsed: number): number {
+    const step = isopodTurnRate * elapsed;
+    return yaw + clamp(target - yaw, -step, step);
 }
 
 export interface Drift {
@@ -64,6 +84,7 @@ export interface Drift {
     vx: number;
     vy: number;
     heading: number;
+    isopodYaw: number;
     course?: { step: number; age: number; duration: number; depth: number };
 }
 
@@ -124,15 +145,21 @@ export function swimByType(
         vx: clamp((target.x - x) * width * response, -speed, speed),
         vy: clamp((target.y - y) * height * response, -verticalSpeed, verticalSpeed),
     } : getIdleVelocity(type, drift, x, y, elapsed, width, height, minY);
+    let horizontalSpeed = vx;
+    if (type === "GiantIsopod") {
+        const targetYaw = (vx === 0 ? drift.isopodYaw > Math.PI / 2 : vx < 0) ? Math.PI : 0;
+        drift.isopodYaw = advanceIsopodYaw(drift.isopodYaw, targetYaw, elapsed);
+        if (Math.abs(drift.isopodYaw - targetYaw) > 1e-6) horizontalSpeed = 0;
+    }
     const blend = 1 - Math.exp(-response * elapsed);
-    drift.vx += (vx - drift.vx) * blend;
+    drift.vx += (horizontalSpeed - drift.vx) * blend;
     drift.vy += (vy - drift.vy) * blend;
-    if (vx === 0 && Math.abs(drift.vx) < stoppedSpeed) drift.vx = 0;
+    if (horizontalSpeed === 0 && Math.abs(drift.vx) < stoppedSpeed) drift.vx = 0;
     swimmer.x = clamp(x + drift.vx * elapsed / width);
     swimmer.y = type === "GiantIsopod" ? bottomSwimY : clamp(y + drift.vy * elapsed / height, minY);
 
     if (type === "Jellyfish") return driftTilt * Math.sin(tau * drift.age / jellySwayPeriod);
-    if (type === "GiantIsopod") return (Math.abs(drift.vx) < stoppedSpeed ? drift.direction : drift.vx) < 0 ? Math.PI : 0;
+    if (type === "GiantIsopod") return drift.isopodYaw > Math.PI / 2 ? Math.PI : 0;
     if (Math.hypot(drift.vx, drift.vy) >= squidMinFacingSpeed) drift.heading = Math.atan2(drift.vy, drift.vx);
     return drift.heading;
 }
