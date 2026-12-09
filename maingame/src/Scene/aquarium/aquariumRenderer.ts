@@ -1,7 +1,9 @@
 import type { Fish, FishMovementType } from "../../fishData/class/fish.ts";
 import type { Rarity } from "../../fishData/type/rarity.ts";
-import { bottomSwimY, clamp, feedingProfiles, getBiteTransform, swimByType } from "./aquariumMotion.ts";
+import { bottomSwimY, clamp, easeHeading, easePosition, feedingProfiles, getBiteTransform, headingDifference, swimByType } from "./aquariumMotion.ts";
 import type { Drift } from "./aquariumMotion.ts";
+import { getEntryPose, getExitPose, transferDepth, transferProfiles } from "./aquariumTransfers.ts";
+import type { TransferExitType, TransferPose } from "./aquariumTransfers.ts";
 import { fishSilhouettes } from "./fishSilhouettes.ts";
 import { FishSprites } from "./fishSprites.ts";
 
@@ -13,14 +15,16 @@ const fishColors: Record<Rarity, string> = {
     "!R": "#ff9ab2",
 };
 
-const dropDuration = 0.5;
 const minExitDuration = 1.6;
 const exitSpeed = 0.46;
 const deathRiseDuration = 1.6;
 const deathFadeDuration = 0.5;
-const firstBubbleTime = 0.15;
-const bubbleLifetime = 0.7;
-const bubbleCount = 9;
+const isopodExitSpeed = 75;
+const isopodFrontWidth = 0.30;
+const entryBubbleCount = 24;
+const entryBubbleLifetime = 0.9;
+const minIsopodExitDuration = 0.9;
+const maxIsopodExitDuration = 4.2;
 const fishMargin = 40;
 const lowVitalRatio = 0.25;
 const weakSwimSpeed = 0.5;
@@ -67,20 +71,6 @@ function canFollowTap(fish: Fish): boolean {
 
 function lowerThirdStart(height: number, margin: number): number {
     return height > 0 ? (height * (2 / 3) - margin) / (height - 2 * margin) : 2 / 3;
-}
-
-function easePosition(progress: number, start: number, end: number): number {
-    const ease = progress * progress * (3 - 2 * progress);
-    return start + (end - start) * ease;
-}
-
-function headingDifference(heading: number, target: number): number {
-    const difference = target - heading;
-    return Math.atan2(Math.sin(difference), Math.cos(difference));
-}
-
-function easeHeading(progress: number, heading: number, target: number): number {
-    return heading + easePosition(progress, 0, headingDifference(heading, target));
 }
 
 function turnToward(heading: number, target: number, elapsed: number): number {
@@ -189,8 +179,18 @@ interface Swimmer {
     rippleCooldown: number;
     animationAge: number;
     drift: Drift;
-    entry?: { x: number; y: number; age: number };
+    entry?: Entry;
     feeding?: Feeding;
+}
+
+interface Entry {
+    x: number;
+    y: number;
+    age: number;
+    direction: number;
+    heading: number;
+    // Starting pose in canvas fractions when a removal was interrupted.
+    from?: TransferPose;
 }
 
 interface Feeding {
@@ -208,6 +208,7 @@ interface FeedingOrigin {
     x: number;
     y: number;
     heading: number;
+    isopodYaw: number;
 }
 
 interface FeedingPose {
@@ -216,6 +217,7 @@ interface FeedingPose {
     heading: number;
     stretchX: number;
     stretchY: number;
+    isopodYaw?: number;
 }
 
 interface FishHitRegion {
@@ -241,6 +243,9 @@ interface Departure {
     heading: number;
     age: number;
     duration: number;
+    opacity: number;
+    animationAge: number;
+    isopodYaw?: number;
 }
 
 interface DeathFloat {
@@ -294,6 +299,9 @@ function getFeedingPose(type: FishMovementType, feeding: Feeding, origin: Feedin
         facing = easeHeading(clamp((age - turnStart) / noticeDuration), origin.heading, heading);
     }
     if (bottomDweller) facing = heading;
+    const isopodYaw = bottomDweller
+        ? easePosition(clamp((age - turnStart) / noticeDuration), origin.isopodYaw, heading)
+        : undefined;
     // Use the same margin as normal swimming and expand it with the current eating pose.
     const clearance = margin * Math.max(1, stretchX, stretchY);
     return {
@@ -304,6 +312,7 @@ function getFeedingPose(type: FishMovementType, feeding: Feeding, origin: Feedin
         heading: facing,
         stretchX,
         stretchY,
+        isopodYaw,
     };
 }
 
@@ -345,8 +354,6 @@ export class AquariumRenderer {
                 const y = current.movementType === "GiantIsopod" ? bottomSwimY : minY + initialY * (1 - minY);
                 const direction = Math.random() < 0.5 ? -1 : 1;
                 const swimHeading = Math.atan2((Math.random() - 0.5) * 0.9, direction);
-                const entryHeading = direction > 0 ? 0.55 : Math.PI - 0.55;
-                const initialHeading = animateEntry ? entryHeading : swimHeading;
                 const cruiseSpeed = 48 + Math.random() * 34;
                 swimmer = {
                     x,
@@ -356,12 +363,18 @@ export class AquariumRenderer {
                     speed: cruiseSpeed,
                     course: straightCourse(swimHeading),
                     heading: current.movementType === "Jellyfish" ? 0
-                        : initialHeading + (current.movementType === "Squid" ? Math.PI : 0),
+                        : swimHeading + (current.movementType === "Squid" ? Math.PI : 0),
                     rippleCooldown: 0,
                     animationAge: 0,
-                    drift: { age: x * 5, direction, vx: 0, vy: 0, heading: swimHeading },
-                    entry: animateEntry ? { x, y, age: 0 } : undefined,
+                    drift: { age: x * 5, direction, vx: 0, vy: 0, heading: swimHeading, isopodYaw: direction < 0 ? Math.PI : 0 },
+                    entry: animateEntry ? { x, y, age: 0, direction, heading: swimHeading } : undefined,
                 };
+                const departure = this.departures.get(current);
+                if (swimmer.entry && departure && current.movementType !== "Fish" && this.fishScale > 0) {
+                    const pose = this.getNonFishExitPose(current.movementType, departure, fishMargin * this.fishScale);
+                    swimmer.entry.from = { ...pose, x: pose.x / this.width, y: pose.y / this.height };
+                    swimmer.animationAge = departure.animationAge + departure.age;
+                }
             }
             swimmers.set(current, swimmer);
             this.departures.delete(current);
@@ -373,7 +386,37 @@ export class AquariumRenderer {
     }
 
     startExit(fish: Fish): void {
+        const type = fish.movementType;
         const region = this.hitRegions.find((region) => region.fish === fish);
+        if (type !== "Fish") {
+            const swimmer = this.swimmers.get(fish);
+            const scale = this.fishScale;
+            if (!swimmer || scale <= 0) return;
+            const margin = fishMargin * scale;
+            const spanX = this.width - 2 * margin;
+            const spanY = this.height - 2 * margin;
+            const entry = swimmer.entry;
+            const pose = entry && entry.age < transferProfiles[type].entryDuration ? this.getSwimmerEntryPose(type, entry, margin) : {
+                x: region?.x ?? margin + swimmer.x * spanX,
+                y: region?.y ?? margin + swimmer.y * spanY,
+                heading: region?.heading ?? swimmer.heading,
+                opacity: 1,
+                isopodYaw: swimmer.drift.isopodYaw,
+            };
+            const leftHalf = pose.x < this.width / 2;
+            const targetX = type === "GiantIsopod" ? (leftHalf ? 0 : this.width)
+                : clamp(pose.x + (leftHalf ? 1 : -1) * transferProfiles[type].exitDistance * spanX, margin, this.width - margin);
+            const duration = type === "GiantIsopod"
+                ? clamp(Math.hypot(clamp(targetX, margin, this.width - margin) - pose.x, Math.max(0, margin + bottomSwimY * spanY - pose.y))
+                    / (isopodExitSpeed * scale), minIsopodExitDuration, maxIsopodExitDuration)
+                : transferProfiles[type].exitDuration;
+            this.departures.set(fish, {
+                x: pose.x / this.width, y: pose.y / this.height, targetX: targetX / this.width,
+                heading: pose.heading, opacity: pose.opacity, age: 0, duration, animationAge: swimmer.animationAge,
+                isopodYaw: pose.isopodYaw,
+            });
+            return;
+        }
         if (!region) return;
 
         const margin = fishMargin * region.scale;
@@ -386,6 +429,8 @@ export class AquariumRenderer {
             heading: region.heading,
             age: 0,
             duration: Math.max(minExitDuration, distance / (this.width * exitSpeed)),
+            opacity: 1,
+            animationAge: 0,
         });
     }
 
@@ -409,7 +454,8 @@ export class AquariumRenderer {
         if (this.width <= 0 || this.height <= 0) return;
 
         const responders = new Map([...this.swimmers]
-            .filter(([fish, swimmer]) => !swimmer.feeding && canFollowTap(fish))
+            .filter(([fish, swimmer]) => !swimmer.feeding && (!swimmer.entry || swimmer.entry.age >= transferProfiles[fish.movementType].entryDuration)
+                && canFollowTap(fish))
             .map(([fish, swimmer]) => [fish, swimmer.heading] as const));
         if (responders.size === 0) {
             this.attraction = undefined;
@@ -506,7 +552,7 @@ export class AquariumRenderer {
         const tapY = attraction.y * this.height;
         const responders = [...this.swimmers].filter(([fish]) => attraction.responders.has(fish) && canFollowTap(fish));
         const nearby = responders.flatMap(([fish, swimmer]) => {
-            if (swimmer.entry && swimmer.entry.age < dropDuration) return [];
+            if (swimmer.entry && swimmer.entry.age < transferProfiles[fish.movementType].entryDuration) return [];
 
             const x = margin + swimmer.x * (this.width - 2 * margin);
             const y = margin + swimmer.y * (this.height - 2 * margin);
@@ -593,31 +639,6 @@ export class AquariumRenderer {
         context.restore();
     }
 
-    private drawEntryBubbles(x: number, landingY: number, age: number, scale: number): void {
-        const { context } = this;
-        context.save();
-        context.strokeStyle = "#d4fcff";
-        context.lineWidth = Math.max(1, 1.2 * scale);
-        for (let index = 0; index < bubbleCount; index++) {
-            const fraction = index / (bubbleCount - 1);
-            const birthTime = dropDuration - (dropDuration - firstBubbleTime) * (1 - fraction);
-            const progress = (age - birthTime) / bubbleLifetime;
-            if (progress < 0 || progress >= 1) continue;
-
-            const spread = (index % 2 === 0 ? -1 : 1) * (16 + (index % 3) * 5);
-            const bubbleX = x + (spread * (0.6 + progress) + 4 * Math.sin(5 * progress + index)) * scale;
-            const radius = (3 + (index % 3) * 1.4 + progress * 2) * scale;
-            const fishY = easePosition(birthTime / dropDuration, -fishMargin * scale, landingY);
-            const originY = Math.max((8 + (index % 3) * 3) * scale, fishY);
-            const bubbleY = originY - 60 * progress * scale;
-            context.globalAlpha = 0.85 * (1 - progress);
-            context.beginPath();
-            context.arc(bubbleX, bubbleY, radius, 0, Math.PI * 2);
-            context.stroke();
-        }
-        context.restore();
-    }
-
     private planLoop(swimmer: Swimmer, width: number, height: number, minY: number, scale: number): SwimCourse | undefined {
         const preferLarge = Math.random() < 0.5;
         const direction = Math.random() < 0.5 ? -1 : 1;
@@ -676,10 +697,98 @@ export class AquariumRenderer {
     }
 
     private drawSwimmer(fish: Fish, x: number, y: number, scale: number, heading: number, age: number,
-        pose?: FeedingPose, bellyUp = false): void {
-        const { stretchX = 1, stretchY = 1 } = pose ?? {};
+        pose?: FeedingPose, bellyUp = false, isopodYaw?: number): void {
+        let { stretchX = 1 } = pose ?? {};
+        const { stretchY = 1 } = pose ?? {};
+        if (fish.movementType === "GiantIsopod" && isopodYaw !== undefined) {
+            const facing = Math.cos(isopodYaw);
+            const pitch = Math.atan2(Math.sin(heading), Math.abs(Math.cos(heading)));
+            // Foreshorten the side view as it turns through the front-facing pose.
+            stretchX *= Math.hypot(facing, isopodFrontWidth * Math.sin(isopodYaw));
+            heading = facing < 0 ? Math.PI - pitch : pitch;
+        }
         if (fish.sprite && this.sprites.draw(this.context, fish.sprite, x, y, scale * stretchX, scale * stretchY, heading, age, bellyUp)) return;
         drawFish(this.context, fish.currentRarity, fish.movementType, x, y, scale, heading, bellyUp, stretchX, stretchY);
+    }
+
+    private getSwimmerEntryPose(type: FishMovementType, entry: Entry, margin: number,
+        progress = clamp(entry.age / transferProfiles[type].entryDuration)): TransferPose {
+        const spanX = this.width - 2 * margin;
+        const spanY = this.height - 2 * margin;
+        const { direction, heading } = entry;
+        const { entryDistance } = transferProfiles[type];
+        const end: TransferPose = {
+            x: margin + entry.x * spanX,
+            y: margin + entry.y * spanY,
+            heading: type === "Fish" ? heading
+                : type === "Jellyfish" ? 0 : type === "Squid" ? heading + Math.PI : direction < 0 ? Math.PI : 0,
+            opacity: 1,
+        };
+        const source = entry.from;
+        const start = source ? {
+            ...source,
+            x: clamp(source.x * this.width, margin, this.width - margin),
+            y: clamp(source.y * this.height, margin, this.height - margin),
+        } : {
+            x: clamp(end.x - direction * entryDistance * spanX, margin, this.width - margin),
+            y: type === "Fish" ? -margin : Math.min(end.y, margin + transferDepth * spanY),
+            heading: type === "Fish" ? (direction < 0 ? Math.PI - 0.5 : 0.5) : end.heading,
+            opacity: 0,
+        };
+        return getEntryPose(type, start, end, progress);
+    }
+
+    private getNonFishExitPose(type: TransferExitType, departure: Departure, margin: number): TransferPose {
+        const start = {
+            x: clamp(departure.x * this.width, margin, this.width - margin),
+            y: clamp(departure.y * this.height, margin, this.height - margin),
+            heading: departure.heading,
+            opacity: departure.opacity,
+            isopodYaw: departure.isopodYaw,
+        };
+        const spanY = this.height - 2 * margin;
+        const x = clamp(departure.targetX * this.width, margin, this.width - margin);
+        const end = {
+            x,
+            y: type === "GiantIsopod" ? Math.max(start.y, margin + bottomSwimY * spanY)
+                : Math.min(start.y, margin + transferDepth * spanY),
+            heading: type === "GiantIsopod" && departure.targetX === 0 ? Math.PI : 0,
+            opacity: 0,
+        };
+        return getExitPose(type, start, end, clamp(departure.age / departure.duration));
+    }
+
+    private drawTransfer(fish: Fish, pose: TransferPose, scale: number, age: number): void {
+        this.context.save();
+        this.context.globalAlpha = pose.opacity;
+        this.drawSwimmer(fish, pose.x, pose.y, scale, pose.heading, age, undefined, false, pose.isopodYaw);
+        this.context.restore();
+    }
+
+    private drawEntryBubbles(type: FishMovementType, entry: Entry, scale: number): void {
+        const { context } = this;
+        const margin = fishMargin * scale;
+        const { entryDuration } = transferProfiles[type];
+        const firstBubble = type === "Fish" ? 0.30 : 0.12;
+        context.save();
+        context.strokeStyle = "#d4fcff";
+        context.lineWidth = Math.max(1, 1.2 * scale);
+        for (let index = 0; index < entryBubbleCount; index++) {
+            const fraction = index / (entryBubbleCount - 1);
+            const birth = firstBubble + (0.92 - firstBubble) * fraction;
+            const progress = (entry.age - birth * entryDuration) / entryBubbleLifetime;
+            if (progress < 0 || progress >= 1) continue;
+            const origin = this.getSwimmerEntryPose(type, entry, margin, birth);
+            const spread = (index % 2 === 0 ? -1 : 1) * (16 + (index % 3) * 5);
+            const bubbleX = origin.x + (spread * (0.6 + progress) + 4 * Math.sin(5 * progress + index)) * scale;
+            const bubbleY = Math.max(8 * scale, origin.y) - (48 + (index % 5) * 6) * progress * scale;
+            const radius = (2 + (index % 5) * 0.9 + progress * 2) * scale;
+            context.globalAlpha = 0.85 * (1 - progress);
+            context.beginPath();
+            context.arc(bubbleX, bubbleY, radius, 0, Math.PI * 2);
+            context.stroke();
+        }
+        context.restore();
     }
 
     private drawPellets(
@@ -758,14 +867,32 @@ export class AquariumRenderer {
             // The squid artwork points toward its arms, opposite the leading mantle tip.
             const swimFacingOffset = type === "Squid" ? Math.PI : 0;
             swimmer.animationAge += elapsed;
+            const entry = swimmer.entry;
+            if (entry) {
+                const { entryDuration } = transferProfiles[type];
+                const wasEntering = entry.age < entryDuration;
+                entry.age += elapsed;
+                this.drawEntryBubbles(type, entry, scale);
+                if (wasEntering) {
+                    const pose = this.getSwimmerEntryPose(type, entry, margin);
+                    swimmer.heading = pose.heading;
+                    if (pose.isopodYaw !== undefined) swimmer.drift.isopodYaw = pose.isopodYaw;
+                    if (entry.age < entryDuration) {
+                        this.drawTransfer(fish, pose, scale, swimmer.animationAge);
+                        if (pose.opacity >= 0.4 && pose.y + 22 * scale > 0) {
+                            this.hitRegions.push({ fish, x: pose.x, y: pose.y, scale, heading: pose.heading });
+                        }
+                        continue;
+                    }
+                    if (type === "Fish") swimmer.speed = 0;
+                }
+                if (entry.age >= entryDuration + entryBubbleLifetime) swimmer.entry = undefined;
+            }
             const tapStartHeading = attraction?.responders.get(fish);
             const responding = !swimmer.feeding && tapStartHeading !== undefined && canFollowTap(fish) ? attraction : undefined;
             const previousX = swimmer.x;
             const previousY = swimmer.y;
-            const entry = swimmer.entry;
-            if (entry) entry.age += elapsed;
-            const drop = Math.min((entry?.age ?? dropDuration) / dropDuration, 1);
-            const feeding = drop === 1 ? swimmer.feeding : undefined;
+            const feeding = swimmer.feeding;
             let feedingPose: FeedingPose | undefined;
             let swimElapsed = elapsed;
             if (feeding) {
@@ -786,14 +913,15 @@ export class AquariumRenderer {
                     if (returnAge >= returnTime) swimmer.feeding = undefined;
                 } else if (feeding.age >= feeding.turnStart) {
                     if (feeding.age >= feeding.dropDuration) feeding.phase = "Eating";
-                    feeding.origin ??= { x: swimmer.x, y: swimmer.y, heading: swimmer.heading };
+                    feeding.origin ??= { x: swimmer.x, y: swimmer.y, heading: swimmer.heading, isopodYaw: swimmer.drift.isopodYaw };
                     feedingPose = getFeedingPose(type, feeding, feeding.origin, swimWidth, swimHeight, margin, scale);
                     swimmer.x = (feedingPose.x - margin) / swimWidth;
                     swimmer.y = (feedingPose.y - margin) / swimHeight;
+                    if (feedingPose.isopodYaw !== undefined) swimmer.drift.isopodYaw = feedingPose.isopodYaw;
                 }
             }
             let motionHeading: number | undefined;
-            if (!feedingPose && drop === 1 && !(responding && reacting)) {
+            if (!feedingPose && !(responding && reacting)) {
                 const hpSpeed = (fish.hp / fish.maxHp) ** 1.7;
                 const swimTime = swimElapsed * hpSpeed * (needsCare(fish) ? weakSwimSpeed : 1);
                 const minY = isWeakened(fish) ? weakSwimMinY : 0;
@@ -821,9 +949,8 @@ export class AquariumRenderer {
                 }
             }
 
-            const swimY = margin + swimmer.y * swimHeight;
             const x = margin + swimmer.x * swimWidth;
-            const y = easePosition(drop, -margin, swimY);
+            const y = margin + swimmer.y * swimHeight;
             const dx = (swimmer.x - previousX) * swimWidth;
             const dy = (swimmer.y - previousY) * swimHeight;
             const distance = Math.hypot(dx, dy);
@@ -833,11 +960,8 @@ export class AquariumRenderer {
                 targetHeading = feedingPose.heading;
             } else if (motionHeading !== undefined) {
                 targetHeading = motionHeading + swimFacingOffset;
-            } else if (type === "Jellyfish" || (type === "GiantIsopod" && drop === 1)) {
+            } else if (type === "Jellyfish" || type === "GiantIsopod") {
                 targetHeading = type === "Jellyfish" ? 0 : Math.cos(swimmer.heading) < 0 ? Math.PI : 0;
-            } else if (drop < 1) {
-                const entryTilt = 0.55 * (1 - drop);
-                targetHeading = (Math.cos(swimmer.swimHeading) > 0 ? entryTilt : Math.PI - entryTilt) + swimFacingOffset;
             } else if (distance > facingThreshold) {
                 targetHeading = Math.atan2(dy, dx);
             } else if (responding) {
@@ -848,11 +972,11 @@ export class AquariumRenderer {
                     targetHeading = reacting ? easeHeading(tapTurnProgress, tapStartHeading ?? swimmer.heading, tapHeading) : tapHeading;
                 }
             }
-            const heading = feedingPose || (type === "GiantIsopod" && drop === 1) || (responding && reacting && drop === 1)
+            const heading = feedingPose || type === "GiantIsopod" || (responding && reacting)
                 ? targetHeading
                 : turnToward(swimmer.heading, targetHeading, feeding?.phase === "Returning" && type !== "Squid" ? swimElapsed : elapsed);
             swimmer.heading = heading;
-            if (responding && !reacting && drop === 1) swimmer.swimHeading = heading;
+            if (responding && !reacting) swimmer.swimHeading = heading;
             swimmer.rippleCooldown = Math.max(0, swimmer.rippleCooldown - elapsed);
             const burstRipple = !feedingPose && !responding && distance > 0 && swimmer.course.burstRemaining > 0;
             const attractionRipple = responding !== undefined && distance > fastAttractionSpeed * scale * elapsed;
@@ -867,7 +991,7 @@ export class AquariumRenderer {
                 });
                 swimmer.rippleCooldown = swimRippleInterval;
             }
-            this.drawSwimmer(fish, x, y, scale, heading, swimmer.animationAge, feedingPose);
+            this.drawSwimmer(fish, x, y, scale, heading, swimmer.animationAge, feedingPose, false, swimmer.drift.isopodYaw);
             if (feeding && swimmer.feeding === feeding) {
                 this.drawPellets(feeding, margin + feedingX * swimWidth, margin + getFoodDepth(type) * swimHeight, scale,
                     type === "Jellyfish" ? { x, y } : undefined);
@@ -875,15 +999,19 @@ export class AquariumRenderer {
             if (scale > 0 && y + 22 * scale > 0) {
                 this.hitRegions.push({ fish, x, y, scale, heading });
             }
-            if (entry) {
-                this.drawEntryBubbles(margin + entry.x * swimWidth, margin + entry.y * swimHeight, entry.age, scale);
-                if (entry.age >= dropDuration + bubbleLifetime) swimmer.entry = undefined;
-            }
         }
         for (const [fish, departure] of this.departures) {
             departure.age += elapsed;
             if (departure.age >= departure.duration) {
                 this.departures.delete(fish);
+                continue;
+            }
+
+            if (fish.movementType !== "Fish") {
+                if (scale > 0) {
+                    this.drawTransfer(fish, this.getNonFishExitPose(fish.movementType, departure, margin), scale,
+                        departure.animationAge + departure.age);
+                }
                 continue;
             }
 
