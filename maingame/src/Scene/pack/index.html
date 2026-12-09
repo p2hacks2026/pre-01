@@ -47,11 +47,11 @@
                 <div class="pk-select-actions">
                     <button type="button" class="pk-open-btn" id="pkOpenOneBtn">
                         <span class="pk-open-btn-main">1パック開封</span>
-                        <span class="pk-open-btn-sub" id="pkOpenOneSub">1パック消費 / 5枚</span>
+                        <span class="pk-open-btn-sub" id="pkOpenOneSub">1パック消費 / 3枚</span>
                     </button>
                     <button type="button" class="pk-open-btn is-ten" id="pkOpenTenBtn">
                         <span class="pk-open-btn-main">10連開封</span>
-                        <span class="pk-open-btn-sub" id="pkOpenTenSub">10パック消費 / 50枚</span>
+                        <span class="pk-open-btn-sub" id="pkOpenTenSub">10パック消費 / 30枚</span>
                     </button>
                 </div>
             </div>
@@ -71,20 +71,21 @@
 
         <!-- VIEW 3: FULLSCREEN FOIL PACK TEAR -->
         <section class="pk-view pk-tear-view" id="pkTearView">
-            <div class="pk-tear-stage">
+            <div class="pk-tear-stage" id="pkTearStage">
+                <canvas class="pk-tear-3d-canvas" id="pkTear3dCanvas" aria-hidden="true"></canvas>
                 <div class="pk-tear-camera" id="pkTearCamera">
                     <div class="pk-tear-shadow"></div>
                     <div class="pk-tear-pack-wrap" id="pkTearPackWrap">
                         <div class="pk-tear-stack-back b1"></div>
                         <div class="pk-tear-stack-back b2"></div>
 
-                        <!-- Pack Back Face (visible when flipped 180deg) -->
+                        <!-- Pack Back Face (CSS fallback when WebGL is unavailable) -->
                         <div class="pk-tear-back-face">
                             <div class="pk-crimp-bar is-top"></div>
                             <div class="pk-back-spine"></div>
                             <div class="pk-back-seal-info">
                                 <div>RHYTHM FISHING</div>
-                                <div class="pk-back-seal-sub">5 CARDS / BOOSTER PACK</div>
+                                <div class="pk-back-seal-sub">3 CARDS / BOOSTER PACK</div>
                             </div>
                             <div class="pk-crimp-bar is-bottom"></div>
                         </div>
@@ -139,9 +140,8 @@
             </div>
 
             <div class="pk-gacha-bottom-bar">
-                <div class="pk-gacha-hint-pill" id="pkTearHintPill">上部のラインを端までなぞって切り開こう！</div>
+                <div class="pk-gacha-hint-pill" id="pkTearHintPill">上部のラインをなぞって開封 ｜ 下部を左右スワイプで裏返し</div>
                 <div class="pk-gacha-right-btns">
-                    <button type="button" class="pk-gacha-pill" id="pkTearFlipBtn">🔄 裏返す</button>
                     <button type="button" class="pk-gacha-pill" id="pkTearSkipResultBtn">スキップ ⏭</button>
                 </div>
             </div>
@@ -160,7 +160,7 @@
             </div>
 
             <div class="pk-gacha-bottom-bar">
-                <div class="pk-gacha-hint-pill" id="pkRevealCounterPill">1 / 5 ｜ スワイプ・タップで次へ</div>
+                <div class="pk-gacha-hint-pill" id="pkRevealCounterPill">1 / 3 ｜ スワイプ・タップで次へ</div>
                 <button type="button" class="pk-gacha-pill" id="pkRevealSkipBtn">スキップ ⏭</button>
             </div>
         </section>
@@ -201,7 +201,7 @@
                 <div class="pk-confirm-row"><span>対象パック</span><strong id="pkConfirmPackName">通常海パック</strong></div>
                 <div class="pk-confirm-row"><span>消費内容</span><strong id="pkConfirmCost">通常 ×1</strong></div>
                 <div class="pk-confirm-row"><span>開封後の残り</span><strong id="pkConfirmRemain">0 パック</strong></div>
-                <div class="pk-confirm-row"><span>獲得カード枚数</span><strong id="pkConfirmCards">5枚</strong></div>
+                <div class="pk-confirm-row"><span>獲得カード枚数</span><strong id="pkConfirmCards">3枚</strong></div>
             </div>
             <div class="pk-confirm-actions">
                 <button type="button" class="pk-confirm-cancel" id="pkConfirmCancelBtn">キャンセル</button>

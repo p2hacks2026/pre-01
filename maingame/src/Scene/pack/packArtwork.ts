@@ -1,5 +1,6 @@
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
+import { CARDS_PER_PACK } from "./packCatalog.ts";
 import type { DrawnCard, PackMeta } from "./packCatalog.ts";
 
 let svgUid = 0;
@@ -98,7 +99,7 @@ export function buildPackCoverSvg(pack: PackMeta): string {
     </svg>`;
 }
 
-export function renderFoilPackHtml(pack: PackMeta, subText = "5 CARDS"): string {
+export function renderFoilPackHtml(pack: PackMeta, subText = `${CARDS_PER_PACK} CARDS`): string {
     return `
         <div class="pk-foil-pack" style="--pack-bg:${pack.bg}; --pack-glow:${pack.glow};">
             <div class="pk-foil-shell">

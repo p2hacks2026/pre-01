@@ -9,6 +9,7 @@ export interface PackAudioController {
     playWhoosh(): void;
     playRipStep(progress: number): void;
     playTearSnap(): void;
+    playCascadeSnap(index: number, total: number): void;
     playBubbleBurst(): void;
     playTearChime(maxRank: number): void;
     playPromoHold(stepIdx: number): void;
@@ -130,6 +131,46 @@ export function createPackAudio(): PackAudioController {
             src.start();
             playTone(1320, 0.14, "sine", 0.09, 0);
             playTone(1760, 0.18, "triangle", 0.07, 0.02);
+        },
+
+        playCascadeSnap(index: number, total: number): void {
+            const ctx = ensureContext();
+            if (!ctx) return;
+            const clampedTotal = Math.max(1, total);
+            const progress = Math.max(0, Math.min(1, index / Math.max(1, clampedTotal - 1)));
+            const isFinal = index >= clampedTotal - 1;
+
+            // Crisp foil tear burst rising in brightness
+            const dur = isFinal ? 0.16 : 0.085;
+            const len = Math.floor(ctx.sampleRate * dur);
+            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
+            }
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            const filter = ctx.createBiquadFilter();
+            filter.type = "bandpass";
+            filter.Q.value = 1.6;
+            filter.frequency.setValueAtTime(2400 + progress * 2400, ctx.currentTime);
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(isFinal ? 0.22 : 0.14, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            src.start();
+
+            // Ascending bright pentatonic scale across the 10 packs
+            const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 2093.0];
+            const noteIdx = Math.min(scale.length - 1, Math.max(0, Math.round(progress * (scale.length - 1))));
+            const freq = scale[noteIdx];
+            playTone(freq, isFinal ? 0.28 : 0.13, "triangle", isFinal ? 0.105 : 0.08, 0);
+            playTone(freq * 1.5, isFinal ? 0.3 : 0.11, "sine", isFinal ? 0.075 : 0.045, 0.015);
+            if (isFinal) {
+                playTone(freq * 2, 0.34, "sine", 0.065, 0.03);
+            }
         },
 
         playBubbleBurst(): void {

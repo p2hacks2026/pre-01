@@ -9,6 +9,10 @@ import { getUnopenedPackCount } from "../../SaveDataManager/saveDataManager.ts";
 export type OpenMode = "single" | "ten";
 export type ResultFilter = "all" | "rare" | "high" | "new";
 
+export const CARDS_PER_PACK = 3;
+export const TEN_PULL_PACK_COUNT = 10;
+export const TEN_PULL_CARD_COUNT = CARDS_PER_PACK * TEN_PULL_PACK_COUNT;
+
 export interface PackMeta {
     packId: PackId;
     packName: string;
@@ -40,10 +44,10 @@ export interface OpeningSession {
 }
 
 export const GRADE_META: Record<PackRarity, { label: string; full: string; desc: string }> = {
-    normal: { label: "通常", full: "通常パック", desc: "5枚入り・5枚目はR以上確定" },
-    R: { label: "R確定", full: "R確定パック", desc: "5枚入り・R以上が必ず1枚以上出現" },
-    SR: { label: "SR確定", full: "SR確定パック", desc: "5枚入り・SR以上が必ず1枚以上出現" },
-    "?R": { label: "?R確定", full: "?R確定パック", desc: "5枚入り・激レア?Rが必ず出現" },
+    normal: { label: "通常", full: "通常パック", desc: `${CARDS_PER_PACK}枚入り・${CARDS_PER_PACK}枚目はR以上確定` },
+    R: { label: "R確定", full: "R確定パック", desc: `${CARDS_PER_PACK}枚入り・R以上が必ず1枚以上出現` },
+    SR: { label: "SR確定", full: "SR確定パック", desc: `${CARDS_PER_PACK}枚入り・SR以上が必ず1枚以上出現` },
+    "?R": { label: "?R確定", full: "?R確定パック", desc: `${CARDS_PER_PACK}枚入り・激レア?Rが必ず出現` },
 };
 
 export const PACK_DEFS: readonly PackMeta[] = [
@@ -146,27 +150,28 @@ export function rollPackFishIds(packId: PackId, grade: PackRarity): FishId[] {
     const pickedIds: FishId[] = [];
 
     if (Math.random() < godChance) {
-        for (let slot = 0; slot < 5; slot++) {
+        for (let slot = 0; slot < CARDS_PER_PACK; slot++) {
             const id = pickFishIdFromPack(packId, Math.random() < 0.35 ? "?R" : "SR");
             if (id) pickedIds.push(id);
         }
         return pickedIds;
     }
 
-    for (let slot = 0; slot < 5; slot++) {
+    const guaranteedSlot = CARDS_PER_PACK - 1;
+    for (let slot = 0; slot < CARDS_PER_PACK; slot++) {
         let rarity: Rarity = "C";
         if (grade === "normal") {
-            if (slot < 3) rarity = rollRarity([["C", 0.80], ["R", 0.16], ["SR", 0.032], ["?R", 0.008]]);
-            else if (slot === 3) rarity = rollRarity([["C", 0.48], ["R", 0.40], ["SR", 0.10], ["?R", 0.02]]);
+            if (slot === 0) rarity = rollRarity([["C", 0.80], ["R", 0.16], ["SR", 0.032], ["?R", 0.008]]);
+            else if (slot < guaranteedSlot) rarity = rollRarity([["C", 0.48], ["R", 0.40], ["SR", 0.10], ["?R", 0.02]]);
             else rarity = rollRarity([["R", 0.72], ["SR", 0.22], ["?R", 0.06]]);
         } else if (grade === "R") {
-            if (slot < 4) rarity = rollRarity([["C", 0.45], ["R", 0.42], ["SR", 0.10], ["?R", 0.03]]);
+            if (slot < guaranteedSlot) rarity = rollRarity([["C", 0.45], ["R", 0.42], ["SR", 0.10], ["?R", 0.03]]);
             else rarity = rollRarity([["R", 0.65], ["SR", 0.27], ["?R", 0.08]]);
         } else if (grade === "SR") {
-            if (slot < 4) rarity = rollRarity([["C", 0.30], ["R", 0.45], ["SR", 0.20], ["?R", 0.05]]);
+            if (slot < guaranteedSlot) rarity = rollRarity([["C", 0.30], ["R", 0.45], ["SR", 0.20], ["?R", 0.05]]);
             else rarity = rollRarity([["SR", 0.82], ["?R", 0.18]]);
         } else {
-            if (slot < 4) rarity = rollRarity([["R", 0.55], ["SR", 0.35], ["?R", 0.10]]);
+            if (slot < guaranteedSlot) rarity = rollRarity([["R", 0.55], ["SR", 0.35], ["?R", 0.10]]);
             else rarity = "?R";
         }
         const id = pickFishIdFromPack(packId, rarity);
