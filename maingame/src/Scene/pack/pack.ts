@@ -21,15 +21,20 @@ import {
 } from "./packArtwork.ts";
 import { createPackAudio } from "./packAudio.ts";
 import {
+    CARDS_PER_PACK,
     GRADE_META,
     PACK_DEFS,
     RARITY_COLOR,
     RARITY_RANK,
+    TEN_PULL_CARD_COUNT,
+    TEN_PULL_PACK_COUNT,
     getPackCounts,
     getPackTotal,
     rollPackFishIds,
 } from "./packCatalog.ts";
 import type { DrawnCard, OpenMode, OpeningSession, ResultFilter } from "./packCatalog.ts";
+import { createPack3dRenderer } from "./pack3d.ts";
+import type { Pack3dCameraState, Pack3dController } from "./pack3d.ts";
 import {
     buildPromotionSteps,
     renderPromotionPipsHtml,
@@ -71,6 +76,7 @@ export const packScene: Scene = {
         let resultFilter: ResultFilter = "all";
         let isConsuming = false;
         let ringRafId = 0;
+        let tearRafId = 0;
         const activeTimers: number[] = [];
 
         function scheduleTimer(fn: () => void, ms: number): number {
@@ -154,7 +160,7 @@ export const packScene: Scene = {
                 const total = getPackTotal(p.packId);
                 return `
                     <div class="pk-pack-slot ${posClass} ${total === 0 ? "is-empty" : ""}" data-idx="${idx}">
-                        <div class="pk-pack-slot-pack">${renderFoilPackHtml(p, "5 CARDS")}</div>
+                        <div class="pk-pack-slot-pack">${renderFoilPackHtml(p, `${CARDS_PER_PACK} CARDS`)}</div>
                         <div class="pk-slot-count-pill ${total > 0 ? "has-packs" : ""}">所持 ×${total}</div>
                     </div>
                 `;
@@ -214,15 +220,15 @@ export const packScene: Scene = {
             openOneSub.textContent = !hasCards
                 ? "収録カード準備中"
                 : selectedQty >= 1
-                ? `${GRADE_META[selectedGrade].label} ×1 消費 / 5枚`
+                ? `${GRADE_META[selectedGrade].label} ×1 消費 / ${CARDS_PER_PACK}枚`
                 : "パック不足（音ゲーで獲得）";
 
-            openTenBtn.disabled = !hasCards || seriesTotal < 10;
+            openTenBtn.disabled = !hasCards || seriesTotal < TEN_PULL_PACK_COUNT;
             openTenSub.textContent = !hasCards
                 ? "収録カード準備中"
-                : seriesTotal >= 10
-                ? "10パック消費 / 50枚"
-                : `あと ${10 - seriesTotal} パック必要`;
+                : seriesTotal >= TEN_PULL_PACK_COUNT
+                ? `${TEN_PULL_PACK_COUNT}パック消費 / ${TEN_PULL_CARD_COUNT}枚`
+                : `あと ${TEN_PULL_PACK_COUNT - seriesTotal} パック必要`;
         }
 
         // ================= FINAL CONFIRMATION MODAL =================
@@ -242,17 +248,17 @@ export const packScene: Scene = {
             if (mode === "single") {
                 q("#pkConfirmCost").textContent = `${GRADE_META[selectedGrade].full} ×1`;
                 q("#pkConfirmRemain").textContent = `${counts[selectedGrade]} → ${counts[selectedGrade] - 1} パック`;
-                q("#pkConfirmCards").textContent = "5枚";
+                q("#pkConfirmCards").textContent = `${CARDS_PER_PACK}枚`;
                 confirmOkBtn.classList.remove("is-ten");
             } else {
-                const sameGrade = counts[selectedGrade] >= 10;
+                const sameGrade = counts[selectedGrade] >= TEN_PULL_PACK_COUNT;
                 q("#pkConfirmCost").textContent = sameGrade
-                    ? `${GRADE_META[selectedGrade].full} ×10`
-                    : `${pack.packName} 計10パック`;
+                    ? `${GRADE_META[selectedGrade].full} ×${TEN_PULL_PACK_COUNT}`
+                    : `${pack.packName} 計${TEN_PULL_PACK_COUNT}パック`;
                 q("#pkConfirmRemain").textContent = sameGrade
-                    ? `${counts[selectedGrade]} → ${counts[selectedGrade] - 10} パック`
-                    : `${totalSeriesQty} → ${totalSeriesQty - 10} パック`;
-                q("#pkConfirmCards").textContent = "50枚（10連）";
+                    ? `${counts[selectedGrade]} → ${counts[selectedGrade] - TEN_PULL_PACK_COUNT} パック`
+                    : `${totalSeriesQty} → ${totalSeriesQty - TEN_PULL_PACK_COUNT} パック`;
+                q("#pkConfirmCards").textContent = `${TEN_PULL_CARD_COUNT}枚（10連）`;
                 confirmOkBtn.classList.add("is-ten");
             }
             confirmModal.classList.add("is-open");
@@ -452,7 +458,10 @@ export const packScene: Scene = {
                 const el = document.createElement("div");
                 el.className = `pk-ring-item ${i === ringBentIdx ? "is-bent" : ""}`;
                 el.dataset.ridx = String(i);
-                el.innerHTML = renderFoilPackHtml(s.pack, s.mode === "ten" ? "10 PACKS" : "5 CARDS");
+                el.innerHTML = renderFoilPackHtml(
+                    s.pack,
+                    s.mode === "ten" ? `${TEN_PULL_PACK_COUNT} PACKS` : `${CARDS_PER_PACK} CARDS`,
+                );
                 el.addEventListener("click", () => {
                     if (ringDragMoved > 10) return;
                     const frontIdx = getFrontRingIndex();
@@ -507,7 +516,10 @@ export const packScene: Scene = {
             showResultSummary();
         });
 
-        // ================= STAGE 3: FOIL PACK TEAR =================
+        // ================= STAGE 3: FOIL PACK TEAR (WEBGL 3D + CSS FALLBACK) =================
+        const tearViewEl = q<HTMLElement>("#pkTearView");
+        const tearStageEl = q<HTMLElement>("#pkTearStage");
+        const tear3dCanvasEl = q<HTMLCanvasElement>("#pkTear3dCanvas");
         const tearCameraEl = q<HTMLElement>("#pkTearCamera");
         const tearPackWrapEl = q<HTMLElement>("#pkTearPackWrap");
         const tearLightCurtainEl = q<HTMLElement>("#pkTearLightCurtain");
@@ -527,16 +539,163 @@ export const packScene: Scene = {
         const promoSymbolEl = q<HTMLElement>("#pkPromoSymbol");
         const promoChancesEl = q<HTMLElement>("#pkPromoChances");
 
+        let pack3d: Pack3dController | null = null;
+        try {
+            pack3d = createPack3dRenderer(tear3dCanvasEl);
+        } catch {
+            pack3d = null;
+        }
+        if (pack3d) {
+            tearViewEl.classList.add("is-webgl-active");
+        }
+
+        const CAM_FRONT_ZOOM: Pack3dCameraState = { zoom: 1.34, panY: -0.24, yaw: 0, pitch: 0 };
+        const CAM_FULL_OVERVIEW: Pack3dCameraState = { zoom: 0.96, panY: 0, yaw: 0, pitch: 0 };
+        const CAM_TEN_CASCADE: Pack3dCameraState = { zoom: 0.80, panY: -0.02, yaw: -0.62, pitch: 0.14 };
+
         let tearProgress = 0;
         let tearLastAudioProgress = 0;
         let tearDir: "ltr" | "rtl" = "ltr";
         let isDraggingTear = false;
         let tearCompleted = false;
-        let isPackFlippedBack = false;
+        let tearLastFrameTime = 0;
+        let tearElapsed = 0;
+        let flipAngle = 0;
+        let flipTarget = 0;
+        let flipVel = 0;
+        let flipTiltX = 0;
+        let tearTiltZ = 0;
+        let isFlipDragging = false;
+        let flipPointerId: number | null = null;
+        let flipLastX = 0;
+        let flipLastY = 0;
+        let flipLastTime = 0;
+        let flipStartTarget = 0;
+        let lastHintSide: "front" | "back" | "custom" = "front";
+        let camCurrent: Pack3dCameraState = { ...CAM_FRONT_ZOOM };
+        let camTarget: Pack3dCameraState = { ...CAM_FRONT_ZOOM };
+
+        function stopTearLoop(): void {
+            if (tearRafId) {
+                cancelAnimationFrame(tearRafId);
+                tearRafId = 0;
+            }
+        }
+
+        function getTearPackClientRect(packIndex = 0): DOMRect {
+            if (pack3d) {
+                const r = pack3d.getPackScreenRect(packIndex);
+                if (r) return new DOMRect(r.left, r.top, r.width, r.height);
+            }
+            const base = tearPackWrapEl.getBoundingClientRect();
+            if (packIndex > 0) {
+                return new DOMRect(
+                    base.left + packIndex * 10,
+                    base.top - packIndex * 4,
+                    base.width,
+                    base.height,
+                );
+            }
+            return base;
+        }
+
+        function syncWebglOverlayRect(): void {
+            if (!pack3d) return;
+            const stageRect = tearStageEl.getBoundingClientRect();
+            const r = pack3d.getPackScreenRect(0);
+            if (!r || stageRect.width <= 0 || stageRect.height <= 0) return;
+            tearPackWrapEl.style.left = `${(r.left - stageRect.left).toFixed(1)}px`;
+            tearPackWrapEl.style.top = `${(r.top - stageRect.top).toFixed(1)}px`;
+            tearPackWrapEl.style.width = `${r.width.toFixed(1)}px`;
+            tearPackWrapEl.style.height = `${r.height.toFixed(1)}px`;
+        }
+
+        function updateFrontHintText(): void {
+            const s = openingSession;
+            if (!s) return;
+            tearHintPillEl.textContent = s.mode === "ten"
+                ? `${s.pack.packName}（10連）｜ 上部をなぞって開封 ｜ 下部スワイプで裏返し`
+                : `${s.pack.packName} ｜ 上部をなぞって開封 ｜ 下部スワイプで裏返し`;
+            lastHintSide = "front";
+        }
+
+        function tearLoop(now: number): void {
+            if (!root!.isConnected || !tearViewEl.classList.contains("is-active")) {
+                tearRafId = 0;
+                return;
+            }
+            const dt = Math.min(Math.max((now - tearLastFrameTime) / 1000, 0.001), 0.05);
+            tearLastFrameTime = now;
+            tearElapsed += dt;
+
+            // Spring-physics rotation & inertial snap
+            if (!isFlipDragging) {
+                const accel = (flipTarget - flipAngle) * 145 - flipVel * 19;
+                flipVel += accel * dt;
+                flipAngle += flipVel * dt;
+                if (Math.abs(flipTarget - flipAngle) < 0.0006 && Math.abs(flipVel) < 0.0012) {
+                    flipAngle = flipTarget;
+                    flipVel = 0;
+                }
+                flipTiltX *= Math.exp(-dt * 11);
+            }
+            if (!isDraggingTear) {
+                tearTiltZ *= Math.exp(-dt * 12);
+            }
+
+            const frontness = Math.cos(flipAngle);
+            if (!tearCompleted) {
+                const wantsFullView = isFlipDragging || frontness < 0.92 || Math.abs(flipVel) > 0.35;
+                camTarget = wantsFullView ? CAM_FULL_OVERVIEW : CAM_FRONT_ZOOM;
+
+                const seamReady = frontness > 0.84 && !isFlipDragging;
+                tearSeamEl.classList.toggle("is-seam-disabled", !seamReady);
+
+                if (!isDraggingTear) {
+                    if (frontness < -0.45 && lastHintSide !== "back") {
+                        tearHintPillEl.textContent = "裏面表示中 ｜ 左右スワイプで表面に戻そう";
+                        lastHintSide = "back";
+                    } else if (frontness > 0.75 && lastHintSide === "back") {
+                        updateFrontHintText();
+                    }
+                }
+            }
+
+            // Smooth camera interpolation
+            const camAlpha = 1 - Math.exp(-dt * 9.5);
+            camCurrent.zoom += (camTarget.zoom - camCurrent.zoom) * camAlpha;
+            camCurrent.panY += (camTarget.panY - camCurrent.panY) * camAlpha;
+            camCurrent.yaw += (camTarget.yaw - camCurrent.yaw) * camAlpha;
+            camCurrent.pitch += (camTarget.pitch - camCurrent.pitch) * camAlpha;
+
+            const idleAllowed = !isFlipDragging && !isDraggingTear && !tearCompleted && Math.abs(flipVel) < 0.08;
+            const idleRotY = idleAllowed ? Math.sin(tearElapsed * 2.05) * 0.045 : 0;
+            const idleRotX = idleAllowed ? Math.cos(tearElapsed * 1.65) * 0.022 : 0;
+            const renderRotY = flipAngle + idleRotY;
+            const renderRotX = flipTiltX + idleRotX;
+
+            if (pack3d) {
+                pack3d.setCamera(camCurrent);
+                pack3d.setRotation(renderRotY, renderRotX, tearTiltZ);
+                pack3d.render(dt);
+                syncWebglOverlayRect();
+            } else {
+                const panPct = (-camCurrent.panY * 75).toFixed(2);
+                tearCameraEl.style.transform = `translateY(${panPct}%) scale(${camCurrent.zoom.toFixed(3)})`;
+                const degY = ((renderRotY * 180) / Math.PI).toFixed(2);
+                const degX = ((renderRotX * 180) / Math.PI).toFixed(2);
+                const degZ = ((tearTiltZ * 180) / Math.PI).toFixed(2);
+                tearPackWrapEl.style.transform = `rotateY(${degY}deg) rotateX(${degX}deg) rotateZ(${degZ}deg)`;
+            }
+
+            tearRafId = requestAnimationFrame(tearLoop);
+        }
 
         function resetSlitVisual(smooth = false): void {
             tearProgress = 0;
             tearLastAudioProgress = 0;
+            tearTiltZ = 0;
+            pack3d?.setSlitProgress(0, tearDir);
             tearSlitCutEl.classList.toggle("is-resetting", smooth);
             tearSlitCutEl.style.width = "0%";
             tearSlitCutEl.style.opacity = "0";
@@ -548,7 +707,6 @@ export const packScene: Scene = {
             tearFingerDotEl.classList.remove("is-hidden");
             tearFingerDotEl.classList.add("is-idle");
             tearFingerDotEl.style.left = "4%";
-            tearPackWrapEl.style.transform = "";
             tearPackWrapEl.classList.remove("is-tearing");
         }
 
@@ -575,6 +733,7 @@ export const packScene: Scene = {
 
         function startTearStage(): void {
             clearAllTimers();
+            stopTearLoop();
             const s = openingSession;
             if (!s) return;
             tearProgress = 0;
@@ -582,15 +741,28 @@ export const packScene: Scene = {
             tearDir = "ltr";
             isDraggingTear = false;
             tearCompleted = false;
-            isPackFlippedBack = false;
+            isFlipDragging = false;
+            flipPointerId = null;
+            flipAngle = 0;
+            flipTarget = 0;
+            flipVel = 0;
+            flipTiltX = 0;
+            tearTiltZ = 0;
+            tearElapsed = 0;
+            camCurrent = { ...CAM_FRONT_ZOOM };
+            camTarget = { ...CAM_FRONT_ZOOM };
 
             // Keep neutral water tone until promotion steps reveal the rarity
             hidePromotionOverlay();
             applyTearRarityVisual(1);
 
+            tearStageEl.classList.remove("is-flip-dragging");
             tearCameraEl.classList.remove("is-zoom-out", "is-pullback");
             tearPackWrapEl.classList.remove("is-tearing", "is-cap-off", "is-opened", "is-ten-mode", "is-flipped-back");
-            tearPackWrapEl.style.transform = "";
+            if (!pack3d) {
+                tearPackWrapEl.style.transform = "";
+                tearCameraEl.style.transform = "";
+            }
             if (s.mode === "ten") tearPackWrapEl.classList.add("is-ten-mode");
 
             tearTopCapEl.classList.remove("is-detaching-ltr", "is-detaching-rtl");
@@ -599,22 +771,31 @@ export const packScene: Scene = {
             tearBottomBodyEl.style.background = s.pack.bg;
             tearSnapSlashEl.classList.remove("is-firing");
             tearSeamEl.style.display = "flex";
+            tearSeamEl.classList.remove("is-seam-disabled");
             resetSlitVisual(false);
 
-            tearHintPillEl.textContent = s.mode === "ten"
-                ? `${s.pack.packName}（10連）｜ 上部のラインを端までなぞって切り開こう！`
-                : `${s.pack.packName} ｜ 上部のラインを端までなぞって切り開こう！`;
+            pack3d?.setPack(s.pack, s.mode);
+            pack3d?.setCamera(camCurrent);
+            pack3d?.setRotation(0, 0, 0);
+
+            updateFrontHintText();
 
             tearPackContentEl.innerHTML = `
                 ${buildPackCoverSvg(s.pack)}
                 <div class="pk-pack-header-strip">${escapeHtml(HABITAT_LABELS[s.pack.habitat])}</div>
                 <div class="pk-pack-title-plate">
                     <div class="pk-pack-title-main">${escapeHtml(s.pack.packName)}</div>
-                    <div class="pk-pack-title-sub">${s.mode === "ten" ? "10 PACKS / 50 CARDS" : "5 CARDS"}</div>
+                    <div class="pk-pack-title-sub">${s.mode === "ten" ? `${TEN_PULL_PACK_COUNT} PACKS / ${TEN_PULL_CARD_COUNT} CARDS` : `${CARDS_PER_PACK} CARDS`}</div>
                 </div>
             `;
 
             switchView("pkTearView");
+            tearLastFrameTime = performance.now();
+            if (pack3d) {
+                pack3d.render(0);
+                syncWebglOverlayRect();
+            }
+            tearRafId = requestAnimationFrame(tearLoop);
         }
 
         function runPromotionSequence(maxRank: number, onFinish: () => void): void {
@@ -637,7 +818,7 @@ export const packScene: Scene = {
                     applyTearRarityVisual(4);
                     audio.playPromoQuestion(Boolean(step.isFourthAwaken));
                     vfx.emitBurstExplosion("?R");
-                    vfx.emitBubbleBurst(tearPackWrapEl.getBoundingClientRect(), 4, 48, true);
+                    vfx.emitBubbleBurst(getTearPackClientRect(0), 4, 48, true);
                     triggerWhiteFlash();
                 } else if (step.upgraded) {
                     promoSymbolEl.classList.add("is-pulse-up");
@@ -680,12 +861,18 @@ export const packScene: Scene = {
             if (tearCompleted) return;
             tearCompleted = true;
             isDraggingTear = false;
+            isFlipDragging = false;
+            flipPointerId = null;
+            tearStageEl.classList.remove("is-flip-dragging");
             clearAllTimers();
+
+            // Snap rotation cleanly to nearest front face
+            flipTarget = Math.round(flipAngle / (Math.PI * 2)) * (Math.PI * 2);
 
             const s = openingSession;
             const maxRank = s ? s.maxRank : 1;
             const postCutBubbleTier = s?.hasRainbowCutBubbles ? 4 : 1;
-            const packRect = tearPackWrapEl.getBoundingClientRect();
+            const packRect = getTearPackClientRect(0);
 
             // Phase 1 (0ms): Slit completes 100% end-to-end + horizontal light slash + bubble burst
             tearSlitCutEl.classList.remove("is-resetting");
@@ -695,13 +882,94 @@ export const packScene: Scene = {
             tearSlitCutEl.style.setProperty("--slit-leak", "1");
             tearBladeTipEl.classList.remove("is-active");
             tearSeamEl.style.display = "none";
-            tearPackWrapEl.style.transform = "";
             tearPackWrapEl.classList.remove("is-flipped-back");
 
             tearSnapSlashEl.classList.remove("is-firing");
             void tearSnapSlashEl.offsetWidth;
             tearSnapSlashEl.classList.add("is-firing");
 
+            const finishWithPromotion = (): void => {
+                if (!root!.isConnected || !openingSession) return;
+                camTarget = { ...CAM_FULL_OVERVIEW };
+                runPromotionSequence(maxRank, () => {
+                    // Drop pack body & elevate emerging card stack
+                    applyTearRarityVisual(maxRank);
+                    pack3d?.dropPackBody();
+                    tearPackWrapEl.classList.add("is-opened");
+                    audio.playTearChime(maxRank);
+                    if (maxRank >= 4) {
+                        vfx.emitBubbleBurst(getTearPackClientRect(0), 4, 42, true);
+                    }
+                    vfx.emitBurstExplosion(maxRank >= 4 ? "?R" : maxRank >= 3 ? "SR" : maxRank === 2 ? "R" : "C");
+                    triggerWhiteFlash();
+
+                    // Transition to edge-peek card stack reveal
+                    scheduleTimer(() => {
+                        if (!root!.isConnected || !openingSession) return;
+                        stopTearLoop();
+                        startRevealStage();
+                    }, 860);
+                });
+            };
+
+            if (s?.mode === "ten") {
+                // 10-Pack Cascade Cut: Pack #0 cuts now, camera swings to oblique angle, then #1..#9 cut in rapid succession
+                pack3d?.setSlitProgress(0, tearDir);
+                pack3d?.detachPackCap(0, tearDir, postCutBubbleTier);
+                if (!pack3d) {
+                    tearPackWrapEl.classList.add("is-cap-off");
+                    tearTopCapEl.classList.add(tearDir === "rtl" ? "is-detaching-rtl" : "is-detaching-ltr");
+                }
+                camTarget = { ...CAM_TEN_CASCADE };
+                tearHintPillEl.textContent = `${s.pack.packName}（10連）｜ 連続カット中！`;
+
+                audio.playCascadeSnap(0, TEN_PULL_PACK_COUNT);
+                audio.playBubbleBurst();
+                vfx.emitSlitLineBurst(packRect, postCutBubbleTier);
+                vfx.emitBubbleBurst(packRect, postCutBubbleTier, 34, false);
+
+                scheduleTimer(() => {
+                    tearSlitCutEl.style.opacity = "0";
+                }, 160);
+
+                const cascadeStartMs = 240;
+                const cascadeStepMs = 95;
+                for (let idx = 1; idx < TEN_PULL_PACK_COUNT; idx++) {
+                    scheduleTimer(() => {
+                        if (!root!.isConnected || !openingSession) return;
+                        const isLast = idx === TEN_PULL_PACK_COUNT - 1;
+                        const slotRect = getTearPackClientRect(idx);
+                        pack3d?.detachPackCap(idx, tearDir, postCutBubbleTier);
+                        audio.playCascadeSnap(idx, TEN_PULL_PACK_COUNT);
+                        vfx.emitSlitLineBurst(slotRect, postCutBubbleTier);
+                        vfx.emitCutSparks(
+                            slotRect.left + slotRect.width * 0.5,
+                            slotRect.top + slotRect.height * 0.18,
+                            isLast ? 14 : 7,
+                            postCutBubbleTier,
+                            tearDir,
+                        );
+                        vfx.emitBubbleBurst(
+                            slotRect,
+                            postCutBubbleTier,
+                            isLast ? 48 : 14,
+                            isLast,
+                        );
+                        if (isLast) {
+                            audio.playBubbleBurst();
+                        }
+                    }, cascadeStartMs + (idx - 1) * cascadeStepMs);
+                }
+
+                const promoStartMs = cascadeStartMs + (TEN_PULL_PACK_COUNT - 1) * cascadeStepMs + 420;
+                scheduleTimer(() => {
+                    tearPackWrapEl.classList.add("is-cap-off");
+                    finishWithPromotion();
+                }, promoStartMs);
+                return;
+            }
+
+            // Single Pack Cut Flow
             audio.playTearSnap();
             audio.playBubbleBurst();
             vfx.emitSlitLineBurst(packRect, 1);
@@ -711,37 +979,21 @@ export const packScene: Scene = {
             scheduleTimer(() => {
                 if (!root!.isConnected || !openingSession) return;
                 tearSlitCutEl.style.opacity = "0";
+                camTarget = { ...CAM_FULL_OVERVIEW };
                 tearCameraEl.classList.add("is-pullback");
                 tearPackWrapEl.classList.add("is-cap-off");
                 tearTopCapEl.classList.add(tearDir === "rtl" ? "is-detaching-rtl" : "is-detaching-ltr");
-                vfx.emitBubbleBurst(tearPackWrapEl.getBoundingClientRect(), postCutBubbleTier, 58, true);
+                pack3d?.setSlitProgress(0, tearDir);
+                pack3d?.detachPackCap(0, tearDir, postCutBubbleTier);
+                vfx.emitBubbleBurst(getTearPackClientRect(0), postCutBubbleTier, 58, true);
             }, 200);
 
             // Phase 3 (680ms): Rarity promotion sequence (... -> ..! -> .!! -> !!! / ?)
-            scheduleTimer(() => {
-                if (!root!.isConnected || !openingSession) return;
-                runPromotionSequence(maxRank, () => {
-                    // Phase 4: Drop pack body & elevate 5-card stack
-                    applyTearRarityVisual(maxRank);
-                    tearPackWrapEl.classList.add("is-opened");
-                    audio.playTearChime(maxRank);
-                    if (maxRank >= 4) {
-                        vfx.emitBubbleBurst(tearPackWrapEl.getBoundingClientRect(), 4, 42, true);
-                    }
-                    vfx.emitBurstExplosion(maxRank >= 4 ? "?R" : maxRank >= 3 ? "SR" : maxRank === 2 ? "R" : "C");
-                    triggerWhiteFlash();
-
-                    // Phase 5: Transition to edge-peek card stack reveal
-                    scheduleTimer(() => {
-                        if (!root!.isConnected || !openingSession) return;
-                        startRevealStage();
-                    }, 860);
-                });
-            }, 680);
+            scheduleTimer(finishWithPromotion, 680);
         }
 
         function updateTearPointer(clientX: number): void {
-            const packRect = tearPackWrapEl.getBoundingClientRect();
+            const packRect = getTearPackClientRect(0);
             if (packRect.width <= 0) return;
             const rawX = (clientX - packRect.left) / packRect.width;
             const norm = tearDir === "rtl" ? 1 - rawX : rawX;
@@ -761,8 +1013,8 @@ export const packScene: Scene = {
             tearBladeTipEl.style.left = tipPct;
             tearBladeTipEl.classList.toggle("is-active", tearProgress > 0.01);
 
-            const tilt = (tearDir === "rtl" ? -1 : 1) * (tearProgress * 1.4);
-            tearPackWrapEl.style.transform = `rotateZ(${tilt.toFixed(2)}deg)`;
+            tearTiltZ = (tearDir === "rtl" ? -1 : 1) * (tearProgress * 0.025);
+            pack3d?.setSlitProgress(tearProgress, tearDir);
 
             const delta = tearProgress - prev;
             if (delta > 0.004) {
@@ -779,9 +1031,10 @@ export const packScene: Scene = {
         }
 
         tearSeamEl.addEventListener("pointerdown", (e) => {
-            if (tearCompleted || isPackFlippedBack) return;
+            if (tearCompleted || Math.cos(flipAngle) <= 0.84) return;
+            e.stopPropagation();
             audio.ensure();
-            const packRect = tearPackWrapEl.getBoundingClientRect();
+            const packRect = getTearPackClientRect(0);
             const rawX = (e.clientX - packRect.left) / packRect.width;
             tearDir = rawX > 0.62 ? "rtl" : "ltr";
             tearSlitLayerEl.classList.toggle("is-rtl", tearDir === "rtl");
@@ -813,6 +1066,7 @@ export const packScene: Scene = {
             } else {
                 resetSlitVisual(true);
                 tearHintPillEl.textContent = "端まで一気にスライドして切りきろう！";
+                lastHintSide = "custom";
             }
         });
 
@@ -822,16 +1076,58 @@ export const packScene: Scene = {
             resetSlitVisual(true);
         });
 
-        q("#pkTearFlipBtn").addEventListener("click", () => {
-            if (tearCompleted) return;
-            audio.playClick();
-            isPackFlippedBack = !isPackFlippedBack;
-            tearPackWrapEl.classList.toggle("is-flipped-back", isPackFlippedBack);
-            tearCameraEl.classList.toggle("is-zoom-out", isPackFlippedBack);
+        // Swipe on lower pack area or surrounding stage to 3D-rotate / flip the pack
+        tearStageEl.addEventListener("pointerdown", (e) => {
+            if (tearCompleted || isDraggingTear) return;
+            const targetEl = e.target as HTMLElement | null;
+            if (targetEl?.closest("button")) return;
+            if (targetEl?.closest("#pkTearSeam") && Math.cos(flipAngle) > 0.84) return;
+            audio.ensure();
+            isFlipDragging = true;
+            flipPointerId = e.pointerId;
+            flipLastX = e.clientX;
+            flipLastY = e.clientY;
+            flipLastTime = performance.now();
+            flipStartTarget = flipTarget;
+            flipVel = 0;
+            tearStageEl.classList.add("is-flip-dragging");
+            tearStageEl.setPointerCapture(e.pointerId);
         });
+
+        tearStageEl.addEventListener("pointermove", (e) => {
+            if (!isFlipDragging || e.pointerId !== flipPointerId || tearCompleted) return;
+            const now = performance.now();
+            const dt = Math.max(0.004, (now - flipLastTime) / 1000);
+            const dx = e.clientX - flipLastX;
+            const dy = e.clientY - flipLastY;
+            flipLastX = e.clientX;
+            flipLastY = e.clientY;
+            flipLastTime = now;
+
+            const dAngle = dx * 0.0105;
+            flipAngle += dAngle;
+            const instVel = Math.max(-18, Math.min(18, dAngle / dt));
+            flipVel = flipVel * 0.55 + instVel * 0.45;
+            flipTiltX = Math.max(-0.26, Math.min(0.26, flipTiltX - dy * 0.0028));
+        });
+
+        const finishFlipDrag = (e: PointerEvent): void => {
+            if (!isFlipDragging || (flipPointerId !== null && e.pointerId !== flipPointerId)) return;
+            isFlipDragging = false;
+            flipPointerId = null;
+            tearStageEl.classList.remove("is-flip-dragging");
+            const projected = flipAngle + flipVel * 0.16;
+            flipTarget = Math.round(projected / Math.PI) * Math.PI;
+            if (flipTarget !== flipStartTarget) {
+                audio.playWhoosh();
+            }
+        };
+        tearStageEl.addEventListener("pointerup", finishFlipDrag);
+        tearStageEl.addEventListener("pointercancel", finishFlipDrag);
 
         q("#pkTearSkipResultBtn").addEventListener("click", () => {
             clearAllTimers();
+            stopTearLoop();
             hidePromotionOverlay();
             audio.playClick();
             showResultSummary();
@@ -898,7 +1194,9 @@ export const packScene: Scene = {
             const cardEl = activeCardHolderEl.querySelector<HTMLElement>(".pk-tcg-card");
             if (cardEl) attachCardTilt(cardEl);
 
-            const prefix = s.mode === "ten" ? `注目 ${s.revealIdx + 1} / ${total}（全50枚）` : `${s.revealIdx + 1} / ${total}`;
+            const prefix = s.mode === "ten"
+                ? `注目 ${s.revealIdx + 1} / ${total}（全${s.cards.length}枚）`
+                : `${s.revealIdx + 1} / ${total}`;
             const actionText = rem > 0 ? "スワイプ・タップで次へ" : "スワイプ・タップで結果一覧へ";
             revealCounterPillEl.textContent = `${prefix} ｜ [${card.rarity}] ${card.fish.name} ｜ ${actionText}`;
         }
@@ -968,6 +1266,7 @@ export const packScene: Scene = {
         const resultAgainBtn = q<HTMLButtonElement>("#pkResultAgainBtn");
 
         function showResultSummary(): void {
+            stopTearLoop();
             const s = openingSession;
             if (!s) return;
             setGachaMode(true, s.maxRank);
@@ -1105,7 +1404,7 @@ export const packScene: Scene = {
 
             q("#pkRatesBody").innerHTML = `
                 <table class="pk-rates-table">
-                    <thead><tr><th>パック種別</th><th>1〜4枚目</th><th>5枚目（確定枠）</th></tr></thead>
+                    <thead><tr><th>パック種別</th><th>1〜${CARDS_PER_PACK - 1}枚目</th><th>${CARDS_PER_PACK}枚目（確定枠）</th></tr></thead>
                     <tbody>
                         <tr><td>通常パック</td><td>C: 48〜80% / R: 16〜40% / SR: 3.2〜10% / ?R: 0.8〜2%</td><td>R: 72% / SR: 22% / ?R: 6%</td></tr>
                         <tr><td>R確定パック</td><td>C: 45% / R: 42% / SR: 10% / ?R: 3%</td><td>R: 65% / SR: 27% / ?R: 8%</td></tr>
@@ -1163,6 +1462,8 @@ export const packScene: Scene = {
             clearAllTimers();
             window.removeEventListener("keydown", onKeyDown);
             cancelAnimationFrame(ringRafId);
+            stopTearLoop();
+            pack3d?.dispose();
             stopBackdrop();
             vfx.dispose();
             audio.dispose();
