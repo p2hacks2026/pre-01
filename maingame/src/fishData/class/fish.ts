@@ -11,6 +11,18 @@ interface FishVitals {
 
 export type FishLimits = Pick<FishVitals, "maxHp" | "maxHunger">;
 
+export type FishMovementType = "Fish" | "Jellyfish" | "Squid" | "GiantIsopod";
+
+export interface FishAppearance {
+    movementType?: FishMovementType;
+    sprite?: {
+        src: string;
+        // The source faces right by default. Sheet frames are read left to right, then top to bottom.
+        allowFlip?: boolean;
+        sheet?: { frameWidth: number; frameHeight: number; frameCount: number; framesPerSecond: number };
+    };
+}
+
 function readLimit(value: number | undefined, fallback: number): number {
     return value !== undefined && Number.isSafeInteger(value) && value > 0 ? value : fallback;
 }
@@ -26,11 +38,17 @@ export class Fish {
     private readonly initialLimits: FishLimits;
     private limits: FishLimits;
     public isSick: boolean = false;
-    constructor(name:string,rarity:Rarity,habitat:HabitatType,buffs:Buff[], limits?: FishLimits) {
+    public readonly movementType: FishMovementType;
+    public readonly sprite: FishAppearance["sprite"];
+    constructor(name:string,rarity:Rarity,habitat:HabitatType,buffs:Buff[], limits?: FishLimits, appearance?: FishAppearance) {
         this.name = name;
         this.rarity = rarity;
         this.habitat = habitat;
         this.buffs = buffs;
+        const movementType = appearance?.movementType;
+        this.movementType = movementType === "Jellyfish" || movementType === "Squid" || movementType === "GiantIsopod"
+            ? movementType : "Fish";
+        this.sprite = appearance?.sprite;
         this.initialLimits = {
             maxHp: readLimit(limits?.maxHp, 100),
             maxHunger: readLimit(limits?.maxHunger, 100),
