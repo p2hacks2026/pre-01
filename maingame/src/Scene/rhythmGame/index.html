@@ -9,23 +9,24 @@
         <div class="rg-touch-lane" data-lane="3"></div>
     </div>
 
-    <!-- Top-Left HUD: Song Title & Score -->
-    <div class="rg-hud-tl">
-        <div id="rgSongLabel" class="rg-song-label">Ocean Symphony - Easy</div>
-        <div id="rgScoreValue" class="rg-score-value">000,000</div>
-        <div class="rg-progress-track">
-            <div id="rgProgressFill" class="rg-progress-fill"></div>
+    <!-- Top-Left Group: Score HUD + Combo HUD (kept completely off the note lanes) -->
+    <div class="rg-hud-tl-group">
+        <div class="rg-hud-tl">
+            <div id="rgSongLabel" class="rg-song-label">静寂の底へ - Easy</div>
+            <div id="rgScoreValue" class="rg-score-value">000,000</div>
+            <div class="rg-progress-track">
+                <div id="rgProgressFill" class="rg-progress-fill"></div>
+            </div>
         </div>
-    </div>
 
-    <!-- Top-Center HUD: Combo & Multiplier -->
-    <div id="rgComboBox" class="rg-hud-tc is-hidden">
-        <div class="rg-combo-label">COMBO</div>
-        <div class="rg-combo-num-wrap">
-            <span class="rg-combo-rays" aria-hidden="true"></span>
-            <span id="rgComboNum" class="rg-combo-num">0</span>
+        <div id="rgComboBox" class="rg-hud-tc is-hidden">
+            <div class="rg-combo-label">COMBO</div>
+            <div class="rg-combo-num-wrap">
+                <span class="rg-combo-rays" aria-hidden="true"></span>
+                <span id="rgComboNum" class="rg-combo-num">0</span>
+            </div>
+            <div id="rgComboMult" class="rg-combo-mult">COMBO × 1.0!</div>
         </div>
-        <div id="rgComboMult" class="rg-combo-mult">COMBO × 1.0!</div>
     </div>
 
     <!-- Top-Right HUD: Menu-matched Coins, Packs, Settings Bar + Enemy Alert -->
@@ -74,6 +75,14 @@
     <div id="rgReadyOverlay" class="rg-ready-overlay">
         <div id="rgReadyText" class="rg-ready-text">LOADING...</div>
         <div class="rg-ready-sub">D / F / J / K または 画面4レーンをタップ！</div>
+    </div>
+
+    <!-- Finish Banner Overlay (GAME CLEAR / ALL GREAT / ALL PERFECT / FAILED) -->
+    <div id="rgFinishOverlay" class="rg-finish-overlay is-hidden">
+        <div class="rg-finish-band">
+            <div id="rgFinishTitle" class="rg-finish-title">GAME CLEAR</div>
+            <div id="rgFinishSub" class="rg-finish-sub is-hidden">ALL PERFECT</div>
+        </div>
     </div>
 
     <!-- Pause Overlay -->

@@ -1,17 +1,38 @@
 import type { PackRarity } from "../../SaveData/rewards.ts";
 import type { Rarity } from "../../fishData/type/rarity.ts";
 import { CARD_FRAME_URLS } from "../../cards/cardAssets.ts";
-import type { SongInfo } from "../rhythmSelect/songs.ts";
+import type { SongAudioTrack, SongInfo } from "../rhythmSelect/songs.ts";
 import type { ChartNote, EnemyKind, TrackSide } from "./chartGenerator.ts";
+import { getHoldNoteLaneAt } from "./chartGenerator.ts";
 import oceanBgUrl from "./bg_ocean_aerial.jpg";
+import seijakuBgUrl from "./bg_seijaku.jpg";
+import unmeiBgUrl from "./bg_unmei.jpg";
+import canvasBgUrl from "./bg_canvas.jpg";
+import tokoyoBgUrl from "./bg_tokoyo.jpg";
+import geometricBgUrl from "./bg_geometric.jpg";
 
-// Preload stylized 3D ocean & tropical island background
-const oceanBgImage = new Image();
-let oceanBgReady = false;
-oceanBgImage.onload = () => {
-    oceanBgReady = true;
+// Preload per-song stylized 3D ocean backgrounds
+const SONG_BG_URLS: Record<SongAudioTrack, string> = {
+    main: oceanBgUrl,
+    seijaku: seijakuBgUrl,
+    unmei: unmeiBgUrl,
+    packC: canvasBgUrl,
+    tokoyo: tokoyoBgUrl,
+    geometricTides: geometricBgUrl,
 };
-oceanBgImage.src = oceanBgUrl;
+
+const SONG_BG_IMAGES: Record<SongAudioTrack, HTMLImageElement> = {
+    main: new Image(),
+    seijaku: new Image(),
+    unmei: new Image(),
+    packC: new Image(),
+    tokoyo: new Image(),
+    geometricTides: new Image(),
+};
+
+(Object.entries(SONG_BG_URLS) as [SongAudioTrack, string][]).forEach(([track, url]) => {
+    SONG_BG_IMAGES[track].src = url;
+});
 
 // Preload shared card frames for direct-card reel-up animation
 const cardFrameImages: Partial<Record<Rarity, HTMLImageElement>> = {};
@@ -121,12 +142,13 @@ export interface TrackGeometry {
 }
 
 export function computeTrackGeometry(w: number, h: number): TrackGeometry {
-    // Align top of track right at the ocean horizon line (~12.5% from top) so the lanes lie flat on the sea!
-    const topY = h * 0.125;
-    const judgeY = h * 0.74;
-    const tankTopY = h * 0.84;
-    const topW = w * 0.088;
-    const judgeW = w * 0.50;
+    // Rhythm Hive-scale 4-lane perspective highway:
+    // 78% judge-line span (11%..89% -> 19.5% per lane) for effortless readability & touch accuracy!
+    const topY = h * 0.115;
+    const judgeY = h * 0.76;
+    const tankTopY = h * 0.855;
+    const topW = w * 0.125;
+    const judgeW = w * 0.78;
     return {
         w,
         h,
@@ -204,38 +226,37 @@ function drawAerialOceanBackground(
     song: SongInfo,
     t: number
 ): void {
-    // 1. Draw stylized 3D oblique ocean & island shifted right so the island never overlaps the 4 lanes!
-    if (oceanBgReady && oceanBgImage.naturalWidth > 0) {
-        const scale = 1.03;
-        const drawW = w * scale;
-        const drawH = h * scale;
-        const shiftRight = w * 0.145;
-        const offsetX = -(drawW - w) * 0.5 + shiftRight + Math.sin(t * 0.35) * (w * 0.006);
-        const offsetY = -(drawH - h) * 0.5 + Math.cos(t * 0.28) * (h * 0.005);
-
+    // 1. Draw per-song stylized 3D oblique ocean background
+    const bgImg = SONG_BG_IMAGES[song.audioTrack] ?? SONG_BG_IMAGES.main;
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
         ctx.save();
-        // Seamlessly mirror the left open-ocean strip to fill the gap created by shifting right
-        if (offsetX > 0) {
-            ctx.save();
-            ctx.translate(offsetX, offsetY);
-            ctx.scale(-1, 1);
-            ctx.drawImage(oceanBgImage, 0, 0, drawW, drawH);
-            ctx.restore();
-        }
-        ctx.drawImage(oceanBgImage, offsetX, offsetY, drawW, drawH);
+        if (song.audioTrack === "main") {
+            const scale = 1.03;
+            const drawW = w * scale;
+            const drawH = h * scale;
+            const shiftRight = w * 0.145;
+            const offsetX = -(drawW - w) * 0.5 + shiftRight + Math.sin(t * 0.35) * (w * 0.006);
+            const offsetY = -(drawH - h) * 0.5 + Math.cos(t * 0.28) * (h * 0.005);
 
-        // Per-stage atmospheric color grading while preserving photorealistic texture
-        if (song.id === "abyssal-pulse") {
-            ctx.fillStyle = "rgba(6, 18, 48, 0.56)";
-            ctx.fillRect(0, 0, w, h);
-        } else if (song.id === "plastic-storm") {
-            ctx.fillStyle = "rgba(18, 26, 46, 0.52)";
-            ctx.fillRect(0, 0, w, h);
-        } else if (song.id === "river-breeze") {
-            ctx.fillStyle = "rgba(10, 82, 72, 0.22)";
-            ctx.fillRect(0, 0, w, h);
-        } else if (song.id === "coral-carnival") {
-            ctx.fillStyle = "rgba(14, 116, 180, 0.12)";
+            if (offsetX > 0) {
+                ctx.save();
+                ctx.translate(offsetX, offsetY);
+                ctx.scale(-1, 1);
+                ctx.drawImage(bgImg, 0, 0, drawW, drawH);
+                ctx.restore();
+            }
+            ctx.drawImage(bgImg, offsetX, offsetY, drawW, drawH);
+        } else {
+            // Cover-fit centered custom song artwork with gentle ocean sway
+            const coverScale = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight) * 1.03;
+            const drawW = bgImg.naturalWidth * coverScale;
+            const drawH = bgImg.naturalHeight * coverScale;
+            const offsetX = (w - drawW) * 0.5 + Math.sin(t * 0.35) * (w * 0.005);
+            const offsetY = (h - drawH) * 0.5 + Math.cos(t * 0.28) * (h * 0.004);
+            ctx.drawImage(bgImg, offsetX, offsetY, drawW, drawH);
+
+            // Subtle dark glaze so lanes & notes stay crisp without washing out the artwork
+            ctx.fillStyle = "rgba(4, 14, 28, 0.14)";
             ctx.fillRect(0, 0, w, h);
         }
         ctx.restore();
@@ -443,8 +464,143 @@ function drawNotes(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: Rende
     const approach = state.approachTime;
     const now = state.songTime;
 
+    // Pass 1: Draw Hold Note ribbons (straight, diagonal, and curved) & tail caps behind note heads
     for (const note of state.notes) {
-        if (note.hit || note.missed || note.suppressed) continue;
+        if (!note.duration || note.duration <= 0) continue;
+        if (note.hit || note.suppressed) continue;
+        if (note.missed && !note.holdBroken) continue;
+
+        const endTime = note.time + note.duration;
+        const headDt = note.time - now;
+        const tailDt = endTime - now;
+        if (headDt > approach || tailDt < -0.14) continue;
+
+        const rawHeadP = note.holding ? 1.0 : 1 - headDt / approach;
+        const rawTailP = 1 - tailDt / approach;
+        const pTop = Math.max(0.002, rawTailP);
+        const pBot = Math.min(1.06, rawHeadP);
+        if (pBot <= pTop) continue;
+
+        // Sample 14 smooth perspective slices so diagonal & curved holds bend cleanly in 3D
+        const SEGMENTS = 14;
+        const leftPts: { x: number; y: number }[] = [];
+        const rightPts: { x: number; y: number }[] = [];
+        const centerPts: { x: number; y: number; laneW: number; scale: number }[] = [];
+
+        for (let s = 0; s <= SEGMENTS; s++) {
+            const frac = s / SEGMENTS;
+            const p = pTop + (pBot - pTop) * frac;
+            const sampleTime = now + (1 - p) * approach;
+            const lanePos = getHoldNoteLaneAt(note, sampleTime);
+            const d = projectDepth(g, p);
+            const laneW = (d.rightX - d.leftX) / 4;
+            const cx = d.leftX + (lanePos + 0.5) * laneW;
+            const halfW = laneW * 0.3;
+            leftPts.push({ x: cx - halfW, y: d.y });
+            rightPts.push({ x: cx + halfW, y: d.y });
+            centerPts.push({ x: cx, y: d.y, laneW, scale: d.scale });
+        }
+
+        const topCenter = centerPts[0];
+        const botCenter = centerPts[centerPts.length - 1];
+
+        ctx.save();
+        const ribbonGrad = ctx.createLinearGradient(0, topCenter.y, 0, botCenter.y);
+        if (note.holdBroken) {
+            ribbonGrad.addColorStop(0, "rgba(100, 116, 139, 0.22)");
+            ribbonGrad.addColorStop(1, "rgba(71, 85, 105, 0.35)");
+        } else if (note.holding) {
+            ribbonGrad.addColorStop(0, "rgba(192, 132, 252, 0.74)");
+            ribbonGrad.addColorStop(0.5, "rgba(244, 211, 126, 0.9)");
+            ribbonGrad.addColorStop(1, "rgba(255, 248, 220, 0.96)");
+        } else {
+            ribbonGrad.addColorStop(0, "rgba(168, 85, 247, 0.42)");
+            ribbonGrad.addColorStop(0.55, "rgba(192, 132, 252, 0.68)");
+            ribbonGrad.addColorStop(1, "rgba(244, 211, 126, 0.8)");
+        }
+
+        ctx.fillStyle = ribbonGrad;
+        ctx.beginPath();
+        ctx.moveTo(leftPts[0].x, leftPts[0].y);
+        for (let s = 1; s <= SEGMENTS; s++) {
+            ctx.lineTo(leftPts[s].x, leftPts[s].y);
+        }
+        for (let s = SEGMENTS; s >= 0; s--) {
+            ctx.lineTo(rightPts[s].x, rightPts[s].y);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Bright glowing ribbon borders following the curve
+        ctx.strokeStyle = note.holdBroken
+            ? "rgba(148, 163, 184, 0.45)"
+            : note.holding
+            ? "#fff8dc"
+            : "rgba(244, 211, 126, 0.92)";
+        ctx.lineWidth = note.holding ? 2.8 : 1.9;
+        ctx.beginPath();
+        ctx.moveTo(leftPts[0].x, leftPts[0].y);
+        for (let s = 1; s <= SEGMENTS; s++) {
+            ctx.lineTo(leftPts[s].x, leftPts[s].y);
+        }
+        ctx.moveTo(rightPts[0].x, rightPts[0].y);
+        for (let s = 1; s <= SEGMENTS; s++) {
+            ctx.lineTo(rightPts[s].x, rightPts[s].y);
+        }
+        ctx.stroke();
+
+        // Tail cap pill at the curved end lane
+        if (rawTailP >= 0.002 && rawTailP <= 1.06) {
+            const capW = topCenter.laneW * 0.72;
+            const capH = Math.max(5, g.h * 0.022 * topCenter.scale);
+            ctx.fillStyle = note.holdBroken ? "#94a3b8" : "#f4d37e";
+            roundRectPath(ctx, topCenter.x - capW * 0.5, topCenter.y - capH * 0.5, capW, capH, capH * 0.5);
+            ctx.fill();
+        }
+
+        // Active holding aura gliding along the curve at the judge line
+        if (note.holding) {
+            const pulse = 0.85 + Math.sin(t * 24) * 0.15;
+            const auraR = botCenter.laneW * 0.52 * pulse;
+            const auraGrad = ctx.createRadialGradient(botCenter.x, botCenter.y, 2, botCenter.x, botCenter.y, auraR);
+            auraGrad.addColorStop(0, "rgba(255, 250, 220, 0.98)");
+            auraGrad.addColorStop(0.45, "rgba(244, 211, 126, 0.7)");
+            auraGrad.addColorStop(1, "rgba(192, 132, 252, 0)");
+            ctx.fillStyle = auraGrad;
+            ctx.beginPath();
+            ctx.arc(botCenter.x, botCenter.y, auraR, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    // Pass 2: Draw swimming fish silhouettes underneath all visible notes
+    for (const note of state.notes) {
+        if (note.hit || note.missed || note.suppressed || note.holding) continue;
+
+        const dt = note.time - now;
+        if (dt > approach || dt < -0.18) continue;
+
+        const progress = 1 - dt / approach;
+        const depth = projectDepth(g, Math.max(0.001, progress));
+        const laneW = (depth.rightX - depth.leftX) / 4;
+        const noteW = laneW * 0.86;
+
+        drawSwimmingFishUnderNote(
+            ctx,
+            g,
+            note.lane,
+            progress,
+            noteW,
+            depth.scale,
+            false,
+            t + note.id * 0.55
+        );
+    }
+
+    // Pass 3: Draw semi-transparent note capsules on top of the fish silhouettes
+    for (const note of state.notes) {
+        if (note.hit || note.missed || note.suppressed || note.holding) continue;
 
         const dt = note.time - now;
         if (dt > approach || dt < -0.18) continue;
@@ -456,12 +612,252 @@ function drawNotes(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: Rende
         const cx = depth.leftX + (note.lane + 0.5) * laneW;
         const noteW = laneW * 0.86;
         const noteH = Math.max(12, g.h * 0.068 * depth.scale);
+        const isHoldHead = Boolean(note.duration && note.duration > 0);
 
-        drawFishCapsuleNote(ctx, cx, depth.y, noteW, noteH, depth.scale, state.song.theme.noteGlow, false, t + note.id * 0.4);
+        drawTranslucentNoteCapsule(
+            ctx,
+            cx,
+            depth.y,
+            noteW,
+            noteH,
+            depth.scale,
+            isHoldHead ? "#f4d37e" : state.song.theme.noteGlow,
+            false,
+            t + note.id * 0.4
+        );
+
+        // Distinctive gold-violet rim on Hold Note heads so players spot them instantly
+        if (isHoldHead) {
+            ctx.save();
+            const r = Math.min(noteH * 0.34, 12);
+            ctx.strokeStyle = "#f4d37e";
+            ctx.lineWidth = Math.max(2, 3 * depth.scale);
+            roundRectPath(ctx, cx - noteW * 0.5, depth.y - noteH * 0.5, noteW, noteH, r);
+            ctx.stroke();
+            ctx.restore();
+        }
     }
 }
 
 function drawFishCapsuleNote(
+    ctx: CanvasRenderingContext2D,
+    g: TrackGeometry,
+    lane: number,
+    progress: number,
+    cx: number,
+    cy: number,
+    noteW: number,
+    noteH: number,
+    scale: number,
+    noteGlow: string,
+    dangerHint: boolean,
+    t = 0
+): void {
+    drawSwimmingFishUnderNote(ctx, g, lane, progress, noteW, scale, dangerHint, t);
+    drawTranslucentNoteCapsule(ctx, cx, cy, noteW, noteH, scale, noteGlow, dangerHint, t);
+}
+
+function drawSwimmingFishUnderNote(
+    ctx: CanvasRenderingContext2D,
+    g: TrackGeometry,
+    lane: number,
+    progress: number,
+    noteW: number,
+    scale: number,
+    dangerHint: boolean,
+    t: number
+): void {
+    if (progress <= 0.015) return;
+    ctx.save();
+    // Smoothly surface from the horizon at the far end of the track
+    ctx.globalAlpha = Math.min(1, progress / 0.10);
+
+    // Exact 3D lane center and tangent angle at this depth so the fish swims straight along its lane
+    const curDepth = projectDepth(g, Math.max(0.002, progress));
+    const curLaneW = (curDepth.rightX - curDepth.leftX) / 4;
+    const cx = curDepth.leftX + (lane + 0.5) * curLaneW;
+    const cy = curDepth.y;
+
+    const aheadDepth = projectDepth(g, Math.max(0.003, progress + 0.025));
+    const aheadLaneW = (aheadDepth.rightX - aheadDepth.leftX) / 4;
+    const ax = aheadDepth.leftX + (lane + 0.5) * aheadLaneW;
+    const ay = aheadDepth.y;
+
+    const behindDepth = projectDepth(g, Math.max(0.001, progress - 0.025));
+    const behindLaneW = (behindDepth.rightX - behindDepth.leftX) / 4;
+    const bx = behindDepth.leftX + (lane + 0.5) * behindLaneW;
+    const by = behindDepth.y;
+
+    // Rotation so local +Y aligns with the lane direction toward the judgment line
+    const laneAngle = Math.atan2(ay - by, ax - bx) - Math.PI * 0.5;
+    ctx.translate(cx, cy);
+    ctx.rotate(laneAngle);
+
+    // Sleek, slender fish whose total length (~0.92 * noteW) stays well-proportioned at every depth
+    const len = noteW * 0.92;
+    const phase = t * 11.5;
+
+    // Head extends forward (+Y) ahead of the note, tail trails behind (-Y)
+    const headY = len * 0.42;
+    const shoulderY = len * 0.16;
+    const midY = -len * 0.14;
+    const peduncleY = -len * 0.40;
+    const tailTipY = -len * 0.58;
+    const tailNotchY = -len * 0.49;
+
+    // Traveling S-wave left/right along the spine as the fish swims forward
+    const headX = Math.sin(phase) * len * 0.018;
+    const shoulderX = Math.sin(phase - 0.75) * len * 0.032;
+    const midX = Math.sin(phase - 1.6) * len * 0.062;
+    const peduncleX = Math.sin(phase - 2.4) * len * 0.11;
+    const tailTipX = Math.sin(phase - 3.15) * len * 0.18;
+
+    // Slender, streamlined fish widths (with subtle perspective taper toward the tail)
+    const shoulderHalfW = len * 0.105;
+    const midHalfW = len * 0.066;
+    const peduncleHalfW = len * 0.022;
+    const tailSpread = len * 0.125;
+
+    // Subtle underwater wake ripple trailing behind the wagging tail
+    ctx.strokeStyle = dangerHint ? "rgba(248, 113, 113, 0.16)" : "rgba(186, 248, 255, 0.13)";
+    ctx.lineWidth = Math.max(1, 1.4 * scale);
+    ctx.beginPath();
+    ctx.moveTo(peduncleX, peduncleY);
+    ctx.quadraticCurveTo(tailTipX, tailTipY - len * 0.05, -Math.sin(phase - 3.4) * len * 0.11, tailTipY - len * 0.15);
+    ctx.stroke();
+
+    const traceBodyPath = (): void => {
+        ctx.beginPath();
+        // Sleek pointed snout
+        ctx.moveTo(headX, headY);
+        // Right flank: snout -> shoulder -> mid -> slender tail peduncle
+        ctx.bezierCurveTo(
+            headX + shoulderHalfW * 0.55,
+            headY - len * 0.06,
+            shoulderX + shoulderHalfW * 1.02,
+            shoulderY + len * 0.11,
+            shoulderX + shoulderHalfW,
+            shoulderY
+        );
+        ctx.quadraticCurveTo(midX + midHalfW * 1.04, midY, peduncleX + peduncleHalfW, peduncleY);
+        // Right lobe of forked tail fin
+        ctx.quadraticCurveTo(
+            (peduncleX + tailTipX) * 0.5 + tailSpread * 0.72,
+            (peduncleY + tailTipY) * 0.5,
+            tailTipX + tailSpread,
+            tailTipY
+        );
+        // V-notch in center of tail fin
+        ctx.quadraticCurveTo(
+            tailTipX + tailSpread * 0.2,
+            tailNotchY,
+            peduncleX * 0.35 + tailTipX * 0.65,
+            tailNotchY
+        );
+        // Left lobe of forked tail fin
+        ctx.quadraticCurveTo(
+            tailTipX - tailSpread * 0.2,
+            tailNotchY,
+            tailTipX - tailSpread,
+            tailTipY
+        );
+        ctx.quadraticCurveTo(
+            (peduncleX + tailTipX) * 0.5 - tailSpread * 0.72,
+            (peduncleY + tailTipY) * 0.5,
+            peduncleX - peduncleHalfW,
+            peduncleY
+        );
+        // Left flank: peduncle -> mid -> shoulder -> snout
+        ctx.quadraticCurveTo(midX - midHalfW * 1.04, midY, shoulderX - shoulderHalfW, shoulderY);
+        ctx.bezierCurveTo(
+            shoulderX - shoulderHalfW * 1.02,
+            shoulderY + len * 0.11,
+            headX - shoulderHalfW * 0.55,
+            headY - len * 0.06,
+            headX,
+            headY
+        );
+        ctx.closePath();
+    };
+
+    // Soft underwater fish silhouette that blends naturally beneath the note
+    ctx.save();
+    ctx.shadowColor = "rgba(2, 14, 30, 0.24)";
+    ctx.shadowBlur = Math.max(3, 6 * scale);
+    ctx.shadowOffsetY = Math.max(1, 2 * scale);
+
+    const bodyGrad = ctx.createLinearGradient(0, headY, 0, tailTipY);
+    if (dangerHint) {
+        bodyGrad.addColorStop(0, "rgba(69, 10, 10, 0.58)");
+        bodyGrad.addColorStop(0.55, "rgba(127, 29, 29, 0.48)");
+        bodyGrad.addColorStop(1, "rgba(69, 10, 10, 0.34)");
+    } else {
+        bodyGrad.addColorStop(0, "rgba(2, 20, 42, 0.48)");
+        bodyGrad.addColorStop(0.5, "rgba(6, 46, 78, 0.42)");
+        bodyGrad.addColorStop(1, "rgba(4, 28, 54, 0.30)");
+    }
+    ctx.fillStyle = bodyGrad;
+
+    // Sleek swept-back pectoral fins
+    const finFlutter = Math.sin(phase - 0.5) * len * 0.02;
+    ctx.beginPath();
+    ctx.moveTo(shoulderX - shoulderHalfW * 0.85, shoulderY + len * 0.02);
+    ctx.quadraticCurveTo(
+        shoulderX - len * 0.18,
+        shoulderY - len * 0.04 + finFlutter,
+        shoulderX - len * 0.19,
+        shoulderY - len * 0.13 + finFlutter
+    );
+    ctx.quadraticCurveTo(
+        shoulderX - len * 0.11,
+        shoulderY - len * 0.10,
+        shoulderX - shoulderHalfW * 0.75,
+        shoulderY - len * 0.08
+    );
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(shoulderX + shoulderHalfW * 0.85, shoulderY + len * 0.02);
+    ctx.quadraticCurveTo(
+        shoulderX + len * 0.18,
+        shoulderY - len * 0.04 - finFlutter,
+        shoulderX + len * 0.19,
+        shoulderY - len * 0.13 - finFlutter
+    );
+    ctx.quadraticCurveTo(
+        shoulderX + len * 0.11,
+        shoulderY - len * 0.10,
+        shoulderX + shoulderHalfW * 0.75,
+        shoulderY - len * 0.08
+    );
+    ctx.closePath();
+    ctx.fill();
+
+    // Main fish body & forked tail
+    traceBodyPath();
+    ctx.fill();
+    ctx.restore();
+
+    // Whisper-subtle cyan rim so the silhouette stays gently visible without standing out too strongly
+    ctx.strokeStyle = dangerHint ? "rgba(252, 165, 165, 0.20)" : "rgba(165, 235, 255, 0.15)";
+    ctx.lineWidth = Math.max(0.8, 1.0 * scale);
+    traceBodyPath();
+    ctx.stroke();
+
+    // Faint dorsal spine glint
+    ctx.strokeStyle = dangerHint ? "rgba(254, 202, 202, 0.12)" : "rgba(186, 230, 253, 0.10)";
+    ctx.lineWidth = Math.max(0.8, 1.1 * scale);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY + len * 0.04);
+    ctx.quadraticCurveTo(midX, midY, peduncleX, peduncleY + len * 0.05);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function drawTranslucentNoteCapsule(
     ctx: CanvasRenderingContext2D,
     cx: number,
     cy: number,
@@ -474,43 +870,27 @@ function drawFishCapsuleNote(
 ): void {
     ctx.save();
 
-    // Upward shimmering water-wake trail
-    const wakeGrad = ctx.createLinearGradient(cx, cy - noteH * 2.1, cx, cy);
-    wakeGrad.addColorStop(0, "rgba(124, 243, 255, 0)");
-    wakeGrad.addColorStop(1, dangerHint ? "rgba(248, 113, 113, 0.55)" : "rgba(186, 248, 255, 0.46)");
-    ctx.fillStyle = wakeGrad;
-    ctx.beginPath();
-    ctx.moveTo(cx - noteW * 0.38, cy - noteH * 0.3);
-    ctx.quadraticCurveTo(cx, cy - noteH * 2.3, cx + noteW * 0.38, cy - noteH * 0.3);
-    ctx.closePath();
-    ctx.fill();
-
     const x0 = cx - noteW * 0.5;
     const y0 = cy - noteH * 0.5;
     const r = Math.min(noteH * 0.34, 12);
 
-    // Cast shadow beneath the 3D glass prism
-    ctx.fillStyle = "rgba(3, 18, 36, 0.52)";
-    roundRectPath(ctx, x0 + 2, y0 + noteH * 0.24, noteW, noteH * 0.92, r);
-    ctx.fill();
-
-    // 3D cylindrical marine-glass body
+    // Clear semi-transparent marine-glass body so the fish silhouette shows right through
     ctx.shadowColor = dangerHint ? "#ef4444" : noteGlow;
-    ctx.shadowBlur = (dangerHint ? 22 : 16) * scale;
+    ctx.shadowBlur = (dangerHint ? 18 : 12) * scale;
 
     const bodyGrad = ctx.createLinearGradient(x0, y0, x0, y0 + noteH);
-    bodyGrad.addColorStop(0, "#f0fdff");
-    bodyGrad.addColorStop(0.2, "#67e8f9");
-    bodyGrad.addColorStop(0.55, "#0284c7");
-    bodyGrad.addColorStop(0.84, "#075985");
-    bodyGrad.addColorStop(1, "#7dd3fc");
+    bodyGrad.addColorStop(0, "rgba(224, 249, 255, 0.46)");
+    bodyGrad.addColorStop(0.24, "rgba(103, 232, 249, 0.24)");
+    bodyGrad.addColorStop(0.55, "rgba(14, 165, 233, 0.16)");
+    bodyGrad.addColorStop(0.84, "rgba(7, 89, 133, 0.22)");
+    bodyGrad.addColorStop(1, "rgba(125, 211, 252, 0.44)");
 
     roundRectPath(ctx, x0, y0, noteW, noteH, r);
     ctx.fillStyle = bodyGrad;
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Animated diagonal specular shimmer sweep across the glass surface
+    // Animated diagonal specular shimmer sweep across the translucent glass surface
     const sweep = ((t * 1.4) % 1.8) - 0.4;
     if (sweep >= 0 && sweep <= 1) {
         ctx.save();
@@ -519,72 +899,37 @@ function drawFishCapsuleNote(
         const sx = x0 + sweep * noteW;
         const shimmerGrad = ctx.createLinearGradient(sx - noteW * 0.18, y0, sx + noteW * 0.18, y0 + noteH);
         shimmerGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
-        shimmerGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.55)");
+        shimmerGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.28)");
         shimmerGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
         ctx.fillStyle = shimmerGrad;
         ctx.fillRect(x0, y0, noteW, noteH);
         ctx.restore();
     }
 
-    // Top specular glass gloss strip
-    ctx.fillStyle = "rgba(255, 255, 255, 0.48)";
-    roundRectPath(ctx, x0 + noteW * 0.09, y0 + noteH * 0.1, noteW * 0.82, noteH * 0.24, r * 0.5);
+    // Subtle top specular glass gloss strip
+    ctx.fillStyle = "rgba(255, 255, 255, 0.26)";
+    roundRectPath(ctx, x0 + noteW * 0.09, y0 + noteH * 0.1, noteW * 0.82, noteH * 0.18, r * 0.5);
     ctx.fill();
 
-    // Brushed chrome 3D endcaps
-    const capW = Math.max(5, noteW * 0.092);
+    // Semi-translucent brushed chrome 3D endcaps
+    const capW = Math.max(5, noteW * 0.082);
     const capGrad = ctx.createLinearGradient(0, y0, 0, y0 + noteH);
-    capGrad.addColorStop(0, "#ffffff");
-    capGrad.addColorStop(0.4, "#94a3b8");
-    capGrad.addColorStop(0.75, "#e2e8f0");
-    capGrad.addColorStop(1, "#334155");
+    capGrad.addColorStop(0, "rgba(255, 255, 255, 0.78)");
+    capGrad.addColorStop(0.4, "rgba(148, 163, 184, 0.65)");
+    capGrad.addColorStop(0.75, "rgba(226, 232, 240, 0.72)");
+    capGrad.addColorStop(1, "rgba(51, 65, 85, 0.65)");
     ctx.fillStyle = capGrad;
     roundRectPath(ctx, x0, y0, capW, noteH, r * 0.7);
     ctx.fill();
     roundRectPath(ctx, x0 + noteW - capW, y0, capW, noteH, r * 0.7);
     ctx.fill();
 
-    // Crisp rim highlight
+    // Crisp outer rim highlight for clear timing readability
     roundRectPath(ctx, x0, y0, noteW, noteH, r);
     ctx.strokeStyle = dangerHint ? "#fca5a5" : "rgba(240, 249, 255, 0.95)";
     ctx.lineWidth = Math.max(1.5, 2.3 * scale);
     ctx.stroke();
 
-    // Shaded swimming fish silhouette inside (with gentle tail wiggle!)
-    drawDownwardFishSilhouette(ctx, cx, cy, noteH * 0.42, Math.sin(t * 10) * 0.14);
-    ctx.restore();
-}
-
-function drawDownwardFishSilhouette(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    size: number,
-    tailWag = 0
-): void {
-    ctx.save();
-    const g = ctx.createLinearGradient(cx - size * 0.5, cy, cx + size * 0.5, cy);
-    g.addColorStop(0, "#082f49");
-    g.addColorStop(0.5, "#0c4a6e");
-    g.addColorStop(1, "#041c2e");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + size * 0.14, size * 0.44, size * 0.65, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - size * 0.42);
-    ctx.lineTo(cx - size * 0.46 + tailWag * size, cy - size * 0.92);
-    ctx.lineTo(cx + size * 0.46 + tailWag * size, cy - size * 0.92);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(cx - size * 0.35, cy + size * 0.05);
-    ctx.lineTo(cx - size * 0.72, cy - size * 0.18);
-    ctx.lineTo(cx - size * 0.32, cy + size * 0.3);
-    ctx.moveTo(cx + size * 0.35, cy + size * 0.05);
-    ctx.lineTo(cx + size * 0.72, cy - size * 0.18);
-    ctx.lineTo(cx + size * 0.32, cy + size * 0.3);
-    ctx.fill();
     ctx.restore();
 }
 
@@ -608,7 +953,20 @@ function drawEnemies(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: Ren
             if (aboutToReveal) {
                 ctx.translate(Math.sin(t * 70) * 3, 0);
             }
-            drawFishCapsuleNote(ctx, cx, depth.y, noteW, noteH, depth.scale, state.song.theme.noteGlow, aboutToReveal);
+            drawFishCapsuleNote(
+                ctx,
+                g,
+                enemy.disguiseLane,
+                Math.min(1.06, Math.max(0.02, enemy.progress)),
+                cx,
+                depth.y,
+                noteW,
+                noteH,
+                depth.scale,
+                state.song.theme.noteGlow,
+                aboutToReveal,
+                t + enemy.id * 0.7
+            );
             ctx.restore();
             continue;
         }
@@ -1219,7 +1577,7 @@ function drawSingleRod(
     t: number
 ): void {
     const isLeft = side === "left";
-    const baseX = isLeft ? g.w * 0.125 : g.w * 0.875;
+    const baseX = isLeft ? g.w * 0.055 : g.w * 0.945;
     const baseY = g.h * 0.76;
 
     // If rod HP is 0: hide the rod completely and show a broken-rod status pill!
@@ -1431,31 +1789,32 @@ function drawRodHpBadge(
     g: TrackGeometry,
     side: TrackSide,
     baseX: number,
-    baseY: number,
+    _baseY: number,
     rod: RodVisualState
 ): void {
     const isBroken = rod.hp <= 0;
-    const badgeW = g.w * 0.115;
-    const badgeH = Math.max(26, g.h * 0.052);
-    const bx = Math.max(8, Math.min(g.w - badgeW - 8, baseX - badgeW * 0.5));
-    const by = Math.min(g.h - badgeH - 10, baseY + g.h * 0.032);
+    const badgeW = g.w * 0.105;
+    const badgeH = Math.max(20, g.h * 0.052);
+    const bx = Math.max(6, Math.min(g.w - badgeW - 6, baseX - badgeW * 0.5));
+    const by = Math.min(g.h - badgeH - 6, g.h * 0.885);
 
     ctx.save();
     ctx.fillStyle = isBroken ? "rgba(92, 24, 32, 0.92)" : "rgba(25, 46, 64, 0.92)";
-    roundRectPath(ctx, bx, by, badgeW, badgeH, 10);
+    roundRectPath(ctx, bx, by, badgeW, badgeH, 8);
     ctx.fill();
     ctx.strokeStyle = isBroken ? "#fda4af" : "rgba(213, 190, 143, 0.65)";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    ctx.font = `800 ${Math.round(g.h * 0.0175)}px "Hiragino Kaku Gothic ProN", sans-serif`;
+    ctx.font = `800 ${Math.max(8, Math.round(g.h * 0.0165))}px "Hiragino Kaku Gothic ProN", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = isBroken ? "#fecdd3" : "#f6f1e3";
     const secLeft = Math.ceil(rod.reviveTimer);
+    const hpDisplay = Number.isInteger(rod.hp) ? String(rod.hp) : rod.hp.toFixed(1);
     const label = isBroken
         ? `${side === "left" ? "左竿" : "右竿"} 復活 ${secLeft}s`
-        : `${side === "left" ? "左竿" : "右竿"} ${rod.hp}/${rod.maxHp}`;
+        : `${side === "left" ? "左竿" : "右竿"} ${hpDisplay}/${rod.maxHp}`;
     ctx.fillText(label, bx + badgeW * 0.5, by + badgeH * 0.36);
 
     const barW = badgeW * 0.82;

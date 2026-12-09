@@ -29,6 +29,7 @@ export const rhythmSelectScene: Scene = {
         container.innerHTML = html;
         previewAudio = new RhythmAudioEngine();
 
+        const rootEl = container.querySelector<HTMLElement>(".rs-root");
         const songListEl = container.querySelector<HTMLElement>("#rsSongList")!;
         const jacketEl = container.querySelector<HTMLElement>("#rsJacket")!;
         const packTagEl = container.querySelector<HTMLElement>("#rsPackTag")!;
@@ -40,6 +41,7 @@ export const rhythmSelectScene: Scene = {
         const lvEasyEl = container.querySelector<HTMLElement>("#rsLvEasy")!;
         const lvNormalEl = container.querySelector<HTMLElement>("#rsLvNormal")!;
         const lvHardEl = container.querySelector<HTMLElement>("#rsLvHard")!;
+        const lvExpertEl = container.querySelector<HTMLElement>("#rsLvExpert")!;
         const bestScoreEl = container.querySelector<HTMLElement>("#rsBestScore")!;
         const speedValEl = container.querySelector<HTMLElement>("#rsSpeedVal")!;
         const totalCoinsEl = container.querySelector<HTMLElement>("#rsTotalCoins")!;
@@ -123,6 +125,9 @@ export const rhythmSelectScene: Scene = {
             const song = getSelectedSong();
             const diff = getSelectedDifficulty();
 
+            if (rootEl) {
+                rootEl.dataset.track = song.audioTrack;
+            }
             jacketEl.style.background = `linear-gradient(135deg, ${song.theme.waterTop} 0%, ${song.theme.waterMid} 55%, ${song.theme.waterBottom} 100%)`;
             jacketEl.style.borderColor = song.theme.noteGlow;
             packTagEl.textContent = song.packName;
@@ -137,6 +142,7 @@ export const rhythmSelectScene: Scene = {
             lvEasyEl.textContent = `Lv.${song.levels.easy}`;
             lvNormalEl.textContent = `Lv.${song.levels.normal}`;
             lvHardEl.textContent = `Lv.${song.levels.hard}`;
+            lvExpertEl.textContent = `Lv.${song.levels.expert}`;
 
             diffButtons.forEach((btn) => {
                 btn.classList.toggle("is-active", btn.dataset.diff === diff);
@@ -201,13 +207,13 @@ export const rhythmSelectScene: Scene = {
 
         container.querySelector("#rsSpeedDown")?.addEventListener("click", () => {
             previewAudio?.playUiClick();
-            setNoteSpeed(getNoteSpeed() - 0.1);
+            setNoteSpeed(getNoteSpeed() - 0.2);
             renderDetail();
         });
 
         container.querySelector("#rsSpeedUp")?.addEventListener("click", () => {
             previewAudio?.playUiClick();
-            setNoteSpeed(getNoteSpeed() + 0.1);
+            setNoteSpeed(getNoteSpeed() + 0.2);
             renderDetail();
         });
 
