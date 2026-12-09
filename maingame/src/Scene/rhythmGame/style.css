@@ -30,10 +30,10 @@
 
 .rg-touch-lanes {
     position: absolute;
-    left: 12%;
-    right: 12%;
-    top: 14%;
-    bottom: 6%;
+    left: 0%;
+    right: 0%;
+    top: 10%;
+    bottom: 0%;
     z-index: 3;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -47,13 +47,21 @@
     touch-action: none;
 }
 
-/* Top-Left HUD: Aquarium Dark Marine Glass & Champagne Gold Trim */
-.rg-hud-tl {
+/* Top-Left Group: Score + Combo side-by-side (clear of the widened center note lanes) */
+.rg-hud-tl-group {
     position: absolute;
-    top: 2%;
-    left: 2%;
+    top: 1.5%;
+    left: 1.4%;
     z-index: 5;
     pointer-events: none;
+    display: flex;
+    align-items: flex-start;
+    gap: clamp(6px, 0.9vw, 13px);
+    max-width: 41%;
+}
+
+/* Top-Left HUD: Aquarium Dark Marine Glass & Champagne Gold Trim */
+.rg-hud-tl {
     display: flex;
     flex-direction: column;
     gap: 0.18em;
@@ -101,17 +109,17 @@
     background: linear-gradient(90deg, #56dfd0, #f4d37e);
 }
 
-/* Top-Center Combo HUD */
+/* Combo HUD positioned cleanly to the right of the Score box */
 .rg-hud-tc {
-    position: absolute;
-    top: 1.8%;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 5;
-    pointer-events: none;
     display: flex;
     flex-direction: column;
     align-items: center;
+    padding: 0.32em 0.72em 0.4em;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(44, 66, 84, 0.78) 0%, rgba(25, 44, 60, 0.84) 100%);
+    border: 1.5px solid rgba(244, 211, 126, 0.52);
+    box-shadow: 0 6px 16px rgba(7, 24, 38, 0.36);
+    backdrop-filter: blur(5px);
     transition: opacity 0.15s ease;
 }
 
@@ -120,15 +128,15 @@
 }
 
 .rg-combo-label {
-    padding: 0.12em 0.85em;
+    padding: 0.08em 0.7em;
     border-radius: 999px;
     background: rgba(22, 43, 60, 0.88);
-    border: 1.5px solid rgba(244, 211, 126, 0.72);
-    font-size: clamp(10px, 1.15vw, 13px);
+    border: 1px solid rgba(244, 211, 126, 0.72);
+    font-size: clamp(9px, 1vw, 12px);
     font-weight: 800;
     letter-spacing: 0.14em;
     color: #f4d37e;
-    box-shadow: 0 4px 10px rgba(6, 20, 32, 0.45);
+    box-shadow: 0 3px 8px rgba(6, 20, 32, 0.4);
 }
 
 .rg-combo-num-wrap {
@@ -140,39 +148,40 @@
 
 .rg-combo-rays {
     position: absolute;
-    width: clamp(72px, 11vw, 130px);
-    height: clamp(32px, 4.5vw, 56px);
-    background: radial-gradient(ellipse at center, rgba(244, 211, 126, 0.55) 0%, transparent 72%);
+    width: clamp(56px, 8.5vw, 104px);
+    height: clamp(26px, 3.8vw, 46px);
+    background: radial-gradient(ellipse at center, rgba(244, 211, 126, 0.5) 0%, transparent 72%);
     pointer-events: none;
 }
 
 .rg-combo-num {
     position: relative;
-    font-size: clamp(28px, 4.4vw, 54px);
+    font-size: clamp(22px, 3.4vw, 42px);
     font-weight: 900;
     line-height: 1.02;
     color: #fff8dc;
     text-shadow:
-        0 0 16px rgba(244, 211, 126, 0.75),
-        0 3px 0 #7c4d0f,
-        0 6px 14px rgba(6, 20, 32, 0.65);
+        0 0 14px rgba(244, 211, 126, 0.75),
+        0 2px 0 #7c4d0f,
+        0 5px 12px rgba(6, 20, 32, 0.65);
     transition: transform 0.08s ease;
 }
 
 .rg-combo-num.is-pop {
-    transform: scale(1.18);
+    transform: scale(1.16);
 }
 
 .rg-combo-mult {
     margin-top: 2px;
-    padding: 0.12em 0.75em;
+    padding: 0.1em 0.65em;
     border-radius: 999px;
     background: linear-gradient(180deg, #f4d37e, #d9a438);
     border: 1px solid #fff8dc;
-    font-size: clamp(10px, 1.2vw, 14px);
+    font-size: clamp(9px, 1.05vw, 12.5px);
     font-weight: 900;
     color: #3a2305;
     box-shadow: 0 3px 8px rgba(6, 20, 32, 0.4);
+    white-space: nowrap;
 }
 
 /* Top-Right HUD: Menu-matched Status & Settings Pill Bar */
@@ -304,11 +313,11 @@
     to { transform: scale(1.06); }
 }
 
-/* Direct Card Drop Toast (Aquarium Marine Glass) */
+/* Direct Card Drop Toast (upper-left sky so it never covers widened Lane 0) */
 .rg-drop-toast {
     position: absolute;
-    left: 2.2%;
-    bottom: 24%;
+    left: 1.4%;
+    top: 17%;
     z-index: 7;
     display: flex;
     align-items: center;
@@ -372,6 +381,117 @@
 
 .rg-ready-overlay.is-hidden {
     display: none;
+}
+
+/* Finish Banner Overlay (GAME CLEAR / ALL GREAT / ALL PERFECT / FAILED) */
+.rg-finish-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(6, 18, 30, 0.56);
+    backdrop-filter: blur(3px);
+    pointer-events: none;
+    animation: rgFinishFadeIn 0.35s ease forwards;
+}
+
+.rg-finish-overlay.is-hidden {
+    display: none;
+}
+
+.rg-finish-overlay.is-failed {
+    background: rgba(14, 4, 8, 0.78);
+}
+
+.rg-finish-band {
+    width: 100%;
+    padding: clamp(14px, 3.2vh, 34px) 4%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.32em;
+    background: linear-gradient(
+        90deg,
+        rgba(28, 62, 88, 0.15) 0%,
+        rgba(46, 102, 134, 0.88) 20%,
+        rgba(64, 132, 164, 0.94) 50%,
+        rgba(46, 102, 134, 0.88) 80%,
+        rgba(28, 62, 88, 0.15) 100%
+    );
+    border-top: 2px solid rgba(244, 211, 126, 0.82);
+    border-bottom: 2px solid rgba(244, 211, 126, 0.82);
+    box-shadow: 0 0 36px rgba(86, 223, 208, 0.32);
+    animation: rgBandSlideIn 0.38s cubic-bezier(0.18, 1.15, 0.36, 1) forwards;
+}
+
+.rg-finish-overlay.is-failed .rg-finish-band {
+    background: linear-gradient(
+        90deg,
+        rgba(48, 10, 16, 0.2) 0%,
+        rgba(116, 24, 34, 0.88) 20%,
+        rgba(148, 32, 44, 0.94) 50%,
+        rgba(116, 24, 34, 0.88) 80%,
+        rgba(48, 10, 16, 0.2) 100%
+    );
+    border-top-color: rgba(253, 164, 175, 0.85);
+    border-bottom-color: rgba(253, 164, 175, 0.85);
+    box-shadow: 0 0 38px rgba(220, 38, 38, 0.42);
+}
+
+.rg-finish-title {
+    font-size: clamp(28px, 5.8cqw, 72px);
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    color: #fffbeb;
+    text-shadow:
+        0 0 22px rgba(244, 211, 126, 0.85),
+        0 4px 12px rgba(4, 14, 26, 0.78);
+    line-height: 1.05;
+}
+
+.rg-finish-overlay.is-failed .rg-finish-title {
+    color: #ffe4e6;
+    text-shadow:
+        0 0 24px rgba(248, 113, 113, 0.9),
+        0 4px 14px rgba(24, 4, 8, 0.85);
+}
+
+.rg-finish-sub {
+    padding: 0.18em 1.2em;
+    border-radius: 999px;
+    font-size: clamp(13px, 2.3cqw, 28px);
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
+}
+
+.rg-finish-sub.is-hidden {
+    display: none;
+}
+
+.rg-finish-sub.is-ap {
+    background: linear-gradient(90deg, #f59e0b, #fde047, #f59e0b);
+    color: #3a1f02;
+    box-shadow: 0 0 20px rgba(253, 224, 71, 0.75);
+}
+
+.rg-finish-sub.is-ag {
+    background: linear-gradient(90deg, #0ea5e9, #56dfd0, #0ea5e9);
+    color: #072434;
+    box-shadow: 0 0 18px rgba(86, 223, 208, 0.7);
+}
+
+@keyframes rgFinishFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes rgBandSlideIn {
+    from { opacity: 0; transform: scaleY(0.55); }
+    to { opacity: 1; transform: scaleY(1); }
 }
 
 .rg-ready-text {
@@ -503,41 +623,58 @@
 
 /* Responsive scaling for smartphone / narrow 16:9 screens */
 @container (max-width: 760px) {
+    .rg-hud-tl-group {
+        top: 1.2%;
+        left: 1.2%;
+        gap: clamp(4px, 0.7cqw, 7px);
+        max-width: 42%;
+    }
+
     .rg-hud-tl {
-        padding: 0.35em 0.65em 0.42em;
-        border-radius: 10px;
-        gap: 0.1em;
+        padding: 0.28em 0.55em 0.34em;
+        border-radius: 9px;
+        gap: 0.08em;
+    }
+
+    .rg-hud-tc {
+        padding: 0.18em 0.42em 0.24em;
+        border-radius: 9px;
     }
 
     .rg-song-label {
-        font-size: clamp(7.5px, 1.45cqw, 12px);
-        max-width: 30cqw;
+        font-size: clamp(7px, 1.3cqw, 11px);
+        max-width: 20cqw;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
     .rg-score-value {
-        font-size: clamp(12px, 2.7cqw, 22px);
+        font-size: clamp(11px, 2.2cqw, 19px);
     }
 
     .rg-progress-track {
-        width: clamp(68px, 17cqw, 140px);
+        width: clamp(54px, 14cqw, 118px);
         height: 4px;
     }
 
     .rg-combo-label {
-        font-size: clamp(7px, 1.25cqw, 11px);
-        padding: 0.08em 0.6em;
+        font-size: clamp(6px, 1cqw, 9.5px);
+        padding: 0.05em 0.42em;
     }
 
     .rg-combo-num {
-        font-size: clamp(16px, 4.3cqw, 36px);
+        font-size: clamp(13px, 2.9cqw, 25px);
     }
 
     .rg-combo-mult {
-        font-size: clamp(7px, 1.25cqw, 11px);
-        padding: 0.08em 0.55em;
+        font-size: clamp(6px, 1cqw, 9.5px);
+        padding: 0.05em 0.4em;
+    }
+
+    .rg-drop-toast {
+        top: 18%;
+        left: 1.2%;
     }
 
     .rg-top-bar {

@@ -2,12 +2,18 @@ import type { SongAudioTrack, SongInfo } from "../rhythmSelect/songs.ts";
 import { getMasterVolume } from "../menu/menu.ts";
 import mainSongUrl from "./main_song.mp3";
 import seijakuSongUrl from "./seijaku_no_soko_e.mp4";
+import unmeiSongUrl from "./unmei_wo_nurikaete.mp3";
 import packCSongUrl from "./pack_c_song.mp3";
+import tokoyoSongUrl from "./tokoyo_no_kanata_e.mp3";
+import geometricTidesSongUrl from "./geometric_tides.mp3";
 
 const AUDIO_TRACK_URLS: Record<SongAudioTrack, string> = {
     main: mainSongUrl,
     seijaku: seijakuSongUrl,
+    unmei: unmeiSongUrl,
     packC: packCSongUrl,
+    tokoyo: tokoyoSongUrl,
+    geometricTides: geometricTidesSongUrl,
 };
 
 export class RhythmAudioEngine {
@@ -239,35 +245,66 @@ export class RhythmAudioEngine {
         if (!this.sfxGain) return;
         const now = ctx.currentTime;
 
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        const baseFreq = quality === "perfect" ? 1046.5 : quality === "great" ? 880 : 659.25;
-        osc.frequency.setValueAtTime(baseFreq, now);
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.065);
+        // 1. Short unpitched tactile body thump (18ms pitch drop — zero melodic key clash!)
+        const bodyOsc = ctx.createOscillator();
+        const bodyGain = ctx.createGain();
+        bodyOsc.type = "sine";
+        const startHz = quality === "perfect" ? 280 : quality === "great" ? 235 : 185;
+        bodyOsc.frequency.setValueAtTime(startHz, now);
+        bodyOsc.frequency.exponentialRampToValueAtTime(75, now + 0.02);
 
-        gain.gain.setValueAtTime(quality === "perfect" ? 0.24 : 0.18, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        const bodyVol = quality === "perfect" ? 0.16 : quality === "great" ? 0.13 : 0.09;
+        bodyGain.gain.setValueAtTime(bodyVol, now);
+        bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
 
-        osc.connect(gain);
-        gain.connect(this.sfxGain);
-        osc.start(now);
-        osc.stop(now + 0.11);
+        bodyOsc.connect(bodyGain);
+        bodyGain.connect(this.sfxGain);
+        bodyOsc.start(now);
+        bodyOsc.stop(now + 0.03);
 
-        if (this.noiseBuffer && quality !== "good") {
-            const src = ctx.createBufferSource();
-            src.buffer = this.noiseBuffer;
+        // 2. Crisp percussive rim/tick transient (Rhythm Hive-style clean "カッ/チッ" tap)
+        if (this.noiseBuffer) {
+            const clickSrc = ctx.createBufferSource();
+            clickSrc.buffer = this.noiseBuffer;
+
             const bp = ctx.createBiquadFilter();
             bp.type = "bandpass";
-            bp.frequency.setValueAtTime(2400, now);
-            const ng = ctx.createGain();
-            ng.gain.setValueAtTime(0.09, now);
-            ng.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-            src.connect(bp);
-            bp.connect(ng);
-            ng.connect(this.sfxGain);
-            src.start(now);
-            src.stop(now + 0.085);
+            bp.frequency.setValueAtTime(
+                quality === "perfect" ? 4200 : quality === "great" ? 3300 : 2100,
+                now
+            );
+            bp.Q.setValueAtTime(1.4, now);
+
+            const clickGain = ctx.createGain();
+            const clickVol = quality === "perfect" ? 0.22 : quality === "great" ? 0.16 : 0.11;
+            clickGain.gain.setValueAtTime(clickVol, now);
+            clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+
+            clickSrc.connect(bp);
+            bp.connect(clickGain);
+            clickGain.connect(this.sfxGain);
+            clickSrc.start(now);
+            clickSrc.stop(now + 0.03);
+
+            // 3. Delicate high-air shimmer on PERFECT only (crisp & unobtrusive)
+            if (quality === "perfect") {
+                const airSrc = ctx.createBufferSource();
+                airSrc.buffer = this.noiseBuffer;
+
+                const hp = ctx.createBiquadFilter();
+                hp.type = "highpass";
+                hp.frequency.setValueAtTime(6800, now);
+
+                const airGain = ctx.createGain();
+                airGain.gain.setValueAtTime(0.065, now);
+                airGain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+
+                airSrc.connect(hp);
+                hp.connect(airGain);
+                airGain.connect(this.sfxGain);
+                airSrc.start(now);
+                airSrc.stop(now + 0.036);
+            }
         }
     }
 
@@ -411,5 +448,100 @@ export class RhythmAudioEngine {
         gain.connect(this.sfxGain);
         osc.start(now);
         osc.stop(now + 0.065);
+    }
+
+    public playGameClearSfx(tier: "clear" | "allGreat" | "allPerfect"): void {
+        const ctx = this.ensureContext();
+        if (!this.sfxGain) return;
+        const now = ctx.currentTime;
+
+        const arp =
+            tier === "allPerfect"
+                ? [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98]
+                : tier === "allGreat"
+                ? [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98]
+                : [523.25, 659.25, 783.99, 1046.5];
+
+        // Shimmering ascending bell arpeggio
+        arp.forEach((freq, i) => {
+            const t = now + i * 0.065;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, t);
+
+            const isFinal = i === arp.length - 1;
+            const dur = isFinal ? 0.95 : 0.32;
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(isFinal ? 0.24 : 0.16, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+            osc.connect(gain);
+            gain.connect(this.sfxGain!);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+        });
+
+        // Warm sustained resolution chord underneath
+        const chordStart = now + (arp.length - 1) * 0.065;
+        const chordFreqs = tier === "allPerfect" ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99];
+        chordFreqs.forEach((freq) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, chordStart);
+            gain.gain.setValueAtTime(0.001, chordStart);
+            gain.gain.linearRampToValueAtTime(0.09, chordStart + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, chordStart + 1.15);
+            osc.connect(gain);
+            gain.connect(this.sfxGain!);
+            osc.start(chordStart);
+            osc.stop(chordStart + 1.2);
+        });
+    }
+
+    public playGameFailedSfx(): void {
+        const ctx = this.ensureContext();
+        if (!this.sfxGain) return;
+        const now = ctx.currentTime;
+
+        // Heavy descending minor power-down tones
+        const notes = [311.13, 277.18, 233.08, 174.61];
+        notes.forEach((freq, i) => {
+            const t = now + i * 0.14;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.92, t + 0.24);
+
+            const lp = ctx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.setValueAtTime(950 - i * 150, t);
+
+            const isLast = i === notes.length - 1;
+            const dur = isLast ? 0.72 : 0.24;
+            gain.gain.setValueAtTime(0.14, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+            osc.connect(lp);
+            lp.connect(gain);
+            gain.connect(this.sfxGain!);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+        });
+
+        // Deep sub-bass drop impact
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = "triangle";
+        sub.frequency.setValueAtTime(110, now);
+        sub.frequency.exponentialRampToValueAtTime(34, now + 0.75);
+        subGain.gain.setValueAtTime(0.32, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+        sub.connect(subGain);
+        subGain.connect(this.sfxGain);
+        sub.start(now);
+        sub.stop(now + 0.85);
     }
 }

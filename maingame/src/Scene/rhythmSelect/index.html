@@ -1,5 +1,47 @@
-<div class="rs-root">
+<div class="rs-root" data-track="seijaku">
+    <div class="rs-bg-sea rs-bg-sea--seijaku" aria-hidden="true"></div>
+    <div class="rs-bg-sea rs-bg-sea--unmei" aria-hidden="true"></div>
+    <div class="rs-bg-sea rs-bg-sea--packC" aria-hidden="true"></div>
+    <div class="rs-bg-sea rs-bg-sea--tokoyo" aria-hidden="true"></div>
+    <div class="rs-bg-sea rs-bg-sea--geometricTides" aria-hidden="true"></div>
     <div class="rs-bg-caustics" aria-hidden="true"></div>
+    <div class="rs-bg-rays" aria-hidden="true">
+        <span class="rs-ray rs-ray--1"></span>
+        <span class="rs-ray rs-ray--2"></span>
+        <span class="rs-ray rs-ray--3"></span>
+        <span class="rs-ray rs-ray--4"></span>
+        <span class="rs-ray rs-ray--5"></span>
+    </div>
+    <div class="rs-bg-bubbles" aria-hidden="true">
+        <span class="rs-bubble rs-bubble--1"></span>
+        <span class="rs-bubble rs-bubble--2"></span>
+        <span class="rs-bubble rs-bubble--3"></span>
+        <span class="rs-bubble rs-bubble--4"></span>
+        <span class="rs-bubble rs-bubble--5"></span>
+        <span class="rs-bubble rs-bubble--6"></span>
+        <span class="rs-bubble rs-bubble--7"></span>
+        <span class="rs-bubble rs-bubble--8"></span>
+        <span class="rs-bubble rs-bubble--9"></span>
+        <span class="rs-bubble rs-bubble--10"></span>
+        <span class="rs-bubble rs-bubble--11"></span>
+        <span class="rs-bubble rs-bubble--12"></span>
+        <span class="rs-bubble rs-bubble--13"></span>
+        <span class="rs-bubble rs-bubble--14"></span>
+        <span class="rs-bubble rs-bubble--15"></span>
+        <span class="rs-bubble rs-bubble--16"></span>
+    </div>
+    <div class="rs-bg-sparkles" aria-hidden="true">
+        <span class="rs-sparkle rs-sparkle--1"></span>
+        <span class="rs-sparkle rs-sparkle--2"></span>
+        <span class="rs-sparkle rs-sparkle--3"></span>
+        <span class="rs-sparkle rs-sparkle--4"></span>
+        <span class="rs-sparkle rs-sparkle--5"></span>
+        <span class="rs-sparkle rs-sparkle--6"></span>
+        <span class="rs-sparkle rs-sparkle--7"></span>
+        <span class="rs-sparkle rs-sparkle--8"></span>
+        <span class="rs-sparkle rs-sparkle--9"></span>
+        <span class="rs-sparkle rs-sparkle--10"></span>
+    </div>
     <header class="rs-header">
         <button type="button" id="GoMenu" class="rs-btn-back">← メニュー</button>
         <div class="rs-title-group">
@@ -65,16 +107,24 @@
             <div class="rs-diff-section">
                 <div class="rs-diff-tabs">
                     <button type="button" class="rs-diff-tab" data-diff="easy">
+                        <span class="rs-diff-bangs" aria-hidden="true">!</span>
                         <span class="rs-diff-name">EASY</span>
                         <span class="rs-diff-lv" id="rsLvEasy">Lv.3</span>
                     </button>
                     <button type="button" class="rs-diff-tab" data-diff="normal">
+                        <span class="rs-diff-bangs" aria-hidden="true">!!</span>
                         <span class="rs-diff-name">NORMAL</span>
                         <span class="rs-diff-lv" id="rsLvNormal">Lv.6</span>
                     </button>
                     <button type="button" class="rs-diff-tab" data-diff="hard">
+                        <span class="rs-diff-bangs" aria-hidden="true">!!!</span>
                         <span class="rs-diff-name">HARD</span>
                         <span class="rs-diff-lv" id="rsLvHard">Lv.9</span>
+                    </button>
+                    <button type="button" class="rs-diff-tab" data-diff="expert">
+                        <span class="rs-diff-bangs" aria-hidden="true">!!!!</span>
+                        <span class="rs-diff-name">EXPERT</span>
+                        <span class="rs-diff-lv" id="rsLvExpert">Lv.12</span>
                     </button>
                 </div>
             </div>
