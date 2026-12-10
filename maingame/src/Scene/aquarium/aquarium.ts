@@ -14,12 +14,13 @@ import {
     aquariumFishEvents,
     AQUARIUM_TOOL_PRICES,
     evolveFish,
+    getFishCareBlockReason,
     getFishLevelUpCost,
     levelUpFish,
     removeFishFromAquarium,
     useAquariumTool,
 } from "../../SaveDataManager/saveDataManager.ts";
-import type { AquariumTool } from "../../SaveDataManager/saveDataManager.ts";
+import type { AquariumTool, FishCareTool } from "../../SaveDataManager/saveDataManager.ts";
 import { createAmbientBackdrop } from "../ambientBackdrop.ts";
 import { AquariumRenderer } from "./aquariumRenderer.ts";
 import html from "./index.html?raw";
@@ -33,8 +34,6 @@ interface FishCard {
     preview: HTMLElement;
     targetId: HTMLElement;
 }
-
-type FishCareTool = Exclude<AquariumTool, "filter">;
 
 const addMessages = {
     added: "水槽に入れました",
@@ -88,6 +87,7 @@ export const aquariumScene: Scene = {
         const toolStatus = container.querySelector<HTMLElement>("[data-aquarium-tool-status]")!;
         const useTool = toolPanel.querySelector<HTMLButtonElement>("[data-aquarium-use-tool]")!;
         const toolInventory = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-inventory]")!;
+        const noToolTargets = toolInventory.querySelector<HTMLElement>("[data-aquarium-no-tool-targets]")!;
         const toolTargetCondition = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-target-condition]")!;
         const count = container.querySelector<HTMLElement>("[data-aquarium-count]")!;
         const emptyTank = container.querySelector<HTMLElement>("[data-aquarium-empty-tank]")!;
@@ -207,6 +207,7 @@ export const aquariumScene: Scene = {
                 keptGroup.setAttribute("aria-labelledby", keptFilter.id);
             }
             updateControls();
+            updateCareDisplay();
             if (panel === menu) menuTrigger?.focus();
             else panel.querySelector("h2")?.focus();
         }
@@ -344,13 +345,21 @@ export const aquariumScene: Scene = {
         }
 
         function updateControls(): void {
-            const choosingToolFish = keptGroup.parentElement === toolInventory;
-            const keptCards = choosingToolFish ? fishCards.filter((card) => aquarium.has(card.id)) : [];
+            const careTool = keptGroup.parentElement === toolInventory && selectedTool !== "filter" ? selectedTool : undefined;
+            const toolTargets = careTool ? fishCards.filter(({ id, fish }) =>
+                aquarium.has(id) && getFishCareBlockReason(careTool, fish) === undefined) : [];
+            const selectedTargetRemoved = selectedToolFish && !toolTargets.includes(selectedToolFish);
+            const focusTargetRemoved = selectedTargetRemoved &&
+                (document.activeElement === useTool || document.activeElement === selectedToolFish?.button);
+            if (selectedTargetRemoved) selectedToolFish = undefined;
+            if (careTool) keptGroup.hidden = toolTargets.length === 0;
+            noToolTargets.hidden = !careTool || toolTargets.length > 0;
             for (const [index, card] of fishCards.entries()) {
                 const isKept = aquarium.has(card.id);
-                const isToolTarget = choosingToolFish && isKept;
+                const isToolTarget = toolTargets.includes(card);
+                card.row.hidden = careTool !== undefined && isKept && !isToolTarget;
                 card.button.setAttribute("aria-pressed", String((isToolTarget ? selectedToolFish : selected) === card));
-                card.targetId.hidden = !isToolTarget || !keptCards.some((other) => other !== card && other.fish.name === card.fish.name);
+                card.targetId.hidden = !isToolTarget || !toolTargets.some((other) => other !== card && other.fish.name === card.fish.name);
                 const list = isKept ? keptFish : storedFish;
                 if (card.row.parentElement === list) continue;
 
@@ -362,6 +371,9 @@ export const aquariumScene: Scene = {
             action.disabled = !selected || (!isPlaced && aquarium.isFull);
             details.disabled = !selected;
             useTool.disabled = selectedTool !== "filter" && !selectedToolFish;
+            if (focusTargetRemoved && careTool && !config.open) {
+                (toolTargets[0]?.button ?? toolPanel.querySelector("h2"))?.focus();
+            }
         }
 
         function updateTank(animateEntry = false): void {
@@ -449,6 +461,7 @@ export const aquariumScene: Scene = {
         keptFilter.addEventListener("click", () => showFishGroup(true), { signal });
         storedFilter.addEventListener("click", () => showFishGroup(false), { signal });
         aquariumFishEvents.addEventListener("care-updated", () => {
+            if (keptGroup.parentElement === toolInventory) updateControls();
             updateCareDisplay();
             const card = fishCards[configIndex];
             if (config.open && card) updateFishCondition(card.fish);
@@ -463,7 +476,6 @@ export const aquariumScene: Scene = {
                 toolPanel.querySelector("[data-aquarium-tool-description]")!.textContent = toolDescriptions[tool];
                 toolCost.textContent = AQUARIUM_TOOL_PRICES[tool].toLocaleString("ja-JP");
                 toolInventory.hidden = tool === "filter";
-                updateCareDisplay();
                 showPanel(toolPanel);
             }, { signal });
         }
