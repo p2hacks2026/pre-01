@@ -1,5 +1,5 @@
 import "./cardAssets.css";
-import { cards } from "./cards.ts";
+import { cards, packNames } from "./cards.ts";
 import type { Fish } from "../fishData/class/fish.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../fishData/fishLabels.ts";
@@ -24,14 +24,16 @@ const cardImageUrls = import.meta.glob<string>([
     "../image/pack*/fish*/evolve/card_image.png",
 ], { eager: true, import: "default", query: "?url" });
 
-const cardImages = new Map<Fish, { base?: string; evolved?: string }>();
+const cardDisplay = new Map<Fish, { packName?: string; baseImage?: string; evolvedImage?: string }>();
 for (const [packId, pack] of Object.entries(cards)) {
     for (const [fishId, fish] of Object.entries(pack ?? {})) {
         if (!fish) continue;
         const folder = `../image/${packId}/${fishId}`;
-        const base = cardImageUrls[`${folder}/card_image.png`];
-        const evolved = cardImageUrls[`${folder}/evolve/card_image.png`];
-        if (base || evolved) cardImages.set(fish, { base, evolved });
+        cardDisplay.set(fish, {
+            packName: packNames[packId],
+            baseImage: cardImageUrls[`${folder}/card_image.png`],
+            evolvedImage: cardImageUrls[`${folder}/evolve/card_image.png`],
+        });
     }
 }
 
@@ -93,11 +95,12 @@ export function renderFishCardHtml(card: Fish, sizeClass = ""): string {
     const frameUrl = CARD_FRAME_URLS[rarity];
     const habIcon = getHabitatIcon(card.habitat);
     const habLabel = HABITAT_LABELS[card.habitat];
+    const nameLength = Math.max(1, Array.from(card.name).length);
     const raritySlug = rarity === "?R" ? "qr" : rarity === "!R" ? "exr" : rarity.toLowerCase();
     const effects = formatFishEffects(card);
-    const images = cardImages.get(card);
-    const evolvedImage = card instanceof SuperFish && card.isEvolved ? images?.evolved : undefined;
-    const imageUrl = evolvedImage ?? images?.base;
+    const display = cardDisplay.get(card);
+    const evolvedImage = card instanceof SuperFish && card.isEvolved ? display?.evolvedImage : undefined;
+    const imageUrl = evolvedImage ?? display?.baseImage;
     const artwork = imageUrl
         ? `<img class="rf-card-image" src="${imageUrl}" alt="" decoding="async" />`
         : renderFishSilhouette(rarity, `fg-${raritySlug}-${card.name.length}`);
@@ -105,11 +108,11 @@ export function renderFishCardHtml(card: Fish, sizeClass = ""): string {
         <div class="rf-card ${sizeClass} rf-card--${raritySlug}">
             <img class="rf-card-frame" src="${frameUrl}" alt="${rarity} frame" />
             <div class="rf-card-hab-circle">${habIcon}</div>
-            <div class="rf-card-top-label">${habLabel}</div>
+            <div class="rf-card-top-label" style="--rf-card-name-length: ${nameLength}">${card.name}</div>
             <div class="rf-card-art${imageUrl ? " rf-card-art--image" : ""}">
                 ${artwork}
             </div>
-            <div class="rf-card-name">${card.name}</div>
+            <div class="rf-card-pack-name">${display?.packName ?? ""}</div>
             <div class="rf-card-effect">${effects}</div>
             <div class="rf-card-bottom-hab">${habLabel}</div>
         </div>

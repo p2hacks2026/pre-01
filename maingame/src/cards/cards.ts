@@ -1,5 +1,14 @@
 import { Fish } from "../fishData/class/fish.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
+
+export const packNames: Readonly<Record<string, string | undefined>> = {
+    pack01: "通常海パック",
+    pack02: "清流・川パック",
+    pack03: "深海パック",
+    pack04: "サンゴ礁パック",
+    pack05: "海洋防衛パック",
+};
+
 /*
 new Fish(name:string,Rarity,habitat,buff[],{maxHp, maxHunger}, { movementType, spriteScale, sprite });
 buff = {type: BuffType,baseValue: number,levelBonus: number}

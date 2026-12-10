@@ -36,13 +36,12 @@
     right: 28%;
     transform: translateY(-50%);
     text-align: center;
-    font-size: 7cqw;
-    line-height: 1;
+    font-size: min(6cqw, calc(42cqw / var(--rf-card-name-length, 1)));
+    line-height: 1.05;
     font-weight: 800;
     color: #e0f2fe;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .rf-card-art {
@@ -73,7 +72,7 @@
     filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
 }
 
-.rf-card-name {
+.rf-card-pack-name {
     position: absolute;
     left: 23%;
     right: 23%;
