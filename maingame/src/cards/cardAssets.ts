@@ -1,13 +1,15 @@
 import "./cardAssets.css";
+import { cards } from "./cards.ts";
 import type { Fish } from "../fishData/class/fish.ts";
+import { SuperFish } from "../fishData/class/superFish.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../fishData/fishLabels.ts";
 import type { Rarity } from "../fishData/type/rarity.ts";
 import type { HabitatType } from "../fishData/type/habitType.ts";
-import cardCUrl from "../image/cards_frame/card_C.jpg";
-import cardRUrl from "../image/cards_frame/card_R.jpg";
-import cardSRUrl from "../image/cards_frame/card_SR.jpg";
-import cardQuestionRUrl from "../image/cards_frame/card_questionR.jpg";
-import cardExclamationRUrl from "../image/cards_frame/card_exclamationR.jpg";
+import cardCUrl from "../image/cards_frame/card_C.png";
+import cardRUrl from "../image/cards_frame/card_R.png";
+import cardSRUrl from "../image/cards_frame/card_SR.png";
+import cardQuestionRUrl from "../image/cards_frame/card_questionR.png";
+import cardExclamationRUrl from "../image/cards_frame/card_exclamationR.png";
 
 export const CARD_FRAME_URLS: Record<Rarity, string> = {
     C: cardCUrl,
@@ -16,6 +18,22 @@ export const CARD_FRAME_URLS: Record<Rarity, string> = {
     "?R": cardQuestionRUrl,
     "!R": cardExclamationRUrl,
 };
+
+const cardImageUrls = import.meta.glob<string>([
+    "../image/pack*/fish*/card_image.png",
+    "../image/pack*/fish*/evolve/card_image.png",
+], { eager: true, import: "default", query: "?url" });
+
+const cardImages = new Map<Fish, { base?: string; evolved?: string }>();
+for (const [packId, pack] of Object.entries(cards)) {
+    for (const [fishId, fish] of Object.entries(pack ?? {})) {
+        if (!fish) continue;
+        const folder = `../image/${packId}/${fishId}`;
+        const base = cardImageUrls[`${folder}/card_image.png`];
+        const evolved = cardImageUrls[`${folder}/evolve/card_image.png`];
+        if (base || evolved) cardImages.set(fish, { base, evolved });
+    }
+}
 
 export function getHabitatIcon(habitat: HabitatType): string {
     switch (habitat) {
@@ -51,34 +69,45 @@ export function formatFishEffects(card: Fish): string {
         .join(" / ");
 }
 
+function renderFishSilhouette(rarity: Rarity, gradId: string): string {
+    const fishColor = getFishSilhouetteColor(rarity);
+    return `
+        <svg viewBox="0 0 120 70" class="rf-card-fish-svg" aria-hidden="true">
+            <defs>
+                <linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="${fishColor}" />
+                    <stop offset="100%" stop-color="#0ea5e9" />
+                </linearGradient>
+            </defs>
+            <path d="M22 35 C38 14, 78 14, 96 35 C78 56, 38 56, 22 35 Z" fill="url(#${gradId})" stroke="#0f172a" stroke-width="2.5"/>
+            <path d="M24 35 L6 20 L11 35 L6 50 Z" fill="${fishColor}" stroke="#0f172a" stroke-width="2.2"/>
+            <path d="M52 17 C60 6, 70 8, 68 18 Z" fill="${fishColor}" opacity="0.9"/>
+            <circle cx="80" cy="30" r="4" fill="#ffffff"/>
+            <circle cx="81" cy="30" r="2" fill="#0f172a"/>
+        </svg>
+    `;
+}
+
 export function renderFishCardHtml(card: Fish, sizeClass = ""): string {
     const rarity = card.currentRarity;
     const frameUrl = CARD_FRAME_URLS[rarity];
     const habIcon = getHabitatIcon(card.habitat);
     const habLabel = HABITAT_LABELS[card.habitat];
-    const fishColor = getFishSilhouetteColor(rarity);
     const raritySlug = rarity === "?R" ? "qr" : rarity === "!R" ? "exr" : rarity.toLowerCase();
     const effects = formatFishEffects(card);
-    const gradId = `fg-${raritySlug}-${card.name.length}`;
+    const images = cardImages.get(card);
+    const evolvedImage = card instanceof SuperFish && card.isEvolved ? images?.evolved : undefined;
+    const imageUrl = evolvedImage ?? images?.base;
+    const artwork = imageUrl
+        ? `<img class="rf-card-image" src="${imageUrl}" alt="" decoding="async" />`
+        : renderFishSilhouette(rarity, `fg-${raritySlug}-${card.name.length}`);
     return `
         <div class="rf-card ${sizeClass} rf-card--${raritySlug}">
             <img class="rf-card-frame" src="${frameUrl}" alt="${rarity} frame" />
             <div class="rf-card-hab-circle">${habIcon}</div>
             <div class="rf-card-top-label">${habLabel}</div>
-            <div class="rf-card-art">
-                <svg viewBox="0 0 120 70" class="rf-card-fish-svg" aria-hidden="true">
-                    <defs>
-                        <linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stop-color="${fishColor}" />
-                            <stop offset="100%" stop-color="#0ea5e9" />
-                        </linearGradient>
-                    </defs>
-                    <path d="M22 35 C38 14, 78 14, 96 35 C78 56, 38 56, 22 35 Z" fill="url(#${gradId})" stroke="#0f172a" stroke-width="2.5"/>
-                    <path d="M24 35 L6 20 L11 35 L6 50 Z" fill="${fishColor}" stroke="#0f172a" stroke-width="2.2"/>
-                    <path d="M52 17 C60 6, 70 8, 68 18 Z" fill="${fishColor}" opacity="0.9"/>
-                    <circle cx="80" cy="30" r="4" fill="#ffffff"/>
-                    <circle cx="81" cy="30" r="2" fill="#0f172a"/>
-                </svg>
+            <div class="rf-card-art${imageUrl ? " rf-card-art--image" : ""}">
+                ${artwork}
             </div>
             <div class="rf-card-name">${card.name}</div>
             <div class="rf-card-effect">${effects}</div>
