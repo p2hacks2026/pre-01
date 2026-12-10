@@ -15,6 +15,8 @@ export type FishMovementType = "Fish" | "Jellyfish" | "Squid" | "GiantIsopod";
 
 export interface FishAppearance {
     movementType?: FishMovementType;
+    /** Aquarium sprite size multiplier. Defaults to 1. */
+    spriteScale?: number;
     sprite?: {
         src: string;
         // The source faces right by default. Sheet frames are read left to right, then top to bottom.
@@ -39,6 +41,7 @@ export class Fish {
     private limits: FishLimits;
     public isSick: boolean = false;
     public readonly movementType: FishMovementType;
+    public readonly spriteScale: number;
     public readonly sprite: FishAppearance["sprite"];
     constructor(name:string,rarity:Rarity,habitat:HabitatType,buffs:Buff[], limits?: FishLimits, appearance?: FishAppearance) {
         this.name = name;
@@ -48,6 +51,8 @@ export class Fish {
         const movementType = appearance?.movementType;
         this.movementType = movementType === "Jellyfish" || movementType === "Squid" || movementType === "GiantIsopod"
             ? movementType : "Fish";
+        const spriteScale = appearance?.spriteScale ?? 1;
+        this.spriteScale = Number.isFinite(spriteScale) && spriteScale > 0 ? spriteScale : 1;
         this.sprite = appearance?.sprite;
         this.initialLimits = {
             maxHp: readLimit(limits?.maxHp, 100),

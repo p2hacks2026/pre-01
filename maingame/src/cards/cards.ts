@@ -1,28 +1,28 @@
 import { Fish } from "../fishData/class/fish.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
 /*
-new Fish(name:string,Rarity,habitat,buff[],{maxHp, maxHunger}, { movementType, sprite });
+new Fish(name:string,Rarity,habitat,buff[],{maxHp, maxHunger}, { movementType, spriteScale, sprite });
 buff = {type: BuffType,baseValue: number,levelBonus: number}
 ex) {type:"coinAmount",baseValue:0.1,levelBonus,1}
-new SuperFish(name:string,habitat,buff[],evolve,{maxHp, maxHunger}, { movementType, sprite })
+new SuperFish(name:string,habitat,buff[],evolve,{maxHp, maxHunger}, { movementType, spriteScale, sprite })
 evolve = {requiredLevel: number,requiredPlayCount: number,evolvedImage: string,evolvedBuffs: Buff[];}
 */
 type Cards = Record<string, Record<string, Fish | undefined> | undefined>;
 export const cards:Cards = {
     pack01:{
-        fish01:new Fish("testCommonFish","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish" }),
-        fish02:new Fish("testRareFish","R","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 110, maxHunger: 10080 }, { movementType: "Fish" }),
-        fish03:new Fish("testSuperRareFish","SR","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 120, maxHunger: 10080 }, { movementType: "Fish" }),
-        fish04:new SuperFish("test?RareFish","river",[{type:"coinAmount",baseValue:-0.1,levelBonus:0.1}],{requiredLevel:1,requiredPlayCount: 1,evolvedBuffs: [{type:"coinAmount",baseValue:5,levelBonus:1}]}, { maxHp: 130, maxHunger: 10080 }, { movementType: "Fish" }),
-        fish05:new Fish("testCommonJellyfish","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish" }),
-        fish06:new Fish("testRareJellyfish","R","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish" }),
-        fish07:new Fish("testSuperRareJellyfish","SR","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish" }),
-        fish08:new SuperFish("test?RareJellyfish","river",[{type:"coinAmount",baseValue:-0.1,levelBonus:0.1}],{requiredLevel:1,requiredPlayCount: 1,evolvedBuffs: [{type:"coinAmount",baseValue:5,levelBonus:1}]}, { maxHp: 130, maxHunger: 10080 }, { movementType: "Jellyfish" }),
-        fish09:new Fish("testCommonSquid","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid" }),
-        fish10:new Fish("testRareSquid","R","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid" }),
-        fish11:new Fish("testSuperRareSquid","SR","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid" }),
-        fish12:new SuperFish("test?Squid","river",[{type:"coinAmount",baseValue:-0.1,levelBonus:0.1}],{requiredLevel:1,requiredPlayCount: 1,evolvedBuffs: [{type:"coinAmount",baseValue:5,levelBonus:1}]}, { maxHp: 130, maxHunger: 10080 }, { movementType: "Squid" }),
-        fish13:new Fish("testCommonGiantIsopod","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod" }),
+        fish01:new Fish("testCommonFish","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish02:new Fish("testRareFish","R","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 110, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish03:new Fish("testSuperRareFish","SR","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 120, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish04:new SuperFish("test?RareFish","river",[{type:"coinAmount",baseValue:-0.1,levelBonus:0.1}],{requiredLevel:1,requiredPlayCount: 1,evolvedBuffs: [{type:"coinAmount",baseValue:5,levelBonus:1}]}, { maxHp: 130, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish05:new Fish("testCommonJellyfish","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
+        fish06:new Fish("testRareJellyfish","R","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
+        fish07:new Fish("testSuperRareJellyfish","SR","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
+        fish08:new SuperFish("test?RareJellyfish","river",[{type:"coinAmount",baseValue:-0.1,levelBonus:0.1}],{requiredLevel:1,requiredPlayCount: 1,evolvedBuffs: [{type:"coinAmount",baseValue:5,levelBonus:1}]}, { maxHp: 130, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
+        fish09:new Fish("testCommonSquid","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 1 }),
+        fish10:new Fish("testRareSquid","R","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 1 }),
+        fish11:new Fish("testSuperRareSquid","SR","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 1 }),
+        fish12:new SuperFish("test?Squid","river",[{type:"coinAmount",baseValue:-0.1,levelBonus:0.1}],{requiredLevel:1,requiredPlayCount: 1,evolvedBuffs: [{type:"coinAmount",baseValue:5,levelBonus:1}]}, { maxHp: 130, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 1 }),
+        fish13:new Fish("testCommonGiantIsopod","C","river",[{type:"coinAmount",baseValue:0.1,levelBonus:1}], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 1 }),
     },
     pack02:{
     },
@@ -31,6 +31,33 @@ export const cards:Cards = {
     pack04:{
     },
     pack05:{
+        fish01: new SuperFish("fish01", "land", [], {
+            requiredLevel: 1,
+            requiredPlayCount: 1,
+            evolvedBuffs: [],
+        }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish02: new Fish("fish02", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish03: new Fish("fish03", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish04: new Fish("fish04", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish05: new Fish("fish05", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish06: new Fish("fish06", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 2 }),
+        fish07: new Fish("fish07", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish08: new Fish("fish08", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish09: new Fish("fish09", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish10: new Fish("fish10", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish11: new Fish("fish11", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish12: new Fish("fish12", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish13: new Fish("fish13", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish14: new Fish("fish14", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish15: new Fish("fish15", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish16: new Fish("fish16", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish17: new Fish("fish17", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish18: new Fish("fish18", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish19: new Fish("fish19", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish20: new Fish("fish20", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish21: new Fish("fish21", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish22: new Fish("fish22", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish23: new Fish("fish23", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 2 }),
     },
 }
 
@@ -43,6 +70,6 @@ if (import.meta.env.DEV) {
             { type: "packChance", baseValue: 0.1, levelBonus: 0 },
             { type: "rarePackChance", baseValue: 0.1, levelBonus: 0 },
             { type: "missCancel", baseValue: 0.1, levelBonus: 0 },
-        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish" }),
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
     };
 }
