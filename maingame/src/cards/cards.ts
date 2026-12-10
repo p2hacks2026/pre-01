@@ -1,5 +1,14 @@
 import { Fish } from "../fishData/class/fish.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
+
+export const packNames: Readonly<Record<string, string | undefined>> = {
+    pack01: "通常海パック",
+    pack02: "清流・川パック",
+    pack03: "深海パック",
+    pack04: "サンゴ礁パック",
+    pack05: "海洋防衛パック",
+};
+
 /*
 new Fish(name:string,Rarity,habitat,buff[],{maxHp, maxHunger}, { movementType, spriteScale, sprite });
 buff = {type: BuffType,baseValue: number,levelBonus: number}
@@ -72,33 +81,33 @@ export const cards:Cards = {
     pack04:{
     },
     pack05:{
-        fish01: new SuperFish("fish01", "land", [], {
+        fish01: new SuperFish("「魚」", "land", [], {
             requiredLevel: 1,
             requiredPlayCount: 1,
             evolvedBuffs: [],
         }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
-        fish02: new Fish("fish02", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish03: new Fish("fish03", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish04: new Fish("fish04", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish05: new Fish("fish05", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish06: new Fish("fish06", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 2 }),
-        fish07: new Fish("fish07", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish08: new Fish("fish08", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish09: new Fish("fish09", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish10: new Fish("fish10", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish11: new Fish("fish11", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish12: new Fish("fish12", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish13: new Fish("fish13", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
-        fish14: new Fish("fish14", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
-        fish15: new Fish("fish15", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
-        fish16: new Fish("fish16", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
-        fish17: new Fish("fish17", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish18: new Fish("fish18", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish19: new Fish("fish19", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish20: new Fish("fish20", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish21: new Fish("fish21", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish22: new Fish("fish22", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish23: new Fish("fish23", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 2 }),
+        fish02: new Fish("≦+", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish03: new Fish("infinity", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish04: new Fish("Null Pointer", "SR", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish05: new Fish("±", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish06: new Fish("(?)", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 2 }),
+        fish07: new Fish("fractal", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish08: new Fish("recycle", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish09: new Fish("トランプフィッシュ", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish10: new Fish("not equal", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish11: new Fish("ほえいる", "R", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish12: new Fish("-≦", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish13: new Fish("イカ", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish14: new Fish("タコ", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish15: new Fish("焼きイカ", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish16: new Fish("OE ligature", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish17: new Fish("【・  】", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish18: new Fish("ひしひし", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish19: new Fish("かどかど", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish20: new Fish("link fish", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish21: new Fish("equal", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish22: new Fish("pointer", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish23: new Fish("ウニ", "C", "land", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 2 }),
     },
 }
 
