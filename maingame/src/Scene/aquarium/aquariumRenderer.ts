@@ -707,7 +707,9 @@ export class AquariumRenderer {
             stretchX *= Math.hypot(facing, isopodFrontWidth * Math.sin(isopodYaw));
             heading = facing < 0 ? Math.PI - pitch : pitch;
         }
-        if (fish.sprite && this.sprites.draw(this.context, fish.sprite, x, y, scale * stretchX, scale * stretchY, heading, age, bellyUp)) return;
+        const sprite = this.sprites.getSprite(fish);
+        const spriteScale = scale * fish.spriteScale;
+        if (sprite && this.sprites.draw(this.context, sprite, x, y, spriteScale * stretchX, spriteScale * stretchY, heading, age, bellyUp)) return;
         drawFish(this.context, fish.currentRarity, fish.movementType, x, y, scale, heading, bellyUp, stretchX, stretchY);
     }
 
