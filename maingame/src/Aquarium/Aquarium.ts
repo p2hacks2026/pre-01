@@ -89,4 +89,4 @@ export class Aquarium {
 }
 
 // MVPの暫定上限。シーン遷移をまたいで同じ水槽を使う。
-export const aquarium = new Aquarium(5);
+export const aquarium = new Aquarium(100);
