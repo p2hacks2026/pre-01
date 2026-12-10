@@ -23,6 +23,7 @@ export const AQUARIUM_TOOL_PRICES = {
     filter: 100,
 } as const;
 export type AquariumTool = keyof typeof AQUARIUM_TOOL_PRICES;
+export type FishCareTool = Exclude<AquariumTool, "filter">;
 export const aquariumFishEvents = new EventTarget();
 
 type FishLevelUpResult = "leveled-up" | "not-owned" | "insufficient-coins" | "level-limit";
@@ -179,6 +180,16 @@ export function spendCoins(amount: number): boolean {
     return true;
 }
 
+export function getFishCareBlockReason(tool: FishCareTool, fish: Fish):
+    "fish-sick" | "fish-already-full" | "fish-already-healthy" | undefined {
+    if (tool === "feed") {
+        if (fish.isSick) return "fish-sick";
+        if (fish.hunger === fish.maxHunger) return "fish-already-full";
+    } else if (!fish.isSick && fish.hp === fish.maxHp) {
+        return "fish-already-healthy";
+    }
+}
+
 export function useAquariumTool(tool: AquariumTool, target?: FishId): AquariumToolResult {
     initSaveData();
     advanceAquariumVitals(Date.now());
@@ -191,14 +202,13 @@ export function useAquariumTool(tool: AquariumTool, target?: FishId): AquariumTo
         const fish = target && aquarium.has(target) ? getCards(target.packId, target.fishId) : undefined;
         if (!fish?.isOwned) return "fish-not-in-tank";
 
+        const reason = getFishCareBlockReason(tool, fish);
+        if (reason) return reason;
+        if (!consumeCoins(AQUARIUM_TOOL_PRICES[tool])) return "insufficient-coins";
+
         if (tool === "feed") {
-            if (fish.isSick) return "fish-sick";
-            if (fish.hunger === fish.maxHunger) return "fish-already-full";
-            if (!consumeCoins(AQUARIUM_TOOL_PRICES.feed)) return "insufficient-coins";
             fish.hunger = fish.maxHunger;
         } else {
-            if (!fish.isSick && fish.hp === fish.maxHp) return "fish-already-healthy";
-            if (!consumeCoins(AQUARIUM_TOOL_PRICES.medicine)) return "insufficient-coins";
             fish.hp = fish.maxHp;
             fish.isSick = false;
         }
