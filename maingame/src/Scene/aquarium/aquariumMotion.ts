@@ -1,11 +1,12 @@
 import type { FishMovementType } from "../../fishData/class/fish.ts";
 
 export const bottomSwimY = 0.96;
+// Feeding reaches are measured from the center of the unscaled drawing along the approach direction.
 export const feedingProfiles = {
-    Fish: { approachSpeed: 220, minApproach: 1.05, reach: 42, biteOffset: 8, stretchX: 0, stretchY: 0, returnTime: 0.32 },
-    Jellyfish: { approachSpeed: 43, minApproach: 1.6, reach: 34, biteOffset: 0, stretchX: 0.14, stretchY: 0.10, returnTime: 0.65 },
-    Squid: { approachSpeed: 95, minApproach: 1.25, reach: 41, biteOffset: 0, stretchX: 0, stretchY: 0, returnTime: 0.85 },
-    GiantIsopod: { approachSpeed: 30, minApproach: 1.1, reach: 39, biteOffset: 3, stretchX: 0, stretchY: 0, returnTime: 0.5 },
+    Fish: { approachSpeed: 220, minApproach: 1.05, mouthReach: 30, silhouetteReach: 34, biteOffset: 8, stretchX: 0, stretchY: 0, returnTime: 0.32 },
+    Jellyfish: { approachSpeed: 43, minApproach: 1.6, mouthReach: 34, silhouetteReach: 34, biteOffset: 0, stretchX: 0.14, stretchY: 0.10, returnTime: 0.65 },
+    Squid: { approachSpeed: 95, minApproach: 1.25, mouthReach: 7, silhouetteReach: 16, biteOffset: 0, stretchX: 0, stretchY: 0, returnTime: 0.85 },
+    GiantIsopod: { approachSpeed: 30, minApproach: 1.1, mouthReach: 23, silhouetteReach: 27, biteOffset: 3, stretchX: 0, stretchY: 0, returnTime: 0.5 },
 } as const satisfies Record<FishMovementType, object>;
 
 const swimProfiles = {
