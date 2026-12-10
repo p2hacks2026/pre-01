@@ -1,5 +1,5 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { aquarium, MAX_WATER_QUALITY } from "../../Aquarium/Aquarium.ts";
+import { INITIAL_AQUARIUM_ID, MAX_WATER_QUALITY } from "../../Aquarium/AquariumManager.ts";
 import { getFishBuffValue, SICKNESS_BUFF_PENALTY } from "../../Aquarium/fishEffects.ts";
 import { cards } from "../../cards/cards.ts";
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
@@ -12,6 +12,7 @@ import { getCoins } from "../../coin/coin.ts";
 import {
     addFishToAquarium,
     aquariumFishEvents,
+    aquariumView,
     AQUARIUM_TOOL_PRICES,
     evolveFish,
     getFishCareBlockReason,
@@ -36,6 +37,7 @@ interface FishCard {
 }
 
 const addMessages = {
+    "aquarium-not-found": "水槽が見つかりません",
     added: "水槽に入れました",
     "not-found": "魚が見つかりません",
     "not-owned": "この魚はまだ所持していません",
@@ -50,6 +52,7 @@ const toolDescriptions = {
 };
 
 const toolFailureMessages = {
+    "aquarium-not-found": "水槽が見つかりません。",
     "fish-not-in-tank": "水槽にいる魚を選んでください。",
     "fish-sick": "この魚は病気でごはんを食べられません。",
     "fish-already-full": "この魚はすでに満腹です。",
@@ -69,6 +72,7 @@ const levelUpMessages = {
 };
 
 let dispose: (() => void) | undefined;
+const displayedAquariumId = INITIAL_AQUARIUM_ID;
 
 export const aquariumScene: Scene = {
     enter(container, changeScene): void {
@@ -153,7 +157,7 @@ export const aquariumScene: Scene = {
         let selectedToolFish: FishCard | undefined;
 
         function useFishCareTool(tool: FishCareTool, card: FishCard): string {
-            const result = useAquariumTool(tool, card.id);
+            const result = useAquariumTool(tool, card.id, displayedAquariumId);
             if (result !== "used") return toolFailureMessages[result];
 
             if (tool === "medicine") return `${card.fish.name}に薬を使いました。`;
@@ -179,7 +183,12 @@ export const aquariumScene: Scene = {
         }
 
         function formatWaterQuality(): string {
-            return `${waterQualityFormat.format(aquarium.waterQuality)} / ${MAX_WATER_QUALITY}`;
+            const quality = aquariumView.getWaterQuality(displayedAquariumId) ?? MAX_WATER_QUALITY;
+            return `${waterQualityFormat.format(quality)} / ${MAX_WATER_QUALITY}`;
+        }
+
+        function isInDisplayedAquarium(id: FishId): boolean {
+            return aquariumView.getFishAquarium(id) === displayedAquariumId;
         }
 
         function updateCareDisplay(): void {
@@ -255,7 +264,8 @@ export const aquariumScene: Scene = {
         }
 
         function getConfigFishGroup(isPlaced: boolean): FishCard[] {
-            return fishCards.filter((card) => aquarium.has(card.id) === isPlaced);
+            const aquariumId = isPlaced ? displayedAquariumId : undefined;
+            return fishCards.filter((card) => aquariumView.getFishAquarium(card.id) === aquariumId);
         }
 
         function updateConfigLevelUp(card: FishCard | undefined): void {
@@ -273,7 +283,8 @@ export const aquariumScene: Scene = {
             const switchedFish = !config.open || configIndex !== index;
             configIndex = index;
             const card = fishCards[index];
-            const isPlaced = card ? aquarium.has(card.id) : aquarium.getFish().includes(fish);
+            const isPlaced = card ? isInDisplayedAquarium(card.id)
+                : aquariumView.getFishInAquarium(displayedAquariumId).includes(fish);
             const groupLabel = isPlaced ? "飼育中" : "未飼育";
             const group = getConfigFishGroup(isPlaced);
             const position = card ? group.indexOf(card) : -1;
@@ -337,7 +348,7 @@ export const aquariumScene: Scene = {
             const card = fishCards[configIndex];
             if (!card) return;
 
-            const group = getConfigFishGroup(aquarium.has(card.id));
+            const group = getConfigFishGroup(isInDisplayedAquarium(card.id));
             if (group.length < 2) return;
 
             const next = group[(group.indexOf(card) + offset + group.length) % group.length];
@@ -347,7 +358,7 @@ export const aquariumScene: Scene = {
         function updateControls(): void {
             const careTool = keptGroup.parentElement === toolInventory && selectedTool !== "filter" ? selectedTool : undefined;
             const toolTargets = careTool ? fishCards.filter(({ id, fish }) =>
-                aquarium.has(id) && getFishCareBlockReason(careTool, fish) === undefined) : [];
+                isInDisplayedAquarium(id) && getFishCareBlockReason(careTool, fish) === undefined) : [];
             const selectedTargetRemoved = selectedToolFish && !toolTargets.includes(selectedToolFish);
             const focusTargetRemoved = selectedTargetRemoved &&
                 (document.activeElement === useTool || document.activeElement === selectedToolFish?.button);
@@ -355,7 +366,13 @@ export const aquariumScene: Scene = {
             if (careTool) keptGroup.hidden = toolTargets.length === 0;
             noToolTargets.hidden = !careTool || toolTargets.length > 0;
             for (const [index, card] of fishCards.entries()) {
-                const isKept = aquarium.has(card.id);
+                const aquariumId = aquariumView.getFishAquarium(card.id);
+                if (aquariumId !== undefined && aquariumId !== displayedAquariumId) {
+                    card.row.remove();
+                    if (selected === card) selected = undefined;
+                    continue;
+                }
+                const isKept = aquariumId === displayedAquariumId;
                 const isToolTarget = toolTargets.includes(card);
                 card.row.hidden = careTool !== undefined && isKept && !isToolTarget;
                 card.button.setAttribute("aria-pressed", String((isToolTarget ? selectedToolFish : selected) === card));
@@ -366,9 +383,9 @@ export const aquariumScene: Scene = {
                 const nextCard = fishCards.find((next, nextIndex) => nextIndex > index && next.row.parentElement === list);
                 list.insertBefore(card.row, nextCard?.row ?? null);
             }
-            const isPlaced = selected !== undefined && aquarium.has(selected.id);
+            const isPlaced = selected !== undefined && isInDisplayedAquarium(selected.id);
             action.textContent = isPlaced ? "水槽から取り出す" : "水槽に入れる";
-            action.disabled = !selected || (!isPlaced && aquarium.isFull);
+            action.disabled = !selected || (!isPlaced && aquariumView.getAquariumInfo(displayedAquariumId)?.isFull === true);
             details.disabled = !selected;
             useTool.disabled = selectedTool !== "filter" && !selectedToolFish;
             if (focusTargetRemoved && careTool && !config.open) {
@@ -377,9 +394,10 @@ export const aquariumScene: Scene = {
         }
 
         function updateTank(animateEntry = false): void {
-            count.textContent = `${aquarium.count} / ${aquarium.capacity}`;
-            emptyTank.hidden = aquarium.count > 0;
-            renderer?.setFish(aquarium.getFish(), animateEntry);
+            const tank = aquariumView.getAquariumInfo(displayedAquariumId)!;
+            count.textContent = `${tank.count} / ${tank.capacity}`;
+            emptyTank.hidden = tank.count > 0;
+            renderer?.setFish(aquariumView.getFishInAquarium(displayedAquariumId), animateEntry);
         }
 
         function showFishGroup(showKept: boolean): void {
@@ -421,7 +439,8 @@ export const aquariumScene: Scene = {
                         updateCareDisplay();
                     } else {
                         selected = card;
-                        status.textContent = aquarium.isFull && !aquarium.has(card.id) ? addMessages.full : "";
+                        const tank = aquariumView.getAquariumInfo(displayedAquariumId);
+                        status.textContent = tank?.isFull && !isInDisplayedAquarium(card.id) ? addMessages.full : "";
                     }
                     updateControls();
                 }, { signal });
@@ -452,6 +471,16 @@ export const aquariumScene: Scene = {
             updateControls();
             updateTank();
         }, { signal });
+        aquariumFishEvents.addEventListener("stocking-updated", () => {
+            updateControls();
+            updateTank();
+            const card = fishCards[configIndex];
+            if (config.open && card) {
+                const aquariumId = aquariumView.getFishAquarium(card.id);
+                if (aquariumId === undefined || aquariumId === displayedAquariumId) openConfig(card.fish);
+                else config.close();
+            }
+        }, { signal });
         back.addEventListener("click", () => changeScene("menuScene"), { signal });
         const inventoryMenu = menu.querySelector<HTMLButtonElement>("[data-aquarium-inventory-menu]")!;
         inventoryMenu.addEventListener("click", () => {
@@ -481,7 +510,7 @@ export const aquariumScene: Scene = {
         }
         useTool.addEventListener("click", () => {
             if (selectedTool === "filter") {
-                const result = useAquariumTool("filter");
+                const result = useAquariumTool("filter", undefined, displayedAquariumId);
                 showCareNotice(toolStatus, result === "used"
                     ? `水質が ${formatWaterQuality()} に改善しました。`
                     : toolFailureMessages[result]);
@@ -582,17 +611,17 @@ export const aquariumScene: Scene = {
 
             const { fish, id } = selected;
             let animateEntry = false;
-            if (aquarium.has(id)) {
+            if (isInDisplayedAquarium(id)) {
                 if (removeFishFromAquarium(id)) {
                     renderer?.startExit(fish);
                     status.textContent = "水槽から取り出しました";
                 }
             } else {
-                const result = addFishToAquarium(id);
+                const result = addFishToAquarium(id, displayedAquariumId);
                 status.textContent = addMessages[result];
                 animateEntry = result === "added";
             }
-            if (aquarium.has(id) !== !keptGroup.hidden) {
+            if (isInDisplayedAquarium(id) !== !keptGroup.hidden) {
                 selected = undefined;
                 (keptGroup.hidden ? storedFilter : keptFilter).focus();
             }

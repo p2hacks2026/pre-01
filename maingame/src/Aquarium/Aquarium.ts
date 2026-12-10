@@ -2,7 +2,7 @@ import { getCards } from "../cards/getCard.ts";
 import { Fish } from "../fishData/class/fish.ts";
 import type { FishId } from "../fishData/interface/fishId.ts";
 
-type AddFishResult = "added" | "not-found" | "not-owned" | "already-added" | "full";
+export type AddFishResult = "added" | "not-found" | "not-owned" | "already-added" | "full";
 
 export const MAX_WATER_QUALITY = 100;
 const minutesToDepleteWaterQuality = 7 * 24 * 60;
@@ -38,7 +38,9 @@ export class Aquarium {
     }
 
     restoreWaterQuality(quality = MAX_WATER_QUALITY): void {
-        this.cleanMinutes = Math.round(quality / MAX_WATER_QUALITY * minutesToDepleteWaterQuality);
+        if (!Number.isFinite(quality)) return;
+        const clamped = Math.max(0, Math.min(MAX_WATER_QUALITY, quality));
+        this.cleanMinutes = Math.round(clamped / MAX_WATER_QUALITY * minutesToDepleteWaterQuality);
     }
 
     degradeWaterQuality(): void {
@@ -46,6 +48,7 @@ export class Aquarium {
     }
 
     improveWaterQuality(points: number): void {
+        if (!Number.isFinite(points) || points < 0) return;
         this.restoreWaterQuality(Math.min(MAX_WATER_QUALITY, this.waterQuality + points));
     }
 
@@ -87,6 +90,3 @@ export class Aquarium {
         return this.fishIds.findIndex((id) => id.packId === packId && id.fishId === fishId);
     }
 }
-
-// MVPの暫定上限。シーン遷移をまたいで同じ水槽を使う。
-export const aquarium = new Aquarium(20);

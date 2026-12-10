@@ -1,7 +1,6 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { aquarium, MAX_WATER_QUALITY } from "../../Aquarium/Aquarium.ts";
+import { INITIAL_AQUARIUM_ID, MAX_WATER_QUALITY } from "../../Aquarium/AquariumManager.ts";
 import {
-    computeActiveFishBuffs,
     getFishBuffValue,
     SICKNESS_BUFF_PENALTY,
 } from "../../Aquarium/fishEffects.ts";
@@ -16,6 +15,7 @@ import type { BuffType } from "../../fishData/type/buffType.ts";
 import { PACK_IDS } from "../../SaveData/rewards.ts";
 import {
     aquariumFishEvents,
+    aquariumView,
     getTotalUnopenedPacks,
     initSaveData,
     resetSaveData,
@@ -162,7 +162,7 @@ export const menuScene: Scene = {
         hpRingEl.style.strokeDasharray = `${HP_RING_CIRCUMFERENCE}`;
 
         const updateTankHpUi = (): void => {
-            const fishBuffs = computeActiveFishBuffs();
+            const fishBuffs = aquariumView.computeActiveFishBuffs();
             const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
             const regenRate = getTankRegenRatePerSec(fishBuffs.habitatRegeneration);
             const hp = getCurrentTankHp(maxTankHp, fishBuffs.habitatRegeneration);
@@ -227,10 +227,10 @@ export const menuScene: Scene = {
         };
 
         const updateCareAlert = (): void => {
-            const fishInTank = aquarium.getFish();
+            const fishInTank = aquariumView.getAllStockedFish();
             const sickCount = fishInTank.filter((fish) => fish.isSick).length;
             const weakCount = fishInTank.filter((fish) => isFishWeakened(fish)).length;
-            const quality = aquarium.waterQuality;
+            const quality = aquariumView.getWaterQuality(INITIAL_AQUARIUM_ID) ?? MAX_WATER_QUALITY;
 
             waterQualityEl.textContent = `${waterQualityFormat.format(quality)}%`;
             waterPillEl.classList.toggle("menu-pill--water-low", quality <= LOW_WATER_QUALITY_THRESHOLD);
@@ -247,17 +247,21 @@ export const menuScene: Scene = {
             const totalCoins = getCoins();
             const totalPacks = getTotalUnopenedPacks();
             const ownedCount = countOwnedCards();
-            const stockedCount = aquarium.getFish().length;
+            const aquariums = aquariumView.getAquariums();
+            const stockedCount = aquariums.reduce((total, tank) => total + tank.count, 0);
+            const capacity = aquariums.reduce((total, tank) => total + tank.capacity, 0);
+            const quality = aquariumView.getWaterQuality(INITIAL_AQUARIUM_ID) ?? MAX_WATER_QUALITY;
             coinsEl.textContent = totalCoins.toLocaleString("ja-JP");
             packsEl.textContent = totalPacks.toLocaleString("ja-JP");
-            topTankEl.textContent = `${stockedCount} / ${aquarium.capacity}`;
+            navTankBadge.textContent = `${stockedCount}/${capacity}`;
+            topTankEl.textContent = `${stockedCount} / ${capacity}`;
             encyCountBadge.textContent = `${ownedCount}/5!`;
             dataSummaryEl.textContent =
                 `コイン: ${totalCoins.toLocaleString("ja-JP")} ! / ` +
                 `未開封パック: ${totalPacks.toLocaleString("ja-JP")} / ` +
                 `所持カード: ${ownedCount} 枚 / ` +
                 `飼育中: ${stockedCount} 匹 / ` +
-                `水質: ${waterQualityFormat.format(aquarium.waterQuality)} / ${MAX_WATER_QUALITY}`;
+                `水質: ${waterQualityFormat.format(quality)} / ${MAX_WATER_QUALITY}`;
             updateCareAlert();
         };
 
@@ -373,7 +377,7 @@ export const menuScene: Scene = {
                 addRow("レアリティ", fish.currentRarity);
                 addRow("レベル", `Lv.${fish.level}`);
                 addRow("生息環境", HABITAT_LABELS[fish.habitat]);
-                addRow("飼育状態", aquarium.getFish().includes(fish) ? "飼育中" : "未配置");
+                addRow("飼育状態", aquariumView.getAllStockedFish().includes(fish) ? "飼育中" : "未配置");
                 const effectiveEffects = fish.currentBuff
                     .map((buff) => `${BUFF_LABELS[buff.type]} ${buffValueFormat.format(getFishBuffValue(fish, buff))}`)
                     .join(" / ");
@@ -401,7 +405,7 @@ export const menuScene: Scene = {
         const buildEncyclopedia = (body: HTMLElement): void => {
             const allFish = getAllRegisteredFish();
             const ownedCount = allFish.filter((fish) => fish.isOwned).length;
-            const activeBuffs = computeActiveFishBuffs();
+            const activeBuffs = aquariumView.computeActiveFishBuffs();
 
             const lead = document.createElement("p");
             lead.className = "menu-info-lead";
@@ -466,8 +470,8 @@ export const menuScene: Scene = {
         };
 
         const renderActiveBuffsPanel = (): void => {
-            const fishInTank = aquarium.getFish();
-            const activeBuffs = computeActiveFishBuffs();
+            const fishInTank = aquariumView.getAllStockedFish();
+            const activeBuffs = aquariumView.computeActiveFishBuffs();
             const items: HTMLLIElement[] = [];
 
             for (const type of BUFF_TYPES) {
@@ -506,15 +510,18 @@ export const menuScene: Scene = {
         };
 
         const renderAquariumPreview = (): void => {
-            const fishInTank = aquarium.getFish();
-            navTankBadge.textContent = `${fishInTank.length}/${aquarium.capacity}`;
-            topTankEl.textContent = `${fishInTank.length} / ${aquarium.capacity}`;
+            const fishInTank = aquariumView.getFishInAquarium(INITIAL_AQUARIUM_ID);
             emptyTankEl.hidden = fishInTank.length > 0;
             renderer?.setFish(fishInTank);
             updateCareAlert();
             renderActiveBuffsPanel();
             updateTankHpUi();
         };
+
+        aquariumFishEvents.addEventListener("stocking-updated", () => {
+            renderHeaderStats();
+            renderAquariumPreview();
+        }, { signal });
 
         aquariumFishEvents.addEventListener(
             "fish-died",

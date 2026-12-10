@@ -1,5 +1,5 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
+import { aquariumView } from "../../SaveDataManager/saveDataManager.ts";
 import { getCoins } from "../../coin/coin.ts";
 import { getTotalUnopenedPacks, tickAquariumVitals } from "../../SaveDataManager/saveDataManager.ts";
 import {
@@ -63,7 +63,7 @@ export const rhythmSelectScene: Scene = {
 
         tickAquariumVitals();
         const updateTankStaminaUi = (): void => {
-            const fishBuffs = computeActiveFishBuffs();
+            const fishBuffs = aquariumView.computeActiveFishBuffs();
             const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
             const regenRate = getTankRegenRatePerSec(fishBuffs.habitatRegeneration);
             const hp = getCurrentTankHp(maxTankHp, fishBuffs.habitatRegeneration);
