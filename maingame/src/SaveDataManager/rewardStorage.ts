@@ -1,6 +1,7 @@
 import { PACK_IDS, PACK_RARITIES } from "../SaveData/rewards.ts";
-import type { PackCounts, RewardState } from "../SaveData/rewards.ts";
-import { MAX_WATER_QUALITY } from "../Aquarium/Aquarium.ts";
+import type { AquariumSaveData, PackCounts, RewardState } from "../SaveData/rewards.ts";
+import { INITIAL_AQUARIUM_ID, MAX_WATER_QUALITY } from "../Aquarium/AquariumManager.ts";
+import type { FishId } from "../fishData/interface/fishId.ts";
 
 const STORAGE_KEY = "game_rewards_v1";
 const LEGACY_STORAGE_KEY = "rhythmFishing_rewards_v1";
@@ -13,7 +14,12 @@ const LEGACY_PACK_NAMES = {
     pack05: "海洋防衛パック",
 } as const;
 
-type StoredRewards = RewardState & { packsBySong?: Record<string, Partial<PackCounts>> };
+type StoredRewards = RewardState & {
+    packsBySong?: Record<string, Partial<PackCounts>>;
+    aquariumFishIds?: FishId[];
+    aquariumUpdatedAt?: number;
+    aquariumWaterQuality?: number;
+};
 
 function readCount(value: unknown): number {
     return readOptionalCount(value) ?? 0;
@@ -21,6 +27,18 @@ function readCount(value: unknown): number {
 
 function readOptionalCount(value: unknown): number | undefined {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+function readAquarium(id: string, fishIds: unknown, updatedAt: unknown, waterQuality: unknown): AquariumSaveData {
+    return {
+        id,
+        fishIds: Array.isArray(fishIds) ? fishIds.flatMap((fish) =>
+            typeof fish?.packId === "string" && typeof fish?.fishId === "string"
+                ? [{ packId: fish.packId, fishId: fish.fishId }] : []) : [],
+        updatedAt: readOptionalCount(updatedAt),
+        waterQuality: typeof waterQuality === "number" && waterQuality >= 0 && waterQuality <= MAX_WATER_QUALITY
+            ? waterQuality : undefined,
+    };
 }
 
 export function loadRewardState(): RewardState {
@@ -32,11 +50,10 @@ export function loadRewardState(): RewardState {
 
         const saved = JSON.parse(raw) as StoredRewards | null;
         state.totalCoins = readCount(saved?.totalCoins);
-        state.aquariumUpdatedAt = readOptionalCount(saved?.aquariumUpdatedAt);
-        const waterQuality = saved?.aquariumWaterQuality;
-        if (typeof waterQuality === "number" && waterQuality >= 0 && waterQuality <= MAX_WATER_QUALITY) {
-            state.aquariumWaterQuality = waterQuality;
-        }
+        state.aquariums = Array.isArray(saved?.aquariums)
+            ? saved.aquariums.flatMap((tank) => typeof tank?.id === "string"
+                ? [readAquarium(tank.id, tank.fishIds, tank.updatedAt, tank.waterQuality)] : [])
+            : [readAquarium(INITIAL_AQUARIUM_ID, saved?.aquariumFishIds, saved?.aquariumUpdatedAt, saved?.aquariumWaterQuality)];
         if (Array.isArray(saved?.fishProgress)) {
             state.fishProgress = saved.fishProgress.flatMap((fish) =>
                 typeof fish?.packId === "string" && typeof fish?.fishId === "string"
@@ -52,12 +69,6 @@ export function loadRewardState(): RewardState {
                         playCount: readCount(fish.playCount),
                         isEvolved: typeof fish.isEvolved === "boolean" ? fish.isEvolved : undefined,
                     }]
-                    : []);
-        }
-        if (Array.isArray(saved?.aquariumFishIds)) {
-            state.aquariumFishIds = saved.aquariumFishIds.flatMap((id) =>
-                typeof id?.packId === "string" && typeof id?.fishId === "string"
-                    ? [{ packId: id.packId, fishId: id.fishId }]
                     : []);
         }
         for (const packId of PACK_IDS) {

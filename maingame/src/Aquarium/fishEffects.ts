@@ -1,4 +1,3 @@
-import { aquarium } from "./Aquarium.ts";
 import type { Fish } from "../fishData/class/fish.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
 import type { Buff } from "../fishData/interface/buff.ts";
@@ -17,11 +16,7 @@ export function getFishBuffValue(fish: Fish, buff: Buff): number {
     return baseValue + buff.levelBonus * Math.max(0, fish.level - 1);
 }
 
-/**
- * Aggregates active buffs from fish currently placed in the shared aquarium.
- * Uses each fish's `currentBuff` (which automatically flips ?R debuffs to !R buffs when evolved).
- */
-export function computeActiveFishBuffs(): ActiveBuffSummary {
+export function sumFishBuffs(fishList: readonly Fish[]): ActiveBuffSummary {
     const totals: ActiveBuffSummary = {
         coinAmount: 0,
         coinChance: 0,
@@ -35,7 +30,7 @@ export function computeActiveFishBuffs(): ActiveBuffSummary {
         evolvedCount: 0,
     };
 
-    for (const fish of aquarium.getFish()) {
+    for (const fish of fishList) {
         totals.stockedFishCount++;
         if (fish instanceof SuperFish && fish.isEvolved) {
             totals.evolvedCount++;
@@ -46,22 +41,4 @@ export function computeActiveFishBuffs(): ActiveBuffSummary {
     }
 
     return totals;
-}
-
-/**
- * Advances stocked SuperFish when the caller's play completion condition is met.
- * Returns names of SuperFish that became eligible to evolve on this play.
- */
-export function advanceSuperFishPlayCounts(): string[] {
-    const newlyReady: string[] = [];
-    for (const fish of aquarium.getFish()) {
-        if (fish instanceof SuperFish) {
-            const wasReady = fish.isEvolved || fish.canEvolve;
-            fish.playCount += 1;
-            if (!wasReady && fish.canEvolve) {
-                newlyReady.push(fish.name);
-            }
-        }
-    }
-    return newlyReady;
 }

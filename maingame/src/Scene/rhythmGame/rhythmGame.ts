@@ -1,11 +1,9 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { aquarium } from "../../Aquarium/Aquarium.ts";
-import { advanceSuperFishPlayCounts, computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
 import {
+    aquariumView,
     grantRewards,
-    removeFishFromAquarium,
-    saveRewards,
     tickAquariumVitals,
+    wipeAllAquariums,
 } from "../../SaveDataManager/saveDataManager.ts";
 import type { PackRarity } from "../../SaveData/rewards.ts";
 import html from "./index.html?raw";
@@ -23,7 +21,6 @@ import {
 import type { RhythmPlayResult } from "../rhythmSelect/songs.ts";
 import { getCards, getFishIdsByPack, getFishIdsByRarity } from "../../cards/getCard.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
-import { SuperFish } from "../../fishData/class/superFish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { Rarity } from "../../fishData/type/rarity.ts";
 import { RhythmAudioEngine } from "./audioEngine.ts";
@@ -143,7 +140,7 @@ export const rhythmGameScene: Scene = {
 
         // Refresh aquarium vitals (hunger/hp) before snapshotting stocked fish buffs for this play.
         tickAquariumVitals();
-        const fishBuffs = computeActiveFishBuffs();
+        const fishBuffs = aquariumView.computeActiveFishBuffs();
         const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
         // Clamp defense multiplier upper bound so negative debuffs (e.g., sick fish -2.0) never cause 3x+ one-shot damage
         const defenseMult = Math.max(0.2, Math.min(1.5, 1 - fishBuffs.habitatDefense));
@@ -395,10 +392,6 @@ export const rhythmGameScene: Scene = {
                 ? saveHighScore(song.id, difficulty, Math.round(score), rank, isFullCombo)
                 : false;
 
-            const alreadyReadyToEvolve = new Set(aquarium.getFish().filter(
-                (fish) => fish instanceof SuperFish && (fish.isEvolved || fish.canEvolve)
-            ));
-
             // If aquarium HP reached 0 (wiped), forfeit all coins, packs, and directly caught fish cards!
             const finalCoinsEarned = isTankWiped ? 0 : coinsEarned;
             const finalPacksEarned: Record<PackRarity, number> = isTankWiped
@@ -441,18 +434,12 @@ export const rhythmGameScene: Scene = {
             // Persist remaining tank HP for the next play; if the aquarium was wiped & reset, restore HP to 100!
             saveTankHp(isTankWiped ? 100 : tankHp, isTankWiped ? 100 : maxTankHp);
             if (!isTankWiped) {
-                grantRewards(result.coinsEarned, result.packId, result.packsEarned, result.caughtFishIds);
+                result.newlyEvolvedFish = grantRewards(
+                    result.coinsEarned, result.packId, result.packsEarned, result.caughtFishIds, { cleared: isCleared },
+                );
             } else {
-                for (const id of aquarium.getFishIds()) {
-                    removeFishFromAquarium(id);
-                }
+                wipeAllAquariums();
             }
-            if (isCleared) {
-                advanceSuperFishPlayCounts();
-                saveRewards();
-            }
-            result.newlyEvolvedFish = aquarium.getFish().flatMap((fish) =>
-                fish instanceof SuperFish && fish.canEvolve && !alreadyReadyToEvolve.has(fish) ? [fish.name] : []);
             setLastResult(result);
 
             if (immediate) {

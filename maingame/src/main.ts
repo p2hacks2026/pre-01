@@ -6,15 +6,16 @@ import { packScene } from "./Scene/pack/pack.ts";
 import { rhythmGameScene } from "./Scene/rhythmGame/rhythmGame.ts";
 import { rhythmResultScene } from "./Scene/rhythmResult/rhythmResult.ts";
 import { rhythmSelectScene } from "./Scene/rhythmSelect/rhythmSelect.ts";
-import { aquarium, MAX_WATER_QUALITY } from "./Aquarium/Aquarium.ts";
+import { INITIAL_AQUARIUM_ID } from "./Aquarium/AquariumManager.ts";
 import { cards, DEBUG_SICK_FISH_ID } from "./cards/cards.ts";
 import { getCards } from "./cards/getCard.ts";
 import {
     addFishToAquarium,
-    aquariumFishEvents,
+    aquariumView,
     grantFish,
     initSaveData,
     saveRewards,
+    setAquariumWaterQuality,
     tickAquariumVitals,
 } from "./SaveDataManager/saveDataManager.ts";
 
@@ -35,14 +36,7 @@ changer.changeScene("titleScene");
 //以下はdebug時のみ使用
 if (import.meta.env.DEV) {
     function setWaterQuality(quality: number): number {
-        if (!Number.isFinite(quality) || quality < 0 || quality > MAX_WATER_QUALITY) {
-            throw new RangeError(`水質は 0〜${MAX_WATER_QUALITY} の数値で指定してください。`);
-        }
-        tickAquariumVitals();
-        aquarium.restoreWaterQuality(quality);
-        saveRewards();
-        aquariumFishEvents.dispatchEvent(new Event("care-updated"));
-        return aquarium.waterQuality;
+        return setAquariumWaterQuality(quality)!;
     }
 
     function addSickTestFish() {
@@ -51,7 +45,7 @@ if (import.meta.env.DEV) {
         if (!fish) return "not-found";
 
         tickAquariumVitals();
-        if (aquarium.isFull && !aquarium.has(id)) return "full";
+        if (aquariumView.getAquariumInfo(INITIAL_AQUARIUM_ID)?.isFull && !aquariumView.getFishAquarium(id)) return "full";
         if (!fish.isOwned) grantFish(id);
         const result = addFishToAquarium(id);
         if (result === "added" || result === "already-added") {
