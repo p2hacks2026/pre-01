@@ -241,6 +241,7 @@ export const rhythmSelectScene: Scene = {
         });
 
         container.querySelector("#GoRhythmGame")?.addEventListener("click", () => {
+            previewAudio?.unlock();
             previewAudio?.playUiClick();
             changeScene("rhythmGameScene");
         });
