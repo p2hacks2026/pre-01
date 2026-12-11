@@ -94,10 +94,15 @@
     right: 17%;
     top: 71%;
     bottom: 17%;
-    font-size: 7cqw;
+    font-size: min(5cqw, calc(65cqw / var(--rf-card-effect-line-width)));
     line-height: 1.25;
     color: #e2e8f0;
+    white-space: pre;
     overflow: hidden;
+}
+
+.fish-effect-lines {
+    white-space: pre-line;
 }
 
 .rf-card-bottom-hab {

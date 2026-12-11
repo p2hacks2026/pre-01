@@ -2,7 +2,7 @@ import type { Scene } from "../../SceneChanger/Scene.ts";
 import { MAX_WATER_QUALITY } from "../../Aquarium/AquariumManager.ts";
 import { getFishBuffValue, SICKNESS_BUFF_PENALTY } from "../../Aquarium/fishEffects.ts";
 import { cards } from "../../cards/cards.ts";
-import { renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { formatFishBuffValue, renderFishCardHtml } from "../../cards/cardAssets.ts";
 import { attachCardTilt } from "../../cards/cardTilt.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
@@ -64,7 +64,6 @@ const toolFailureMessages = {
 };
 
 const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
-const buffValueFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 4, signDisplay: "exceptZero" });
 const careNoticeDurationMs = 3_000;
 
 const levelUpMessages = {
@@ -238,11 +237,11 @@ export const aquariumScene: Scene = {
                 const base = document.createElement("span");
                 const value = getFishBuffValue(fish, buff);
                 label.textContent = BUFF_LABELS[type];
-                current.textContent = `現在値 ${buffValueFormat.format(value)}`;
+                current.textContent = `現在値 ${formatFishBuffValue(value)}`;
                 current.classList.toggle("aquarium__config-negative", value < 0);
-                base.textContent = `基礎値 ${baseValue}`;
+                base.textContent = `基礎値 ${formatFishBuffValue(baseValue)}`;
                 base.classList.toggle("aquarium__config-negative", baseValue < 0);
-                values.append(base, ` ／ レベル補正 ${levelBonus}`);
+                values.append(base, ` ／ レベル補正 ${formatFishBuffValue(levelBonus)}`);
                 item.append(label, current, values);
                 return item;
             });
@@ -250,7 +249,7 @@ export const aquariumScene: Scene = {
             configNoBuffs.hidden = items.length > 0;
 
             configSicknessPenalty.hidden = !fish.isSick || items.length === 0;
-            configSicknessPenalty.textContent = `病気により各効果の基礎値が ${SICKNESS_BUFF_PENALTY} 低下`;
+            configSicknessPenalty.textContent = `病気による各効果の基礎値補正 ${formatFishBuffValue(-SICKNESS_BUFF_PENALTY)}`;
         }
 
         function selectConfigTab(tab: HTMLButtonElement): void {

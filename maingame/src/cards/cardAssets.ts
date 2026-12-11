@@ -65,10 +65,23 @@ export function getFishSilhouetteColor(rarity: Rarity): string {
     }
 }
 
+const fishBuffPercentFormat = new Intl.NumberFormat("ja-JP", {
+    style: "percent",
+    maximumFractionDigits: 4,
+    signDisplay: "exceptZero",
+});
+
+export function formatFishBuffValue(value: number): string {
+    return fishBuffPercentFormat.format(value);
+}
+
 export function formatFishEffects(card: Fish): string {
     return card.currentBuff
-        .map(({ type, baseValue }) => `${BUFF_LABELS[type]} ${baseValue}`)
-        .join(" / ");
+        .map(({ type, baseValue, levelBonus }) => {
+            const levelEffect = levelBonus === 0 ? "" : `（Lv毎 ${formatFishBuffValue(levelBonus)}）`;
+            return `${BUFF_LABELS[type]} ${formatFishBuffValue(baseValue)}${levelEffect}`;
+        })
+        .join("\n");
 }
 
 function renderFishSilhouette(rarity: Rarity, gradId: string): string {
@@ -98,6 +111,10 @@ export function renderFishCardHtml(card: Fish, sizeClass = ""): string {
     const nameLength = Math.max(1, Array.from(card.name).length);
     const raritySlug = rarity === "?R" ? "qr" : rarity === "!R" ? "exr" : rarity.toLowerCase();
     const effects = formatFishEffects(card);
+    // Estimate the width in em, allowing more space for Japanese characters.
+    const effectLineWidth = Math.max(1, ...effects.split("\n").map((line) =>
+        line.length - (line.match(/[\x20-\x7e]/g)?.length ?? 0) / 3
+    ));
     const display = cardDisplay.get(card);
     const evolvedImage = card instanceof SuperFish && card.isEvolved ? display?.evolvedImage : undefined;
     const imageUrl = evolvedImage ?? display?.baseImage;
@@ -113,7 +130,7 @@ export function renderFishCardHtml(card: Fish, sizeClass = ""): string {
                 ${artwork}
             </div>
             <div class="rf-card-pack-name">${display?.packName ?? ""}</div>
-            <div class="rf-card-effect">${effects}</div>
+            <div class="rf-card-effect" style="--rf-card-effect-line-width: ${effectLineWidth}">${effects}</div>
             <div class="rf-card-bottom-hab">${habLabel}</div>
         </div>
     `;

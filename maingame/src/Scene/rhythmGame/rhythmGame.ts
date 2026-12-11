@@ -142,7 +142,7 @@ export const rhythmGameScene: Scene = {
         tickAquariumVitals();
         const fishBuffs = aquariumView.computeActiveFishBuffs();
         const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
-        // Clamp defense multiplier upper bound so negative debuffs (e.g., sick fish -2.0) never cause 3x+ one-shot damage
+        // Cap the damage multiplier when HP and sickness penalties make defense negative.
         const defenseMult = Math.max(0.2, Math.min(1.5, 1 - fishBuffs.habitatDefense));
         const missCancelChance = Math.max(0, Math.min(0.6, fishBuffs.missCancel));
 
@@ -227,7 +227,7 @@ export const rhythmGameScene: Scene = {
                 <div class="rg-drop-toast-text">
                     <div class="rg-drop-toast-kicker">${kicker}</div>
                     <div class="rg-drop-toast-name">${name}</div>
-                    <div class="rg-drop-toast-sub">${sub}</div>
+                    <div class="rg-drop-toast-sub fish-effect-lines">${sub}</div>
                 </div>
             `;
             dropToastEl.classList.remove("is-hidden");
