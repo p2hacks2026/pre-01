@@ -23,7 +23,7 @@ import {
 } from "../../SaveDataManager/saveDataManager.ts";
 import type { AquariumTool, FishCareTool } from "../../SaveDataManager/saveDataManager.ts";
 import { createAmbientBackdrop } from "../../Aquarium/overall_aquarium_graphics/ambientBackdrop.ts";
-import { bindAquariumSelect, getSelectedAquarium } from "../../ui/aquariumSelection.ts";
+import { getSelectedAquarium, selectAquarium } from "../../ui/aquariumSelection.ts";
 import { AquariumRenderer } from "./aquariumRenderer.ts";
 import html from "./index.html?raw";
 import "./style.css";
@@ -81,13 +81,13 @@ export const aquariumScene: Scene = {
         container.innerHTML = html;
         const aquarium = container.querySelector<HTMLElement>(".aquarium")!;
         let displayedAquariumId = getSelectedAquarium().id;
-        const tankSelect = container.querySelector<HTMLSelectElement>("[data-aquarium-tank-select]")!;
         const back = container.querySelector<HTMLButtonElement>("[data-aquarium-back]")!;
         const menu = container.querySelector<HTMLElement>("[data-aquarium-menu]")!;
         const fishPanel = container.querySelector<HTMLElement>("[data-aquarium-fish-panel]")!;
         const toolPanel = container.querySelector<HTMLElement>("[data-aquarium-tool-panel]")!;
+        const tankPanel = container.querySelector<HTMLElement>("[data-aquarium-tank-panel]")!;
         const drawer = container.querySelector<HTMLElement>("[data-aquarium-drawer]")!;
-        const drawerPanels = [menu, fishPanel, toolPanel];
+        const drawerPanels = [menu, fishPanel, toolPanel, tankPanel];
         const toggleDrawer = drawer.querySelector<HTMLButtonElement>("[data-aquarium-drawer-toggle]")!;
         const waterQuality = container.querySelector<HTMLElement>("[data-aquarium-water-quality]")!;
         const toolCoins = toolPanel.querySelector<HTMLElement>("[data-aquarium-tool-coins]")!;
@@ -206,9 +206,7 @@ export const aquariumScene: Scene = {
 
         function showPanel(panel: HTMLElement): void {
             clearCareNotice();
-            menu.hidden = panel !== menu;
-            fishPanel.hidden = panel !== fishPanel;
-            toolPanel.hidden = panel !== toolPanel;
+            for (const drawerPanel of drawerPanels) drawerPanel.hidden = drawerPanel !== panel;
             if (panel === toolPanel && !toolInventory.hidden) {
                 toolInventory.append(keptGroup);
                 keptGroup.hidden = false;
@@ -492,19 +490,35 @@ export const aquariumScene: Scene = {
                 else config.close();
             }
         }, { signal });
-        bindAquariumSelect(tankSelect, ({ id }) => {
-            displayedAquariumId = id;
-            selected = undefined;
-            selectedToolFish = undefined;
-            inventory.scrollTop = 0;
-            toolInventory.scrollTop = 0;
-            status.textContent = "";
-            clearCareNotice();
-            renderer?.clearFish();
-            updateControls();
-            updateTank();
-            updateCareDisplay();
-        }, signal);
+        const tankButtons = tankPanel.querySelector<HTMLElement>("[data-aquarium-tank-buttons]")!;
+        for (const { id, habitat } of aquariumView.getAquariums()) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = `${HABITAT_LABELS[habitat]}の水槽`;
+            button.setAttribute("aria-pressed", String(id === displayedAquariumId));
+            button.addEventListener("click", () => {
+                if (!selectAquarium(id)) return;
+                tankButtons.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+                button.setAttribute("aria-pressed", "true");
+                displayedAquariumId = id;
+                selected = undefined;
+                selectedToolFish = undefined;
+                inventory.scrollTop = 0;
+                toolInventory.scrollTop = 0;
+                status.textContent = "";
+                clearCareNotice();
+                renderer?.clearFish();
+                updateControls();
+                updateTank();
+                updateCareDisplay();
+            }, { signal });
+            tankButtons.append(button);
+        }
+        const tankMenu = menu.querySelector<HTMLButtonElement>("[data-aquarium-tank-menu]")!;
+        tankMenu.addEventListener("click", () => {
+            menuTrigger = tankMenu;
+            showPanel(tankPanel);
+        }, { signal });
         back.addEventListener("click", () => changeScene("menuScene"), { signal });
         const inventoryMenu = menu.querySelector<HTMLButtonElement>("[data-aquarium-inventory-menu]")!;
         inventoryMenu.addEventListener("click", () => {
