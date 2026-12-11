@@ -59,6 +59,12 @@ const STACK_SPACING_Z = 0.22;
 const FOV_RAD = (34 * Math.PI) / 180;
 const BASE_CAM_DIST = 3.55;
 
+const packCoverUrls = import.meta.glob<string>("../../image/pack*/pack_cover.png", {
+    eager: true,
+    import: "default",
+    query: "?url",
+});
+
 // ================= MINIMAL 4x4 MATRIX HELPERS (COLUMN-MAJOR) =================
 function mat4Identity(): Float32Array {
     const m = new Float32Array(16);
@@ -1221,7 +1227,11 @@ function uploadMesh(gl: WebGLRenderingContext, vertices: Float32Array, indices: 
     return { vbo, ibo, indexCount: indices.length };
 }
 
-function uploadTexture(gl: WebGLRenderingContext, tex: WebGLTexture, source: HTMLCanvasElement): void {
+function uploadTexture(
+    gl: WebGLRenderingContext,
+    tex: WebGLTexture,
+    source: HTMLCanvasElement | HTMLImageElement,
+): void {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1301,6 +1311,7 @@ export function createPack3dRenderer(canvas: HTMLCanvasElement): Pack3dControlle
     let camState: Pack3dCameraState = { zoom: 1.34, panY: -0.24, yaw: 0, pitch: 0 };
     let lastCamPos: [number, number, number] = [0, 0, BASE_CAM_DIST];
     let disposed = false;
+    let frontTextureRequest = 0;
 
     function resetSlots(count: number): void {
         packCount = count;
@@ -1431,10 +1442,22 @@ export function createPack3dRenderer(canvas: HTMLCanvasElement): Pack3dControlle
     return {
         setPack(pack: PackMeta, mode: OpenMode): void {
             if (disposed) return;
+            const request = ++frontTextureRequest;
             const frontCanvas = createFrontTextureCanvas(pack, mode);
             const backCanvas = createBackTextureCanvas(pack);
             uploadTexture(gl, frontTex, frontCanvas);
             uploadTexture(gl, backTex, backCanvas);
+
+            const coverUrl = packCoverUrls[`../../image/${pack.packId}/pack_cover.png`];
+            if (coverUrl) {
+                const cover = new Image();
+                cover.onload = () => {
+                    if (disposed || request !== frontTextureRequest) return;
+                    uploadTexture(gl, frontTex, cover);
+                };
+                cover.src = coverUrl;
+            }
+
             resetSlots(mode === "ten" ? TEN_PULL_PACK_COUNT : 1);
             slitProgress = 0;
             slitDir = "ltr";
