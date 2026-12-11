@@ -29,7 +29,7 @@ import {
     setMasterVolumePercent,
     setSoundMuted,
 } from "../../settings/audioSettings.ts";
-import { bindAquariumSelect, getSelectedAquarium } from "../../ui/aquariumSelection.ts";
+import { getSelectedAquarium } from "../../ui/aquariumSelection.ts";
 import { AquariumRenderer } from "../aquarium/aquariumRenderer.ts";
 import {
     getCurrentTankHp,
@@ -101,7 +101,6 @@ export const menuScene: Scene = {
 
         const menu = container.querySelector<HTMLElement>(".menu-scene")!;
         const ambientCanvas = container.querySelector<HTMLCanvasElement>("[data-menu-ambient-canvas]")!;
-        const tankSelect = container.querySelector<HTMLSelectElement>("[data-menu-tank-select]")!;
         const hpWidgetEl = container.querySelector<HTMLElement>("[data-menu-hp-widget]")!;
         const hpRingEl = container.querySelector<SVGCircleElement>("[data-menu-hp-ring]")!;
         const hpValueEl = container.querySelector<HTMLElement>("[data-menu-hp-value]")!;
@@ -114,6 +113,7 @@ export const menuScene: Scene = {
         const buffSickNoteEl = container.querySelector<HTMLElement>("[data-menu-buff-sick-note]")!;
         const coinsEl = container.querySelector<HTMLElement>("[data-menu-coins]")!;
         const packsEl = container.querySelector<HTMLElement>("[data-menu-packs]")!;
+        const tankNameEl = container.querySelector<HTMLElement>("[data-menu-tank-name]")!;
         const topTankEl = container.querySelector<HTMLElement>("[data-menu-top-tank]")!;
         const waterPillEl = container.querySelector<HTMLElement>("[data-menu-water-pill]")!;
         const waterQualityEl = container.querySelector<HTMLElement>("[data-menu-water-quality]")!;
@@ -257,6 +257,7 @@ export const menuScene: Scene = {
             coinsEl.textContent = totalCoins.toLocaleString("ja-JP");
             packsEl.textContent = totalPacks.toLocaleString("ja-JP");
             navTankBadge.textContent = `${stockedCount}/${capacity}`;
+            tankNameEl.textContent = `${HABITAT_LABELS[tank.habitat]}の水槽`;
             topTankEl.textContent = `${tank.count} / ${tank.capacity}`;
             encyCountBadge.textContent = `${ownedCount}/5!`;
             dataSummaryEl.textContent =
@@ -526,11 +527,6 @@ export const menuScene: Scene = {
             renderActiveBuffsPanel();
             updateTankHpUi();
         };
-
-        bindAquariumSelect(tankSelect, () => {
-            renderHeaderStats();
-            renderAquariumPreview();
-        }, signal);
 
         aquariumFishEvents.addEventListener("stocking-updated", () => {
             renderHeaderStats();

@@ -6,7 +6,6 @@
     <header class="aquarium__header">
         <h1 id="aquarium-title">AQUARIUM</h1>
         <div class="aquarium__header-actions">
-            <select class="aquarium__tank-select" data-aquarium-tank-select aria-label="水槽を切り替える"></select>
             <p class="aquarium__count">飼育 <strong data-aquarium-count></strong></p>
             <dl class="aquarium__water-quality">
                 <dt>水質</dt>
@@ -20,7 +19,7 @@
 
     <div class="aquarium__drawer" data-aquarium-drawer>
         <button type="button" class="aquarium__drawer-handle" data-aquarium-drawer-toggle
-            aria-controls="aquarium-menu-panel aquarium-fish-panel aquarium-tool-panel"
+            aria-controls="aquarium-menu-panel aquarium-fish-panel aquarium-tool-panel aquarium-tank-panel"
             aria-expanded="true" aria-label="飼育メニューを右にしまう"></button>
         <section id="aquarium-menu-panel" class="aquarium__collection" data-aquarium-menu aria-labelledby="aquarium-menu-title">
             <h2 id="aquarium-menu-title">飼育メニュー</h2>
@@ -41,7 +40,19 @@
                     <span class="aquarium__menu-icon aquarium__menu-icon--medicine" aria-hidden="true"></span>
                     <span>薬の使用</span>
                 </button>
+                <button type="button" data-aquarium-tank-menu aria-controls="aquarium-tank-panel">
+                    <span class="aquarium__menu-icon aquarium__menu-icon--switch" aria-hidden="true">⇄</span>
+                    <span>水槽を切り替える</span>
+                </button>
             </div>
+        </section>
+
+        <section id="aquarium-tank-panel" class="aquarium__collection" data-aquarium-tank-panel aria-labelledby="aquarium-tank-title" hidden>
+            <header class="aquarium__panel-heading">
+                <h2 id="aquarium-tank-title" tabindex="-1">水槽を切り替える</h2>
+                <button type="button" data-aquarium-panel-back>戻る</button>
+            </header>
+            <div class="aquarium__menu-buttons" data-aquarium-tank-buttons></div>
         </section>
 
         <section id="aquarium-fish-panel" class="aquarium__collection" data-aquarium-fish-panel aria-labelledby="aquarium-collection-title" hidden>

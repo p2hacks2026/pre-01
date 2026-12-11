@@ -385,18 +385,6 @@
     color: #fefce8;
 }
 
-.menu-tank-select {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-}
-
-.menu-tank-select option {
-    background: #08243c;
-}
-
 .menu-num {
     font-variant-numeric: tabular-nums;
 }
