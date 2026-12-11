@@ -7,7 +7,9 @@ export type AddFishResult = "added" | "not-found" | "not-owned" | "already-added
 
 export const MAX_WATER_QUALITY = 100;
 const minutesToDepleteWaterQuality = 7 * 24 * 60;
-const maxSicknessChance = 0.8;
+const sicknessWaterQualityThreshold = 50;
+const sicknessChanceAtThreshold = 0.05;
+const maxSicknessChance = 0.5;
 
 export class Aquarium {
     readonly capacity: number;
@@ -37,7 +39,14 @@ export class Aquarium {
     }
 
     get sicknessChance(): number {
-        return maxSicknessChance * (minutesToDepleteWaterQuality - this.cleanMinutes) / minutesToDepleteWaterQuality;
+        const waterQuality = this.waterQuality;
+        if (waterQuality > sicknessWaterQualityThreshold) {
+            const qualityDeficit = (MAX_WATER_QUALITY - waterQuality) / (MAX_WATER_QUALITY - sicknessWaterQualityThreshold);
+            return sicknessChanceAtThreshold * qualityDeficit;
+        }
+
+        const qualityDeficit = (sicknessWaterQualityThreshold - waterQuality) / sicknessWaterQualityThreshold;
+        return sicknessChanceAtThreshold + (maxSicknessChance - sicknessChanceAtThreshold) * qualityDeficit;
     }
 
     restoreWaterQuality(quality = MAX_WATER_QUALITY): void {
