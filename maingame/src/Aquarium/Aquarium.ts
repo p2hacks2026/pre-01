@@ -1,8 +1,9 @@
 import { getCards } from "../cards/getCard.ts";
 import { Fish } from "../fishData/class/fish.ts";
 import type { FishId } from "../fishData/interface/fishId.ts";
+import type { HabitatType } from "../fishData/type/habitType.ts";
 
-export type AddFishResult = "added" | "not-found" | "not-owned" | "already-added" | "full";
+export type AddFishResult = "added" | "not-found" | "not-owned" | "already-added" | "habitat-mismatch" | "full";
 
 export const MAX_WATER_QUALITY = 100;
 const minutesToDepleteWaterQuality = 7 * 24 * 60;
@@ -10,15 +11,17 @@ const maxSicknessChance = 0.8;
 
 export class Aquarium {
     readonly capacity: number;
+    readonly habitat: HabitatType;
     private readonly fishIds: FishId[] = [];
     // Keep decay in whole minutes so saving and restoring never accumulates rounding error.
     private cleanMinutes = minutesToDepleteWaterQuality;
 
-    constructor(capacity: number) {
+    constructor(capacity: number, habitat: HabitatType) {
         if (!Number.isSafeInteger(capacity) || capacity < 0) {
             throw new RangeError("Aquarium capacity must be a non-negative integer");
         }
         this.capacity = capacity;
+        this.habitat = habitat;
     }
 
     get count(): number {
@@ -61,6 +64,7 @@ export class Aquarium {
         if (!(fish instanceof Fish)) return "not-found";
         if (!fish.isOwned) return "not-owned";
         if (this.has(id)) return "already-added";
+        if (fish.habitat !== this.habitat) return "habitat-mismatch";
         if (this.isFull) return "full";
 
         this.fishIds.push({ packId: id.packId, fishId: id.fishId });

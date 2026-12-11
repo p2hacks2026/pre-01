@@ -16,7 +16,6 @@
     grid-template-columns: minmax(0, 1.7fr) minmax(min(47%, 160px), 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
-    background: #041c32;
     color: #f8fafc;
     font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
     color-scheme: dark;
@@ -29,7 +28,7 @@
 .aquarium [hidden] { display: none; }
 
 .aquarium__ambient,
-.aquarium::before {
+.aquarium__vignette {
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -40,10 +39,8 @@
     height: 100%;
 }
 
-.aquarium::before {
-    content: "";
+.aquarium__vignette {
     z-index: 1;
-    background: linear-gradient(180deg, #02101e38, transparent 35%, #020c1a60);
 }
 
 .aquarium__header,
@@ -63,7 +60,23 @@
     pointer-events: none;
 }
 
-.aquarium [data-aquarium-back] { pointer-events: auto; }
+.aquarium :is([data-aquarium-back], .aquarium__tank-select) { pointer-events: auto; }
+
+.aquarium__tank-select {
+    min-height: clamp(26px, 4cqw, 44px);
+    padding: 0.45em 0.5em;
+    border: 1px solid var(--aquarium-line);
+    border-radius: 999px;
+    background: var(--aquarium-glass);
+    color: inherit;
+    font: inherit;
+    font-size: clamp(10px, 1.3cqw, 15px);
+    cursor: pointer;
+}
+
+.aquarium__tank-select:focus-visible {
+    outline: 2px solid var(--aquarium-gold);
+}
 
 .aquarium__header-actions {
     display: flex;
@@ -855,7 +868,7 @@
     .aquarium__header { gap: 4px; }
     .aquarium__header-actions { gap: 3px; }
 
-    .aquarium__header :is(.aquarium__count, .aquarium__water-quality, [data-aquarium-back]) {
+    .aquarium__header :is(.aquarium__count, .aquarium__water-quality, .aquarium__tank-select, [data-aquarium-back]) {
         min-height: 22px;
         padding: 0.3em 0.45em;
         font-size: 9px;

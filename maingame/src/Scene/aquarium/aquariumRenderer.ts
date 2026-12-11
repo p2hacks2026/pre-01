@@ -1,4 +1,6 @@
+import { AQUARIUM_PARTICLE_COLORS } from "../../Aquarium/overall_aquarium_graphics/aquariumParticleColors.ts";
 import type { Fish, FishMovementType } from "../../fishData/class/fish.ts";
+import type { HabitatType } from "../../fishData/type/habitType.ts";
 import type { Rarity } from "../../fishData/type/rarity.ts";
 import { bottomSwimY, clamp, easeHeading, easePosition, feedingProfiles, getBiteTransform, headingDifference, swimByType } from "./aquariumMotion.ts";
 import type { Drift } from "./aquariumMotion.ts";
@@ -360,6 +362,7 @@ export class AquariumRenderer {
     private readonly departures = new Map<Fish, Departure>();
     private readonly deathFloats = new Map<Fish, DeathFloat>();
     private readonly swimRipples: SwimRipple[] = [];
+    private particleColors = AQUARIUM_PARTICLE_COLORS.sea;
     private swimmers = new Map<Fish, Swimmer>();
     private attraction: Attraction | undefined;
     private width = 0;
@@ -376,6 +379,10 @@ export class AquariumRenderer {
         });
         this.resizeObserver.observe(canvas);
         this.frame = requestAnimationFrame(this.animate);
+    }
+
+    setHabitat(habitat: HabitatType): void {
+        this.particleColors = AQUARIUM_PARTICLE_COLORS[habitat];
     }
 
     setFish(fish: readonly Fish[], animateEntry = false): void {
@@ -419,6 +426,15 @@ export class AquariumRenderer {
         this.swimmers = swimmers;
         if (swimmers.size === 0) this.attraction = undefined;
         if (this.attraction) this.arrangeAttractionTargets(this.attraction);
+    }
+
+    clearFish(): void {
+        this.swimmers.clear();
+        this.departures.clear();
+        this.deathFloats.clear();
+        this.swimRipples.length = 0;
+        this.hitRegions.length = 0;
+        this.attraction = undefined;
     }
 
     startExit(fish: Fish): void {
@@ -640,7 +656,7 @@ export class AquariumRenderer {
 
         const { context } = this;
         context.save();
-        context.strokeStyle = "#b6f1ff";
+        context.strokeStyle = this.particleColors.swimRipple;
         for (let index = this.swimRipples.length - 1; index >= 0; index--) {
             const ripple = this.swimRipples[index];
             ripple.age += elapsed;
@@ -817,7 +833,7 @@ export class AquariumRenderer {
         const { entryDuration } = transferProfiles[type];
         const firstBubble = type === "Fish" ? 0.30 : 0.12;
         context.save();
-        context.strokeStyle = "#d4fcff";
+        context.strokeStyle = this.particleColors.entryBubble;
         context.lineWidth = Math.max(1, 1.2 * scale);
         for (let index = 0; index < entryBubbleCount; index++) {
             const fraction = index / (entryBubbleCount - 1);

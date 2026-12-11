@@ -1,10 +1,12 @@
-<section class="aquarium" aria-labelledby="aquarium-title">
-    <canvas class="aquarium__ambient" data-aquarium-ambient aria-hidden="true"></canvas>
+<section class="aquarium aquarium-backdrop" aria-labelledby="aquarium-title">
+    <canvas class="aquarium__ambient aquarium-backdrop__canvas" data-aquarium-ambient aria-hidden="true"></canvas>
+    <div class="aquarium__vignette aquarium-backdrop__vignette" aria-hidden="true"></div>
     <canvas class="aquarium__canvas" data-aquarium-canvas aria-label="飼育中の魚が泳ぐ水槽" role="img"></canvas>
 
     <header class="aquarium__header">
         <h1 id="aquarium-title">AQUARIUM</h1>
         <div class="aquarium__header-actions">
+            <select class="aquarium__tank-select" data-aquarium-tank-select aria-label="水槽を切り替える"></select>
             <p class="aquarium__count">飼育 <strong data-aquarium-count></strong></p>
             <dl class="aquarium__water-quality">
                 <dt>水質</dt>
@@ -58,7 +60,7 @@
                 </section>
                 <section id="aquarium-stored-group" class="aquarium__fish-group" aria-labelledby="aquarium-stored-filter" hidden>
                     <ul class="aquarium__fish-list" data-aquarium-stored-fish></ul>
-                    <p>飼育していない魚はいません</p>
+                    <p>この水槽に入れられる未飼育の魚はいません</p>
                 </section>
             </div>
             <footer class="aquarium__controls">

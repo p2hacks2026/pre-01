@@ -1,0 +1,26 @@
+.aquarium-backdrop {
+  background: #041c32;
+}
+
+.aquarium-backdrop__vignette {
+  background: linear-gradient(180deg, #02101e38, transparent 35%, #020c1a60);
+}
+
+.title-scene .title-vignette,
+.aquarium-backdrop:is([data-habitat="deepSea"], [data-habitat="river"]) .aquarium-backdrop__vignette {
+  background:
+    radial-gradient(ellipse at 62% 30%, rgba(255, 255, 255, 0) 32%, rgba(2, 14, 28, 0.42) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0) 30%, rgba(2, 12, 26, 0.46) 100%);
+}
+
+.aquarium-backdrop[data-habitat="extra"] {
+  background: #000;
+}
+
+.aquarium-backdrop[data-habitat="extra"] .aquarium-backdrop__vignette {
+  filter: grayscale(1);
+}
+
+.aquarium-backdrop[data-habitat="extra"] .aquarium-backdrop__canvas {
+  filter: grayscale(1) brightness(1.6);
+}

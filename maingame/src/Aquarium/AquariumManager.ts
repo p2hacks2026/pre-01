@@ -6,10 +6,13 @@ import { getCards } from "../cards/getCard.ts";
 import type { Fish } from "../fishData/class/fish.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
 import type { FishId } from "../fishData/interface/fishId.ts";
+import { HABITAT_TYPES } from "../fishData/type/habitType.ts";
+import type { HabitatType } from "../fishData/type/habitType.ts";
 import type { AquariumSaveData } from "../SaveData/rewards.ts";
 
 export { MAX_WATER_QUALITY };
-export const INITIAL_AQUARIUM_ID = "initial";
+export const INITIAL_AQUARIUM_ID = HABITAT_TYPES[0];
+export const LEGACY_AQUARIUM_ID = "initial";
 const millisecondsPerMinute = 60_000;
 
 interface ManagedAquarium {
@@ -27,9 +30,9 @@ function isTimestamp(value: number | undefined): value is number {
 export class AquariumManager {
     private readonly aquariums = new Map<string, ManagedAquarium>();
 
-    constructor(capacities: Readonly<Record<string, number>> = { [INITIAL_AQUARIUM_ID]: 100 }) {
-        for (const [id, capacity] of Object.entries(capacities)) {
-            this.aquariums.set(id, { aquarium: new Aquarium(capacity) });
+    constructor(capacities: Readonly<Partial<Record<HabitatType, number>>> = {}) {
+        for (const habitat of HABITAT_TYPES) {
+            this.aquariums.set(habitat, { aquarium: new Aquarium(capacities[habitat] ?? 10, habitat) });
         }
     }
 
@@ -40,8 +43,8 @@ export class AquariumManager {
     getAquariumInfo(id: string) {
         const tank = this.aquariums.get(id);
         if (!tank) return;
-        const { count, capacity, waterQuality, isFull } = tank.aquarium;
-        return { id, count, capacity, waterQuality, isFull };
+        const { habitat, count, capacity, waterQuality, isFull } = tank.aquarium;
+        return { id, habitat, count, capacity, waterQuality, isFull };
     }
 
     getFishInAquarium(id: string): readonly Fish[] {
@@ -58,7 +61,9 @@ export class AquariumManager {
         }
     }
 
-    addFish(aquariumId: string, id: FishId, now: number): AquariumPlacementResult {
+    addFish(aquariumId: string | undefined, id: FishId, now: number): AquariumPlacementResult {
+        aquariumId ??= getCards(id.packId, id.fishId)?.habitat;
+        if (aquariumId === undefined) return "not-found";
         const tank = this.aquariums.get(aquariumId);
         if (!tank) return "aquarium-not-found";
         if (this.getFishAquarium(id) !== undefined) return "already-added";
@@ -206,6 +211,25 @@ export class AquariumManager {
                 if (this.getFishAquarium(fishId) === undefined) tank.aquarium.add(fishId);
             }
             tank.updatedAt = tank.aquarium.count > 0 && isTimestamp(updatedAt) ? updatedAt : undefined;
+        }
+
+        const legacy = savedAquariums.find(({ id }) => id === LEGACY_AQUARIUM_ID);
+        if (!legacy) return;
+        const migrated = new Set<HabitatType>();
+        for (const fishId of legacy.fishIds) {
+            const habitat = getCards(fishId.packId, fishId.fishId)?.habitat;
+            if (habitat === undefined || this.getFishAquarium(fishId) !== undefined) continue;
+            const tank = this.aquariums.get(habitat)!;
+            if (tank.aquarium.add(fishId) === "added") migrated.add(habitat);
+        }
+
+        // The old shared water quality and clock apply to each tank receiving its fish.
+        if (migrated.size === 0) migrated.add(INITIAL_AQUARIUM_ID);
+        for (const habitat of migrated) {
+            if (restored.has(habitat)) continue;
+            const tank = this.aquariums.get(habitat)!;
+            tank.aquarium.restoreWaterQuality(legacy.waterQuality);
+            tank.updatedAt = tank.aquarium.count > 0 && isTimestamp(legacy.updatedAt) ? legacy.updatedAt : undefined;
         }
     }
 }

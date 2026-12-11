@@ -1,5 +1,5 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { INITIAL_AQUARIUM_ID, MAX_WATER_QUALITY } from "../../Aquarium/AquariumManager.ts";
+import { MAX_WATER_QUALITY } from "../../Aquarium/AquariumManager.ts";
 import {
     getFishBuffValue,
     SICKNESS_BUFF_PENALTY,
@@ -12,6 +12,7 @@ import type { Fish } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import type { BuffType } from "../../fishData/type/buffType.ts";
+import { createAmbientBackdrop } from "../../Aquarium/overall_aquarium_graphics/ambientBackdrop.ts";
 import { PACK_IDS } from "../../SaveData/rewards.ts";
 import {
     aquariumFishEvents,
@@ -28,8 +29,8 @@ import {
     setMasterVolumePercent,
     setSoundMuted,
 } from "../../settings/audioSettings.ts";
+import { bindAquariumSelect, getSelectedAquarium } from "../../ui/aquariumSelection.ts";
 import { AquariumRenderer } from "../aquarium/aquariumRenderer.ts";
-import { createAmbientBackdrop } from "../ambientBackdrop.ts";
 import {
     getCurrentTankHp,
     getNoteSpeed,
@@ -98,7 +99,9 @@ export const menuScene: Scene = {
         tickAquariumVitals();
         container.innerHTML = html;
 
+        const menu = container.querySelector<HTMLElement>(".menu-scene")!;
         const ambientCanvas = container.querySelector<HTMLCanvasElement>("[data-menu-ambient-canvas]")!;
+        const tankSelect = container.querySelector<HTMLSelectElement>("[data-menu-tank-select]")!;
         const hpWidgetEl = container.querySelector<HTMLElement>("[data-menu-hp-widget]")!;
         const hpRingEl = container.querySelector<SVGCircleElement>("[data-menu-hp-ring]")!;
         const hpValueEl = container.querySelector<HTMLElement>("[data-menu-hp-value]")!;
@@ -226,15 +229,12 @@ export const menuScene: Scene = {
             });
         };
 
+        let previewAquariumId: string | undefined;
+
         const updateCareAlert = (): void => {
             const fishInTank = aquariumView.getAllStockedFish();
             const sickCount = fishInTank.filter((fish) => fish.isSick).length;
             const weakCount = fishInTank.filter((fish) => isFishWeakened(fish)).length;
-            const quality = aquariumView.getWaterQuality(INITIAL_AQUARIUM_ID) ?? MAX_WATER_QUALITY;
-
-            waterQualityEl.textContent = `${waterQualityFormat.format(quality)}%`;
-            waterPillEl.classList.toggle("menu-pill--water-low", quality <= LOW_WATER_QUALITY_THRESHOLD);
-
             careAlertBtn.hidden = weakCount === 0;
             if (sickCount > 0) {
                 careTextEl.textContent = `病気 ${sickCount}匹`;
@@ -250,18 +250,21 @@ export const menuScene: Scene = {
             const aquariums = aquariumView.getAquariums();
             const stockedCount = aquariums.reduce((total, tank) => total + tank.count, 0);
             const capacity = aquariums.reduce((total, tank) => total + tank.capacity, 0);
-            const quality = aquariumView.getWaterQuality(INITIAL_AQUARIUM_ID) ?? MAX_WATER_QUALITY;
+            const tank = getSelectedAquarium();
+            const { waterQuality } = tank;
+            waterQualityEl.textContent = `${waterQualityFormat.format(waterQuality)}%`;
+            waterPillEl.classList.toggle("menu-pill--water-low", waterQuality <= LOW_WATER_QUALITY_THRESHOLD);
             coinsEl.textContent = totalCoins.toLocaleString("ja-JP");
             packsEl.textContent = totalPacks.toLocaleString("ja-JP");
             navTankBadge.textContent = `${stockedCount}/${capacity}`;
-            topTankEl.textContent = `${stockedCount} / ${capacity}`;
+            topTankEl.textContent = `${tank.count} / ${tank.capacity}`;
             encyCountBadge.textContent = `${ownedCount}/5!`;
             dataSummaryEl.textContent =
                 `コイン: ${totalCoins.toLocaleString("ja-JP")} ! / ` +
                 `未開封パック: ${totalPacks.toLocaleString("ja-JP")} / ` +
                 `所持カード: ${ownedCount} 枚 / ` +
                 `飼育中: ${stockedCount} 匹 / ` +
-                `水質: ${waterQualityFormat.format(quality)} / ${MAX_WATER_QUALITY}`;
+                `水質: ${waterQualityFormat.format(waterQuality)} / ${MAX_WATER_QUALITY}`;
             updateCareAlert();
         };
 
@@ -510,13 +513,24 @@ export const menuScene: Scene = {
         };
 
         const renderAquariumPreview = (): void => {
-            const fishInTank = aquariumView.getFishInAquarium(INITIAL_AQUARIUM_ID);
+            const { id, habitat } = getSelectedAquarium();
+            if (previewAquariumId !== id) renderer?.clearFish();
+            previewAquariumId = id;
+            menu.dataset.habitat = habitat;
+            ambientBackdrop?.setHabitat(habitat);
+            renderer?.setHabitat(habitat);
+            const fishInTank = aquariumView.getFishInAquarium(id);
+            canvas.setAttribute("aria-label", `${HABITAT_LABELS[habitat]}の水槽`);
             emptyTankEl.hidden = fishInTank.length > 0;
             renderer?.setFish(fishInTank);
-            updateCareAlert();
             renderActiveBuffsPanel();
             updateTankHpUi();
         };
+
+        bindAquariumSelect(tankSelect, () => {
+            renderHeaderStats();
+            renderAquariumPreview();
+        }, signal);
 
         aquariumFishEvents.addEventListener("stocking-updated", () => {
             renderHeaderStats();

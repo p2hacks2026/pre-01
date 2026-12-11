@@ -1,3 +1,6 @@
+import type { HabitatType } from "../../fishData/type/habitType.ts";
+import { drawUnderwaterBackdrop, UNDERWATER_PALETTES } from "./underwaterBackdrop.ts";
+
 interface AmbientRipple {
     x: number;
     y: number;
@@ -26,13 +29,12 @@ interface AmbientMote {
 
 interface AmbientBackdropController {
     addRipple(clientX: number, clientY: number): void;
+    setHabitat(habitat: HabitatType): void;
     stop(): void;
 }
 
 /**
- * Renders the luminous underwater atmosphere matching the AQUA NOTE title screen
- * ("光満ちる水槽" palette: Snell's window, surface caustics, diagonal god rays,
- * swaying water plants, glass sheen, floating motes, rising bubbles, click ripples).
+ * Draws the aquarium background, including the river and deep sea from the title screen.
  */
 export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdropController | undefined {
     const ctx = canvas.getContext("2d");
@@ -43,6 +45,7 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
     let rafId = 0;
     let lastTime = performance.now();
     let elapsedTotal = 0;
+    let habitat: HabitatType = "sea";
 
     const ripples: AmbientRipple[] = [];
     const bubbles: AmbientBubble[] = Array.from({ length: 22 }, () => ({
@@ -76,12 +79,7 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
     const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
     resizeObserver?.observe(canvas);
 
-    const renderFrame = (now: number): void => {
-        const dt = Math.min((now - lastTime) / 1000, 0.05);
-        lastTime = now;
-        elapsedTotal += dt;
-        const t = elapsedTotal;
-
+    const drawSea = (t: number): void => {
         // 1. Luminous tank water gradient (same palette as title's "tank" stage)
         const waterGrad = ctx.createLinearGradient(0, 0, 0, height);
         waterGrad.addColorStop(0, "#2b9eb3");
@@ -107,7 +105,7 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
         ctx.save();
         ctx.globalCompositeOperation = "screen";
         ctx.fillStyle = surfaceGlow;
-        ctx.fillRect(0, 0, width, height * 0.65);
+        ctx.fillRect(0, 0, width, height);
 
         for (let r = 0; r < 3; r++) {
             ctx.beginPath();
@@ -193,6 +191,17 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
         ctx.closePath();
         ctx.fill();
         ctx.restore();
+    };
+
+    const renderFrame = (now: number): void => {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        elapsedTotal += dt;
+        const t = elapsedTotal;
+        const stage = habitat === "deepSea" ? "deep" : habitat === "river" ? "river" : undefined;
+        if (stage) drawUnderwaterBackdrop(ctx, width, height, stage, t);
+        else drawSea(t);
+        const stageMoteColor = stage ? UNDERWATER_PALETTES[stage].moteColor : undefined;
 
         // 4. Floating luminous motes
         ctx.save();
@@ -211,7 +220,7 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
             const mx = mote.x * width;
             const my = mote.y * height;
             ctx.globalAlpha = pulse;
-            ctx.fillStyle = mote.phase > Math.PI ? "#fde68a" : "#e0f2fe";
+            ctx.fillStyle = stageMoteColor ?? (mote.phase > Math.PI ? "#fde68a" : "#e0f2fe");
             ctx.beginPath();
             ctx.arc(mx, my, mote.r, 0, Math.PI * 2);
             ctx.fill();
@@ -278,6 +287,11 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
     rafId = requestAnimationFrame(renderFrame);
 
     return {
+        setHabitat(nextHabitat): void {
+            if (habitat === nextHabitat) return;
+            habitat = nextHabitat;
+            ripples.length = 0;
+        },
         addRipple(clientX: number, clientY: number): void {
             const rect = canvas.getBoundingClientRect();
             ripples.push({

@@ -5,6 +5,7 @@ import {
     getSharedAudioContext,
     type BgmStageKey,
 } from "./bgmPlayer.ts";
+import { drawUnderwaterBackdrop, UNDERWATER_PALETTES } from "../../Aquarium/overall_aquarium_graphics/underwaterBackdrop.ts";
 import html from "./index.html?raw";
 import "./style.css";
 
@@ -21,16 +22,7 @@ interface SchoolFishMember {
 }
 
 interface StagePalette {
-    top: string;
-    mid: string;
-    bottom: string;
-    surfaceGlow: string;
-    rayColor: string;
-    rayCore: string;
-    rayCount: number;
-    rayStrength: number;
     moteColor: string;
-    silhouette: string;
     accentGlow: string;
     fishBodyA: string;
     fishBodyB: string;
@@ -66,16 +58,7 @@ interface Mote {
 const STAGES: Record<StageKey, StagePalette> = {
     // 朝〜夕方（5:00〜17:59）: 朝の光が差し込む海
     ocean: {
-        top: "#2ba4c7",
-        mid: "#0e5c82",
-        bottom: "#05233d",
-        surfaceGlow: "rgba(255, 250, 232, 0.92)",
-        rayColor: "rgba(186, 244, 255, 0.22)",
-        rayCore: "rgba(254, 243, 199, 0.24)",
-        rayCount: 9,
-        rayStrength: 1.12,
-        moteColor: "#fef9c3",
-        silhouette: "#062a42",
+        moteColor: UNDERWATER_PALETTES.ocean.moteColor,
         accentGlow: "#fde68a",
         fishBodyA: "#ffedd5",
         fishBodyB: "#fb923c",
@@ -83,16 +66,7 @@ const STAGES: Record<StageKey, StagePalette> = {
     },
     // 夜（18:00〜4:59）: 星降る深海
     deep: {
-        top: "#0b2545",
-        mid: "#06142e",
-        bottom: "#020714",
-        surfaceGlow: "rgba(125, 211, 252, 0.42)",
-        rayColor: "rgba(96, 165, 250, 0.11)",
-        rayCore: "rgba(165, 243, 252, 0.09)",
-        rayCount: 6,
-        rayStrength: 0.65,
-        moteColor: "#67e8f9",
-        silhouette: "#030a1a",
+        moteColor: UNDERWATER_PALETTES.deep.moteColor,
         accentGlow: "#38bdf8",
         fishBodyA: "#cffafe",
         fishBodyB: "#38bdf8",
@@ -356,130 +330,6 @@ export const titleScene: Scene = {
 
         const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
         resizeObserver?.observe(viewport);
-
-        // --- Draw Underwater Backdrop & Piercing Sunbeams (God Rays) ---
-        function drawUnderwaterLight(s: StagePalette, t: number): void {
-            if (!ctx) return;
-            const grad = ctx.createLinearGradient(0, 0, 0, H);
-            grad.addColorStop(0, s.top);
-            grad.addColorStop(0.45, s.mid);
-            grad.addColorStop(1, s.bottom);
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, W, H);
-
-            // Bright Underside of Water Surface (Snell's Window Glow at Top)
-            const sunOriginX = W * 0.62;
-            const surfaceGlow = ctx.createRadialGradient(
-                sunOriginX,
-                -H * 0.08,
-                10,
-                sunOriginX,
-                H * 0.04,
-                W * 0.65,
-            );
-            surfaceGlow.addColorStop(0, s.surfaceGlow);
-            surfaceGlow.addColorStop(0.35, s.rayCore);
-            surfaceGlow.addColorStop(1, "rgba(0,0,0,0)");
-
-            ctx.save();
-            ctx.globalCompositeOperation = "screen";
-            ctx.fillStyle = surfaceGlow;
-            ctx.fillRect(0, 0, W, H * 0.65);
-
-            // Undulating bright surface caustic ribbons right under top edge
-            for (let r = 0; r < 3; r++) {
-                ctx.beginPath();
-                const yBase = H * (0.025 + r * 0.026);
-                ctx.moveTo(0, 0);
-                for (let x = 0; x <= W + 16; x += 16) {
-                    const wave =
-                        Math.sin(x * 0.015 + t * (1.2 + r * 0.35) + r * 2) * (5 + r * 2) +
-                        Math.cos(x * 0.028 - t * 0.9) * 3;
-                    ctx.lineTo(x, yBase + wave);
-                }
-                ctx.lineTo(W, 0);
-                ctx.closePath();
-                ctx.fillStyle = s.surfaceGlow;
-                ctx.globalAlpha = (0.28 - r * 0.08) * s.rayStrength;
-                ctx.fill();
-            }
-
-            // Volumetric Diagonal Sunbeams
-            for (let i = 0; i < s.rayCount; i++) {
-                const frac = i / (s.rayCount - 1);
-                const topX = W * (0.14 + frac * 0.78) + Math.sin(t * 0.42 + i * 1.3) * 22;
-                const spreadAngle = (frac - 0.52) * 0.48 - 0.16;
-                const topW = W * (0.028 + (i % 3) * 0.015);
-                const botW = topW * (2.6 + (i % 2) * 0.9);
-                const rayLen = H * (0.78 + (i % 3) * 0.14);
-                const botX = topX + Math.sin(spreadAngle) * rayLen;
-
-                const shimmer = 0.55 + 0.45 * Math.sin(t * 0.75 + i * 1.9);
-                const rayGrad = ctx.createLinearGradient(topX, 0, botX, rayLen);
-                rayGrad.addColorStop(0, i % 2 === 0 ? s.rayCore : s.rayColor);
-                rayGrad.addColorStop(0.55, s.rayColor);
-                rayGrad.addColorStop(1, "rgba(255,255,255,0)");
-
-                ctx.fillStyle = rayGrad;
-                ctx.globalAlpha = shimmer * s.rayStrength * (started ? 1 + startBloom * 0.55 : 1);
-                ctx.beginPath();
-                ctx.moveTo(topX - topW * 0.5, -10);
-                ctx.lineTo(topX + topW * 0.5, -10);
-                ctx.lineTo(botX + botW * 0.5, rayLen);
-                ctx.lineTo(botX - botW * 0.5, rayLen);
-                ctx.closePath();
-                ctx.fill();
-            }
-            ctx.restore();
-        }
-
-        // --- Draw Stage-Specific Foreground/Midground Silhouettes ---
-        function drawStageEnvironment(s: StagePalette, t: number): void {
-            if (!ctx) return;
-            ctx.save();
-            ctx.fillStyle = s.silhouette;
-
-            if (stage === "ocean") {
-                ctx.globalAlpha = 0.65;
-                ctx.beginPath();
-                ctx.moveTo(0, H);
-                ctx.quadraticCurveTo(W * 0.14, H * 0.84, W * 0.28, H);
-                ctx.moveTo(W * 0.72, H);
-                ctx.quadraticCurveTo(W * 0.88, H * 0.8, W, H * 0.88);
-                ctx.lineTo(W, H);
-                ctx.closePath();
-                ctx.fill();
-            } else {
-                ctx.globalAlpha = 0.8;
-                ctx.beginPath();
-                ctx.moveTo(0, H);
-                ctx.lineTo(W * 0.18, H * 0.87);
-                ctx.lineTo(W * 0.34, H);
-                ctx.moveTo(W * 0.66, H);
-                ctx.lineTo(W * 0.86, H * 0.84);
-                ctx.lineTo(W, H * 0.92);
-                ctx.lineTo(W, H);
-                ctx.closePath();
-                ctx.fill();
-
-                ctx.save();
-                ctx.globalCompositeOperation = "screen";
-                [0.24, 0.86].forEach((jx, idx) => {
-                    const x = jx * W;
-                    const y = H * (0.64 + idx * 0.08) + Math.sin(t * 1.1 + idx * 3) * 8;
-                    const g = ctx.createRadialGradient(x, y, 2, x, y, 24);
-                    g.addColorStop(0, "rgba(103, 232, 249, 0.45)");
-                    g.addColorStop(1, "rgba(56, 189, 248, 0)");
-                    ctx.fillStyle = g;
-                    ctx.beginPath();
-                    ctx.arc(x, y, 24, 0, Math.PI * 2);
-                    ctx.fill();
-                });
-                ctx.restore();
-            }
-
-            ctx.restore();
-        }
 
         // --- Update & Draw Hero Fish (4 Silhouette Concepts) ---
         function updateHeroFish(dt: number, t: number): void {
@@ -917,8 +767,7 @@ export const titleScene: Scene = {
             updateHeroFish(dt, t);
 
             ctx.clearRect(0, 0, W, H);
-            drawUnderwaterLight(s, t);
-            drawStageEnvironment(s, t);
+            drawUnderwaterBackdrop(ctx, W, H, stage, t, started ? 1 + startBloom * 0.55 : 1);
 
             const scale = Math.max(0.68, Math.min(1.45, H / 410));
             const hx = hero.x * W;

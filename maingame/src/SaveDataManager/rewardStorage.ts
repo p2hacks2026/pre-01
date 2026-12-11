@@ -1,6 +1,6 @@
 import { PACK_IDS, PACK_RARITIES } from "../SaveData/rewards.ts";
 import type { AquariumSaveData, PackCounts, RewardState } from "../SaveData/rewards.ts";
-import { INITIAL_AQUARIUM_ID, MAX_WATER_QUALITY } from "../Aquarium/AquariumManager.ts";
+import { LEGACY_AQUARIUM_ID, MAX_WATER_QUALITY } from "../Aquarium/AquariumManager.ts";
 import type { FishId } from "../fishData/interface/fishId.ts";
 
 const STORAGE_KEY = "game_rewards_v1";
@@ -53,7 +53,7 @@ export function loadRewardState(): RewardState {
         state.aquariums = Array.isArray(saved?.aquariums)
             ? saved.aquariums.flatMap((tank) => typeof tank?.id === "string"
                 ? [readAquarium(tank.id, tank.fishIds, tank.updatedAt, tank.waterQuality)] : [])
-            : [readAquarium(INITIAL_AQUARIUM_ID, saved?.aquariumFishIds, saved?.aquariumUpdatedAt, saved?.aquariumWaterQuality)];
+            : [readAquarium(LEGACY_AQUARIUM_ID, saved?.aquariumFishIds, saved?.aquariumUpdatedAt, saved?.aquariumWaterQuality)];
         if (Array.isArray(saved?.fishProgress)) {
             state.fishProgress = saved.fishProgress.flatMap((fish) =>
                 typeof fish?.packId === "string" && typeof fish?.fishId === "string"
