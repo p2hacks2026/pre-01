@@ -1352,7 +1352,7 @@ export const packScene: Scene = {
             rarityEl.style.color = RARITY_COLOR[card.rarity] ?? "#fde047";
             q("#pkInspName").textContent = card.fish.name;
             q("#pkInspHabitat").textContent = `生息域：${HABITAT_LABELS[card.fish.habitat]}`;
-            q("#pkInspEffect").textContent = `効果：${formatFishEffects(card.fish) || "なし"}`;
+            q("#pkInspEffect").textContent = `効果\n${formatFishEffects(card.fish) || "なし"}`;
             q("#pkInspOwned").textContent = `現在の所持レベル：Lv.${card.fish.level || card.newLevel}`;
             inspectorModal.classList.add("is-open");
         }
@@ -1381,7 +1381,7 @@ export const packScene: Scene = {
                         <td style="color:${RARITY_COLOR[rarity]}; font-weight:900;">${escapeHtml(rarity)}</td>
                         <td style="font-weight:800;">${escapeHtml(fish.name)} (${escapeHtml(id.fishId)})</td>
                         <td>${escapeHtml(HABITAT_LABELS[fish.habitat])}</td>
-                        <td>${escapeHtml(formatFishEffects(fish) || "なし")}</td>
+                        <td class="fish-effect-lines">${escapeHtml(formatFishEffects(fish) || "なし")}</td>
                         <td>${fish.isOwned ? `Lv.${fish.level}` : "未所持"}</td>
                     </tr>`;
                 }).join("")

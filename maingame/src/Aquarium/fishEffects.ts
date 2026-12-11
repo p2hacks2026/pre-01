@@ -4,7 +4,8 @@ import type { Buff } from "../fishData/interface/buff.ts";
 import type { BuffType } from "../fishData/type/buffType.ts";
 
 // Amount subtracted from each buff's base value when the fish is sick.
-export const SICKNESS_BUFF_PENALTY = 2;
+export const SICKNESS_BUFF_PENALTY = 0.5;
+const BUFF_PENALTY_PER_MISSING_HP = 0.02;
 
 export type ActiveBuffSummary = Record<BuffType, number> & {
     stockedFishCount: number;
@@ -12,7 +13,10 @@ export type ActiveBuffSummary = Record<BuffType, number> & {
 };
 
 export function getFishBuffValue(fish: Fish, buff: Buff): number {
-    const baseValue = buff.baseValue - (fish.isSick ? SICKNESS_BUFF_PENALTY : 0);
+    const missingHp = fish.maxHp - fish.hp;
+    const hpPenalty = missingHp * BUFF_PENALTY_PER_MISSING_HP;
+    const sicknessPenalty = fish.isSick ? SICKNESS_BUFF_PENALTY : 0;
+    const baseValue = buff.baseValue - hpPenalty - sicknessPenalty;
     return baseValue + buff.levelBonus * Math.max(0, fish.level - 1);
 }
 

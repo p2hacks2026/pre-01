@@ -19,32 +19,71 @@ evolve = {requiredLevel: number,requiredPlayCount: number,evolvedImage: string,e
 type Cards = Record<string, Record<string, Fish | undefined> | undefined>;
 export const cards:Cards = {
     pack01:{
-        fish01: new SuperFish("リュウグウノツカイ", "deepSea", [], {
+        fish01: new SuperFish("リュウグウノツカイ", "deepSea", [
+            { type: "habitatHp", baseValue: -0.15, levelBonus: 0.01 },
+            { type: "habitatRegeneration", baseValue: -0.005, levelBonus: 0.0005 },
+        ], {
             requiredLevel: 1,
             requiredPlayCount: 1,
-            evolvedBuffs: [],
+            evolvedBuffs: [
+                { type: "habitatHp", baseValue: 0.6, levelBonus: 0.05 },
+                { type: "habitatRegeneration", baseValue: 0.021, levelBonus: 0.002 },
+            ],
         }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.5 }),
-        fish02: new Fish("メガマウス", "SR", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 3 }),
-        fish03: new Fish("ダイオウイカ", "SR", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 5 }),
-        fish04: new Fish("シーラカンス", "SR", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
-        fish05: new Fish("アカクラゲ", "R", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
-        fish06: new Fish("チョウチンアンコウ", "R", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
-        fish07: new Fish("ダイオウグソクムシ", "R", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 1 }),
-        fish08: new Fish("ミズウオ", "R", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
-        fish09: new Fish("コウモリダコ", "R", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 0.4 }),
-        fish10: new Fish("ミツクリザメ", "R", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.5 }),
-        fish11: new Fish("ラブカ", "R", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
-        fish12: new Fish("クリオネ", "C", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 0.2 }),
+        fish02: new Fish("メガマウス", "SR", "deepSea", [
+            { type: "coinAmount", baseValue: 0.35, levelBonus: 0.03 },
+            { type: "habitatHp", baseValue: 0.35, levelBonus: 0.03 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 3 }),
+        fish03: new Fish("ダイオウイカ", "SR", "deepSea", [
+            { type: "packChance", baseValue: 0.07, levelBonus: 0.006 },
+            { type: "missCancel", baseValue: 0.12, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 5 }),
+        fish04: new Fish("シーラカンス", "SR", "deepSea", [
+            { type: "habitatDefense", baseValue: 0.18, levelBonus: 0.015 },
+            { type: "habitatRegeneration", baseValue: 0.012, levelBonus: 0.001 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
+        fish05: new Fish("アカクラゲ", "R", "sea", [
+            { type: "habitatRegeneration", baseValue: 0.006, levelBonus: 0.0005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
+        fish06: new Fish("チョウチンアンコウ", "R", "deepSea", [
+            { type: "rarePackChance", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish07: new Fish("ダイオウグソクムシ", "R", "deepSea", [
+            { type: "habitatDefense", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 1 }),
+        fish08: new Fish("ミズウオ", "R", "deepSea", [
+            { type: "packChance", baseValue: 0.04, levelBonus: 0.004 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
+        fish09: new Fish("コウモリダコ", "R", "deepSea", [
+            { type: "missCancel", baseValue: 0.06, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 0.4 }),
+        fish10: new Fish("ミツクリザメ", "R", "deepSea", [
+            { type: "coinAmount", baseValue: 0.2, levelBonus: 0.02 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.5 }),
+        fish11: new Fish("ラブカ", "R", "deepSea", [
+            { type: "habitatHp", baseValue: 0.2, levelBonus: 0.02 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
+        fish12: new Fish("クリオネ", "C", "sea", [
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 0.2 }),
         fish13: new Fish("ウミウシ", "C", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.2 }),
-        fish14: new Fish("メンダコ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 0.4 }),
+        fish14: new Fish("メンダコ", "C", "deepSea", [
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 0.4 }),
         fish15: new Fish("ホタルイカ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 0.2 }),
-        fish16: new Fish("オウムガイ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
-        fish17: new Fish("デメニキス", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
+        fish16: new Fish("オウムガイ", "C", "deepSea", [
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
+        fish17: new Fish("デメニキス", "C", "deepSea", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
         fish18: new Fish("フウセンウナギ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
         fish19: new Fish("ホウライエソ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.5 }),
         fish20: new Fish("アカグツ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.4 }),
         fish21: new Fish("ギンザメ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
-        fish22: new Fish("ユメナマコ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 0.4 }),
+        fish22: new Fish("ユメナマコ", "C", "deepSea", [
+            { type: "missCancel", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 0.4 }),
         fish23: new Fish("シャコ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.2 }),
     },
     pack02:{
@@ -53,15 +92,22 @@ export const cards:Cards = {
             requiredPlayCount: 1,
             evolvedBuffs: [],
         }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 3 }),
-        fish02: new Fish("アロワナ", "SR", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish02: new Fish("アロワナ", "SR", "river", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+            { type: "packChance", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
         fish03: new Fish("アリゲーターガー", "SR", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
         fish04: new Fish("ポリプテルスエンドリケリー", "SR", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 1.5 }),
         fish05: new Fish("ナマズ", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
-        fish06: new Fish("オスカー", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish06: new Fish("オスカー", "R", "river", [
+            { type: "rarePackChance", baseValue: 0.05, levelBonus: 0.002 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
         fish07: new Fish("ブラックバス", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
         fish08: new Fish("ピラニア", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.8 }),
         fish09: new Fish("プレコ", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 2 }),
-        fish10: new Fish("エレファントノーズフィッシュ", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.6 }),
+        fish10: new Fish("エレファントノーズフィッシュ", "R", "river", [
+            { type: "habitatRegeneration", baseValue: 0.006, levelBonus: 0.0001 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.6 }),
         fish11: new Fish("ライギョ", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
         fish12: new Fish("アメリカザリガニ", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.6 }),
         fish13: new Fish("エンゼルフィッシュ", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.8 }),
@@ -77,33 +123,81 @@ export const cards:Cards = {
         fish23: new Fish("グッピー", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
     },
     pack03:{
-        fish01: new SuperFish("ウミガメ", "sea", [], {
+        fish01: new SuperFish("ウミガメ", "sea", [
+            { type: "habitatDefense", baseValue: -0.1, levelBonus: 0.01 },
+        ], {
             requiredLevel: 1,
             requiredPlayCount: 1,
-            evolvedBuffs: [],
+            evolvedBuffs: [
+                { type: "habitatHp", baseValue: 0.6, levelBonus: 0.05 },
+            ],
         }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.8 }),
-        fish02: new Fish("リーフィーシードラゴン", "SR", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.7 }),
-        fish03: new Fish("デンキウナギ", "SR", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.8 }),
-        fish04: new Fish("アカクラゲ", "SR", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
-        fish05: new Fish("オオナマズ", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish06: new Fish("ニシキゴイ", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
-        fish07: new Fish("クジラ", "R", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 5 }),
-        fish08: new Fish("ブラックゴースト", "R", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.9 }),
-        fish09: new Fish("マンボウ", "R", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.3 }),
-        fish10: new Fish("ハマグリ", "R", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.3 }),
-        fish11: new Fish("シュモクザメ", "R", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.8 }),
-        fish12: new Fish("イワナ", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
-        fish13: new Fish("スクミリンゴガイ", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.3 }),
-        fish14: new Fish("モンハナシャコ", "C", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.4 }),
-        fish15: new Fish("サケ", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
-        fish16: new Fish("松前マグロ", "C", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.5 }),
-        fish17: new Fish("ウーパールーパー", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.7 }),
-        fish18: new Fish("チンアナゴ", "C", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.8 }),
-        fish19: new Fish("ミノカサゴ", "C", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.8 }),
-        fish20: new Fish("テッポウオ", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.6 }),
-        fish21: new Fish("デメキン", "C", "river", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
-        fish22: new Fish("タツノオトシゴ", "C", "sea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 0.4 }),
-        fish23: new Fish("タチウオ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
+        fish02: new Fish("リーフィーシードラゴン", "SR", "sea", [
+            { type: "packChance", baseValue: 0.07, levelBonus: 0.006 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.7 }),
+        fish03: new Fish("デンキウナギ", "SR", "river", [
+            { type: "missCancel", baseValue: 0.12, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.8 }),
+        fish04: new Fish("アカクラゲ", "SR", "sea", [
+            { type: "habitatRegeneration", baseValue: 0.012, levelBonus: 0.001 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
+        fish05: new Fish("オオナマズ", "R", "river", [
+            { type: "habitatHp", baseValue: 0.2, levelBonus: 0.02 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish06: new Fish("ニシキゴイ", "R", "river", [
+            { type: "coinAmount", baseValue: 0.2, levelBonus: 0.02 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
+        fish07: new Fish("クジラ", "R", "sea", [
+            { type: "habitatDefense", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 5 }),
+        fish08: new Fish("ブラックゴースト", "R", "river", [
+            { type: "missCancel", baseValue: 0.06, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.9 }),
+        fish09: new Fish("マンボウ", "R", "sea", [
+            { type: "habitatRegeneration", baseValue: 0.006, levelBonus: 0.0005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.3 }),
+        fish10: new Fish("ハマグリ", "R", "sea", [
+            { type: "habitatDefense", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.3 }),
+        fish11: new Fish("シュモクザメ", "R", "sea", [
+            { type: "packChance", baseValue: 0.04, levelBonus: 0.004 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.8 }),
+        fish12: new Fish("イワナ", "C", "river", [
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish13: new Fish("スクミリンゴガイ", "C", "river", [
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.3 }),
+        fish14: new Fish("モンハナシャコ", "C", "sea", [
+            { type: "missCancel", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.4 }),
+        fish15: new Fish("サケ", "C", "river", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
+        fish16: new Fish("松前マグロ", "C", "sea", [
+            { type: "rarePackChance", baseValue: 0.01, levelBonus: 0.001 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.5 }),
+        fish17: new Fish("ウーパールーパー", "C", "river", [
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.7 }),
+        fish18: new Fish("チンアナゴ", "C", "sea", [
+            { type: "missCancel", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.8 }),
+        fish19: new Fish("ミノカサゴ", "C", "sea", [
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.8 }),
+        fish20: new Fish("テッポウオ", "C", "river", [
+            { type: "missCancel", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.6 }),
+        fish21: new Fish("デメキン", "C", "river", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
+        fish22: new Fish("タツノオトシゴ", "C", "sea", [
+            { type: "packChance", baseValue: 0.02, levelBonus: 0.002 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 0.4 }),
+        fish23: new Fish("タチウオ", "C", "deepSea", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
     },
     pack04:{
     },

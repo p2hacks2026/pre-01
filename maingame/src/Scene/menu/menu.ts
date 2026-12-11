@@ -4,7 +4,7 @@ import {
     getFishBuffValue,
     SICKNESS_BUFF_PENALTY,
 } from "../../Aquarium/fishEffects.ts";
-import { renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { formatFishBuffValue, renderFishCardHtml } from "../../cards/cardAssets.ts";
 import { attachCardTilt } from "../../cards/cardTilt.ts";
 import { cards } from "../../cards/cards.ts";
 import { getCoins } from "../../coin/coin.ts";
@@ -47,10 +47,6 @@ const HP_RING_CIRCUMFERENCE = 2 * Math.PI * 23;
 const HP_REFRESH_INTERVAL_MS = 250;
 
 const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
-const buffValueFormat = new Intl.NumberFormat("ja-JP", {
-    maximumFractionDigits: 4,
-    signDisplay: "exceptZero",
-});
 
 const BUFF_TYPES: readonly BuffType[] = [
     "coinAmount",
@@ -365,7 +361,7 @@ export const menuScene: Scene = {
                 info.className = "menu-fish-detail-info";
 
                 const dl = document.createElement("dl");
-                dl.className = "menu-detail-dl";
+                dl.className = "menu-detail-dl fish-effect-lines";
 
                 const addRow = (label: string, value: string, warning = false): void => {
                     const row = document.createElement("div");
@@ -383,11 +379,11 @@ export const menuScene: Scene = {
                 addRow("生息環境", HABITAT_LABELS[fish.habitat]);
                 addRow("飼育状態", aquariumView.getAllStockedFish().includes(fish) ? "飼育中" : "未配置");
                 const effectiveEffects = fish.currentBuff
-                    .map((buff) => `${BUFF_LABELS[buff.type]} ${buffValueFormat.format(getFishBuffValue(fish, buff))}`)
-                    .join(" / ");
+                    .map((buff) => `${BUFF_LABELS[buff.type]} ${formatFishBuffValue(getFishBuffValue(fish, buff))}`)
+                    .join("\n");
                 addRow("HP", `${fish.hp} / ${fish.maxHp}`, fish.hp <= fish.maxHp * LOW_VITAL_RATIO);
                 addRow("満腹度", `${fish.hunger} / ${fish.maxHunger}`, fish.hunger <= fish.maxHunger * LOW_VITAL_RATIO);
-                addRow("体調", fish.isSick ? `病気（全バフ -${SICKNESS_BUFF_PENALTY}）` : "元気", fish.isSick);
+                addRow("体調", fish.isSick ? `病気（各効果の基礎値 ${formatFishBuffValue(-SICKNESS_BUFF_PENALTY)}）` : "元気", fish.isSick);
                 addRow("現在効果", effectiveEffects || "なし", fish.isSick);
 
                 if (fish instanceof SuperFish) {
@@ -423,7 +419,7 @@ export const menuScene: Scene = {
                 if (Math.abs(value) <= 1e-9) continue;
                 const pill = document.createElement("span");
                 pill.className = value < 0 ? "menu-buff-pill menu-buff-pill--negative" : "menu-buff-pill";
-                pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${buffValueFormat.format(value)}`;
+                pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${formatFishBuffValue(value)}`;
                 buffPills.append(pill);
             }
             if (buffPills.childElementCount > 0) {
@@ -493,7 +489,7 @@ export const menuScene: Scene = {
 
                 const val = document.createElement("span");
                 val.className = "menu-buff-panel-val";
-                val.textContent = buffValueFormat.format(rawValue);
+                val.textContent = formatFishBuffValue(rawValue);
 
                 li.append(name, val);
                 items.push(li);
@@ -509,7 +505,7 @@ export const menuScene: Scene = {
             }
             buffSickNoteEl.hidden = !fishInTank.some((fish) => fish.isSick);
             if (!buffSickNoteEl.hidden) {
-                buffSickNoteEl.textContent = `※ 病気の魚によるペナルティ（-${SICKNESS_BUFF_PENALTY}）適用中`;
+                buffSickNoteEl.textContent = `※ 病気の魚は各効果の基礎値に ${formatFishBuffValue(-SICKNESS_BUFF_PENALTY)} の補正`;
             }
         };
 
