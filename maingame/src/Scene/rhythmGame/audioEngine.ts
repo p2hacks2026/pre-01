@@ -16,6 +16,87 @@ const AUDIO_TRACK_URLS: Record<SongAudioTrack, string> = {
     geometricTides: geometricTidesSongUrl,
 };
 
+// Shared AudioContext & decoded buffer cache across RhythmSelect and RhythmGame.
+// Reusing a single context prevents iPadOS/iOS Safari from hitting its AudioContext limit
+// and makes songs that were previewed in Song Select start instantaneously!
+let sharedAudioCtx: AudioContext | null = null;
+let sharedNoiseBuffer: AudioBuffer | null = null;
+const sharedDecodedBuffers = new Map<SongAudioTrack, AudioBuffer>();
+const sharedLoadPromises = new Map<SongAudioTrack, Promise<AudioBuffer | null>>();
+
+function getOrCreateSharedAudioContext(): AudioContext {
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+        const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        sharedAudioCtx = new AudioCtx();
+        const len = Math.floor(sharedAudioCtx.sampleRate * 0.5);
+        sharedNoiseBuffer = sharedAudioCtx.createBuffer(1, len, sharedAudioCtx.sampleRate);
+        const data = sharedNoiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+    }
+    return sharedAudioCtx;
+}
+
+async function fetchArrayBufferWithTimeout(
+    url: string,
+    timeoutMs: number,
+    bypassCache = false
+): Promise<ArrayBuffer> {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = window.setTimeout(() => controller?.abort(), timeoutMs);
+    try {
+        const res = await fetch(url, {
+            ...(controller ? { signal: controller.signal } : {}),
+            cache: bypassCache ? "reload" : "default",
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status} while fetching ${url}`);
+        }
+        return await res.arrayBuffer();
+    } finally {
+        window.clearTimeout(timer);
+    }
+}
+
+function decodeAudioDataWithTimeout(ctx: AudioContext, buf: ArrayBuffer, timeoutMs: number): Promise<AudioBuffer> {
+    return new Promise<AudioBuffer>((resolve, reject) => {
+        let settled = false;
+        const timer = window.setTimeout(() => {
+            if (!settled) {
+                settled = true;
+                reject(new Error("decodeAudioData timed out"));
+            }
+        }, timeoutMs);
+
+        const done = (decoded: AudioBuffer) => {
+            if (!settled) {
+                settled = true;
+                window.clearTimeout(timer);
+                resolve(decoded);
+            }
+        };
+        const fail = (err: unknown) => {
+            if (!settled) {
+                settled = true;
+                window.clearTimeout(timer);
+                reject(err);
+            }
+        };
+
+        try {
+            const p = ctx.decodeAudioData(buf.slice(0), done, fail);
+            if (p && typeof p.then === "function") {
+                p.then(done, fail);
+            }
+        } catch (err) {
+            fail(err);
+        }
+    });
+}
+
 export class RhythmAudioEngine {
     private ctx: AudioContext | null = null;
     private masterGain: GainNode | null = null;
@@ -23,24 +104,23 @@ export class RhythmAudioEngine {
     private sfxGain: GainNode | null = null;
     private noiseBuffer: AudioBuffer | null = null;
 
-    private decodedSongBuffers = new Map<SongAudioTrack, AudioBuffer>();
-    private loadPromises = new Map<SongAudioTrack, Promise<AudioBuffer | null>>();
     private activeSongBuffer: AudioBuffer | null = null;
     private currentSource: AudioBufferSourceNode | null = null;
 
     private isPlaying = false;
     private isPaused = false;
     private songStartAudioTime = 0;
+    private songStartPerfMs = 0;
     private pausedSongTime = 0;
     private leadInSec = 2.0;
     private previewStopTimer: number | null = null;
 
     private ensureContext(): AudioContext {
-        if (!this.ctx) {
-            const AudioCtx =
-                window.AudioContext ||
-                (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-            this.ctx = new AudioCtx();
+        const shared = getOrCreateSharedAudioContext();
+        if (this.ctx !== shared || !this.masterGain) {
+            this.ctx = shared;
+            this.noiseBuffer = sharedNoiseBuffer;
+
             this.masterGain = this.ctx.createGain();
             this.masterGain.gain.value = getMasterVolume();
             this.masterGain.connect(this.ctx.destination);
@@ -52,17 +132,9 @@ export class RhythmAudioEngine {
             this.sfxGain = this.ctx.createGain();
             this.sfxGain.gain.value = 0.85;
             this.sfxGain.connect(this.masterGain);
-
-            // White noise buffer for water splash / hit effects
-            const len = Math.floor(this.ctx.sampleRate * 0.5);
-            this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-            const data = this.noiseBuffer.getChannelData(0);
-            for (let i = 0; i < len; i++) {
-                data[i] = Math.random() * 2 - 1;
-            }
         }
         if (this.ctx.state === "suspended") {
-            void this.ctx.resume();
+            void this.ctx.resume().catch(() => {});
         }
         if (this.masterGain) {
             this.masterGain.gain.setValueAtTime(getMasterVolume(), this.ctx.currentTime);
@@ -70,28 +142,38 @@ export class RhythmAudioEngine {
         return this.ctx;
     }
 
+    public unlock(): void {
+        const ctx = this.ensureContext();
+        if (ctx.state === "suspended") {
+            void ctx.resume().catch(() => {});
+        }
+    }
+
     public async preloadSong(track: SongAudioTrack): Promise<AudioBuffer | null> {
         const ctx = this.ensureContext();
-        const cached = this.decodedSongBuffers.get(track);
+        const cached = sharedDecodedBuffers.get(track);
         if (cached) {
             return cached;
         }
-        let promise = this.loadPromises.get(track);
+        let promise = sharedLoadPromises.get(track);
         if (!promise) {
             const url = AUDIO_TRACK_URLS[track];
-            promise = fetch(url)
-                .then((res) => res.arrayBuffer())
-                .then((buf) => ctx.decodeAudioData(buf))
-                .then((decoded) => {
-                    this.decodedSongBuffers.set(track, decoded);
-                    return decoded;
-                })
-                .catch((err) => {
-                    console.warn(`Failed to decode audio track (${track}):`, err);
-                    this.loadPromises.delete(track);
-                    return null;
-                });
-            this.loadPromises.set(track, promise);
+            promise = (async () => {
+                // Retry once (bypassing browser cache) on transient network / Safari decode hiccup
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        const rawBuf = await fetchArrayBufferWithTimeout(url, 12000, attempt > 0);
+                        const decoded = await decodeAudioDataWithTimeout(ctx, rawBuf, 10000);
+                        sharedDecodedBuffers.set(track, decoded);
+                        return decoded;
+                    } catch (err) {
+                        console.warn(`Audio load attempt ${attempt + 1} failed (${track}):`, err);
+                    }
+                }
+                sharedLoadPromises.delete(track);
+                return null;
+            })();
+            sharedLoadPromises.set(track, promise);
         }
         return promise;
     }
@@ -110,10 +192,18 @@ export class RhythmAudioEngine {
         this.activeSongBuffer = buffer;
         const duration = buffer ? buffer.duration : song.durationSec;
 
+        if (ctx.state === "suspended") {
+            await Promise.race([
+                ctx.resume().catch(() => {}),
+                new Promise<void>((r) => window.setTimeout(r, 400)),
+            ]);
+        }
+
         this.leadInSec = leadInSec;
         this.isPlaying = true;
         this.isPaused = false;
         this.songStartAudioTime = ctx.currentTime + leadInSec;
+        this.songStartPerfMs = performance.now() + leadInSec * 1000;
         this.pausedSongTime = -leadInSec;
 
         if (buffer && this.musicGain) {
@@ -130,6 +220,9 @@ export class RhythmAudioEngine {
     public getSongTime(): number {
         if (!this.isPlaying) return this.pausedSongTime;
         if (this.isPaused || !this.ctx) return this.pausedSongTime;
+        if (this.ctx.state !== "running") {
+            return (performance.now() - this.songStartPerfMs) / 1000;
+        }
         return this.ctx.currentTime - this.songStartAudioTime;
     }
 
@@ -143,10 +236,11 @@ export class RhythmAudioEngine {
     public resume(): void {
         if (!this.isPlaying || !this.isPaused || !this.ctx) return;
         if (this.ctx.state === "suspended") {
-            void this.ctx.resume();
+            void this.ctx.resume().catch(() => {});
         }
         const now = this.ctx.currentTime;
         this.songStartAudioTime = now - this.pausedSongTime;
+        this.songStartPerfMs = performance.now() - this.pausedSongTime * 1000;
         this.isPaused = false;
 
         if (this.activeSongBuffer && this.musicGain) {
@@ -190,17 +284,20 @@ export class RhythmAudioEngine {
 
     public dispose(): void {
         this.stop();
-        if (this.ctx) {
-            void this.ctx.close();
-            this.ctx = null;
-            this.masterGain = null;
-            this.musicGain = null;
-            this.sfxGain = null;
-            this.noiseBuffer = null;
-            this.decodedSongBuffers.clear();
-            this.loadPromises.clear();
-            this.activeSongBuffer = null;
+        // Disconnect per-instance gain nodes without closing the shared AudioContext
+        try {
+            this.musicGain?.disconnect();
+            this.sfxGain?.disconnect();
+            this.masterGain?.disconnect();
+        } catch {
+            // Ignore
         }
+        this.ctx = null;
+        this.masterGain = null;
+        this.musicGain = null;
+        this.sfxGain = null;
+        this.noiseBuffer = null;
+        this.activeSongBuffer = null;
     }
 
     public getLeadInSec(): number {

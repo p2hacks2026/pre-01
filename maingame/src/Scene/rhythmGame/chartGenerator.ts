@@ -1738,7 +1738,7 @@ function generateSeijakuChart(
                 side,
                 disguiseLane,
                 spawnTime,
-                maxHp: difficulty === "easy" ? 8 : difficulty === "normal" ? 11 : 14,
+                maxHp: difficulty === "easy" ? 5 : difficulty === "normal" ? 6 : difficulty === "hard" ? 7 : 12,
                 advanceSpeed: difficulty === "easy" ? 0.34 : difficulty === "normal" ? 0.43 : 0.52,
                 knockback: difficulty === "easy" ? 0.042 : difficulty === "normal" ? 0.036 : 0.030,
                 tankDamage: difficulty === "easy" ? 24 : difficulty === "normal" ? 30 : 38,
@@ -1991,7 +1991,7 @@ function generatePackCChart(
                 side,
                 disguiseLane,
                 spawnTime,
-                maxHp: difficulty === "easy" ? 8 : difficulty === "normal" ? 11 : 14,
+                maxHp: difficulty === "easy" ? 5 : difficulty === "normal" ? 6 : difficulty === "hard" ? 7 : 12,
                 advanceSpeed: difficulty === "easy" ? 0.35 : difficulty === "normal" ? 0.44 : 0.53,
                 knockback: difficulty === "easy" ? 0.042 : difficulty === "normal" ? 0.036 : 0.030,
                 tankDamage: difficulty === "easy" ? 24 : difficulty === "normal" ? 30 : 38,
@@ -2218,7 +2218,7 @@ function generateGeometricTidesChart(
                 side,
                 disguiseLane,
                 spawnTime,
-                maxHp: difficulty === "easy" ? 8 : difficulty === "normal" ? 11 : 14,
+                maxHp: difficulty === "easy" ? 5 : difficulty === "normal" ? 6 : difficulty === "hard" ? 7 : 12,
                 advanceSpeed: difficulty === "easy" ? 0.34 : difficulty === "normal" ? 0.43 : 0.52,
                 knockback: difficulty === "easy" ? 0.042 : difficulty === "normal" ? 0.036 : 0.030,
                 tankDamage: difficulty === "easy" ? 24 : difficulty === "normal" ? 30 : 38,
@@ -2425,7 +2425,7 @@ function generateTokoyoChart(
                 side,
                 disguiseLane,
                 spawnTime,
-                maxHp: difficulty === "easy" ? 8 : difficulty === "normal" ? 11 : 14,
+                maxHp: difficulty === "easy" ? 5 : difficulty === "normal" ? 6 : difficulty === "hard" ? 7 : 12,
                 advanceSpeed: difficulty === "easy" ? 0.35 : difficulty === "normal" ? 0.44 : 0.53,
                 knockback: difficulty === "easy" ? 0.042 : difficulty === "normal" ? 0.036 : 0.030,
                 tankDamage: difficulty === "easy" ? 24 : difficulty === "normal" ? 30 : 38,
@@ -2697,7 +2697,7 @@ function generateUnmeiChart(
                 side,
                 disguiseLane,
                 spawnTime,
-                maxHp: difficulty === "easy" ? 8 : difficulty === "normal" ? 11 : 14,
+                maxHp: difficulty === "easy" ? 5 : difficulty === "normal" ? 6 : difficulty === "hard" ? 7 : 12,
                 advanceSpeed: difficulty === "easy" ? 0.34 : difficulty === "normal" ? 0.43 : 0.52,
                 knockback: difficulty === "easy" ? 0.042 : difficulty === "normal" ? 0.036 : 0.030,
                 tankDamage: difficulty === "easy" ? 24 : difficulty === "normal" ? 30 : 38,
@@ -2931,8 +2931,9 @@ function generateDefaultMainChart(
         const disguiseLane: 0 | 1 | 2 | 3 =
             side === "left" ? (rng() < 0.5 ? 0 : 1) : (rng() < 0.5 ? 2 : 3);
         const maxHp =
-            difficulty === "easy" ? 8 :
-            difficulty === "normal" ? 11 : 14;
+            difficulty === "easy" ? 5 :
+            difficulty === "normal" ? 6 :
+            difficulty === "hard" ? 7 : 12;
         const advanceSpeed =
             difficulty === "easy" ? 0.34 :
             difficulty === "normal" ? 0.43 : 0.52;

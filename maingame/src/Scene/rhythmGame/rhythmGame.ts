@@ -52,8 +52,8 @@ const BAD_WIN = JUDGMENT_PRESET === "arcade" ? 0.175 : 0.225;
 const MISS_CUTOFF = JUDGMENT_PRESET === "arcade" ? 0.135 : 0.155;
 const GOOD_BREAKS_COMBO = JUDGMENT_PRESET === "arcade";
 const ROD_MAX_HP = 10;
-const ROD_MISS_DAMAGE = 1;
-const ROD_BAD_DAMAGE = 0.5;
+const ROD_MISS_DAMAGE = 2;
+const ROD_BAD_DAMAGE = 1;
 const ROD_REVIVE_SEC = 40; // seconds until a broken rod automatically revives
 
 const KEY_TO_LANE: Record<string, 0 | 1 | 2 | 3> = {
@@ -848,6 +848,7 @@ export const rhythmGameScene: Scene = {
             return idx;
         };
         const onPointerDown = (e: PointerEvent): void => {
+            audio.unlock();
             const lane = getLaneFromPoint(e.clientX, e.clientY, true);
             if (lane === null) return;
             e.preventDefault();
@@ -1278,7 +1279,7 @@ export const rhythmGameScene: Scene = {
         };
 
         // Load MP3, generate chart, and start!
-        void audio.startSong(song, 2.2).then((actualDuration) => {
+        const startWithDuration = (actualDuration: number): void => {
             if (isFinished) return;
             const chart = generateChart(song, difficulty, actualDuration);
             notes = chart.notes;
@@ -1286,7 +1287,17 @@ export const rhythmGameScene: Scene = {
             totalDuration = chart.totalDuration;
             isStarted = true;
             lastFrameTs = performance.now();
-        });
+        };
+
+        void audio
+            .startSong(song, 2.2)
+            .then((actualDuration) => {
+                startWithDuration(actualDuration);
+            })
+            .catch((err) => {
+                console.warn("Failed to start rhythm audio, falling back to silent chart:", err);
+                startWithDuration(song.durationSec);
+            });
 
         rafId = window.requestAnimationFrame(tick);
 

@@ -345,14 +345,21 @@ function drawTrack(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: Rende
     ctx.closePath();
     ctx.fill();
 
-    // Animated flowing perspective beat-lines streaming down the highway
-    const flowPhase = (t * 0.95) % 1;
-    for (let i = 0; i < 6; i++) {
-        const p = (i / 6 + flowPhase / 6) % 1;
+    // Beat-synced perspective grid lines streaming down at the EXACT same speed as notes (dp/dt = 1 / approachTime)
+    const beatSec = 60 / Math.max(40, state.song.bpm);
+    const approach = Math.max(0.2, state.approachTime);
+    const firstBeat = Math.floor((state.songTime - approach * 0.04) / beatSec);
+    const lastBeat = Math.ceil((state.songTime + approach) / beatSec);
+    for (let k = firstBeat; k <= lastBeat; k++) {
+        const lineTime = k * beatSec;
+        const p = 1 - (lineTime - state.songTime) / approach;
+        if (p <= 0.002 || p > 1.04) continue;
         const d = projectDepth(g, p);
-        const alpha = Math.sin(p * Math.PI) * 0.24;
+        const isMeasure = ((k % 4) + 4) % 4 === 0;
+        const edgeFade = Math.min(1, p * 4) * (p > 1 ? Math.max(0, 1 - (p - 1) / 0.04) : 1);
+        const alpha = edgeFade * (isMeasure ? 0.30 : 0.15);
         ctx.strokeStyle = `rgba(186, 248, 255, ${alpha})`;
-        ctx.lineWidth = 1 + p * 1.4;
+        ctx.lineWidth = (isMeasure ? 1.4 : 0.9) + p * (isMeasure ? 1.4 : 0.8);
         ctx.beginPath();
         ctx.moveTo(d.leftX, d.y);
         ctx.lineTo(d.rightX, d.y);
