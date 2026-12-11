@@ -200,6 +200,95 @@ export const cards:Cards = {
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.5 }),
     },
     pack04:{
+        fish01: new SuperFish("サカバンバスピス", "extra", [
+            { type: "coinAmount", baseValue: -0.15, levelBonus: 0.01 },
+            { type: "packChance", baseValue: -0.03, levelBonus: 0.003 },
+            { type: "habitatDefense", baseValue: -0.1, levelBonus: 0.01 },
+        ], {
+            requiredLevel: 1,
+            requiredPlayCount: 1,
+            evolvedBuffs: [
+                { type: "rarePackChance", baseValue: 0.05, levelBonus: 0.005 },
+                { type: "habitatHp", baseValue: 0.3, levelBonus: 0.025 },
+                { type: "habitatDefense", baseValue: 0.15, levelBonus: 0.01 },
+            ],
+        }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.6 }),
+        fish02: new Fish("ジンベエザメ", "SR", "sea", [
+            { type: "coinAmount", baseValue: 0.35, levelBonus: 0.03 },
+            { type: "rarePackChance", baseValue: 0.06, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 5 }),
+        fish03: new Fish("タラバガニ", "SR", "sea", [
+            { type: "packChance", baseValue: 0.07, levelBonus: 0.006 },
+            { type: "habitatRegeneration", baseValue: 0.012, levelBonus: 0.001 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 1.6 }),
+        fish04: new Fish("鮎(アユ)", "SR", "river", [
+            { type: "habitatHp", baseValue: 0.35, levelBonus: 0.03 },
+            { type: "habitatDefense", baseValue: 0.18, levelBonus: 0.015 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.6 }),
+        fish05: new Fish("ウニ", "R", "sea", [
+            { type: "rarePackChance", baseValue: 0.015, levelBonus: 0.0015 },
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
+        fish06: new Fish("真鯛", "R", "sea", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
+        fish07: new Fish("トラフグ", "R", "sea", [
+            { type: "packChance", baseValue: 0.02, levelBonus: 0.002 },
+            { type: "habitatHp", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1 }),
+        fish08: new Fish("伊勢海老", "R", "sea", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+            { type: "rarePackChance", baseValue: 0.015, levelBonus: 0.0015 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.9 }),
+        fish09: new Fish("ブリ", "R", "sea", [
+            { type: "habitatHp", baseValue: 0.1, levelBonus: 0.01 },
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.8 }),
+        fish10: new Fish("秋刀魚", "R", "sea", [
+            { type: "packChance", baseValue: 0.02, levelBonus: 0.002 },
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.8 }),
+        fish11: new Fish("アジ", "R", "sea", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.7 }),
+        fish12: new Fish("鯉(コイ)", "C", "river", [
+            { type: "habitatHp", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
+        fish13: new Fish("ワカサギ", "C", "river", [
+            { type: "packChance", baseValue: 0.02, levelBonus: 0.002 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.4 }),
+        fish14: new Fish("赤貝", "C", "sea", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
+        fish15: new Fish("アナゴ", "C", "sea", [
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
+        fish16: new Fish("イワシ", "C", "sea", [
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.5 }),
+        fish17: new Fish("ホタテ", "C", "sea", [
+            { type: "rarePackChance", baseValue: 0.01, levelBonus: 0.001 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.4 }),
+        fish18: new Fish("石黒アワビ", "C", "sea", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.4 }),
+        fish19: new Fish("ヤマメ", "C", "sea", [
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.9 }),
+        fish20: new Fish("カツオ", "C", "sea", [
+            { type: "packChance", baseValue: 0.02, levelBonus: 0.002 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.6 }),
+        fish21: new Fish("ヒラメ", "C", "sea", [
+            { type: "habitatHp", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
+        fish22: new Fish("ドクターフィッシュ", "C", "river", [
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
+        fish23: new Fish("トビウオ", "C", "sea", [
+            { type: "rarePackChance", baseValue: 0.01, levelBonus: 0.001 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.7 }),
     },
     pack05:{
         fish01: new SuperFish("「魚」", "extra", [], {
