@@ -1,9 +1,18 @@
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
-import { CARDS_PER_PACK } from "./packCatalog.ts";
+import { CARDS_PER_PACK, PACK_EDGE_DEPTH_RATIO, PACK_EDGE_TEETH, getPackCoverUrl } from "./packCatalog.ts";
 import type { DrawnCard, PackMeta } from "./packCatalog.ts";
 
 let svgUid = 0;
+
+const packEdgePoints = Array.from({ length: PACK_EDGE_TEETH * 2 + 1 }, (_, index) => ({
+    x: index / (PACK_EDGE_TEETH * 2) * 100,
+    inset: index % 2 === 0 ? PACK_EDGE_DEPTH_RATIO * 100 : 0,
+}));
+const packCoverClipPath = `polygon(${[
+    ...packEdgePoints.map(({ x, inset }) => `${x}% ${inset}%`),
+    ...packEdgePoints.slice().reverse().map(({ x, inset }) => `${x}% ${100 - inset}%`),
+].join(", ")})`;
 
 export function escapeHtml(text: string): string {
     return text.replace(/[&<>"']/g, (ch) => {
@@ -100,10 +109,12 @@ export function buildPackCoverSvg(pack: PackMeta): string {
 }
 
 export function renderFoilPackHtml(pack: PackMeta, subText = `${CARDS_PER_PACK} CARDS`): string {
+    const coverUrl = getPackCoverUrl(pack.packId);
     return `
         <div class="pk-foil-pack" style="--pack-bg:${pack.bg}; --pack-glow:${pack.glow};">
-            <div class="pk-foil-shell">
-                <div class="pk-crimp-bar is-top"></div>
+            <div class="pk-foil-shell"${coverUrl ? ` style="clip-path: ${packCoverClipPath}"` : ""}>
+                ${coverUrl ? `<div class="pk-foil-cover" aria-hidden="true" style="background-image:url(&quot;${escapeHtml(coverUrl)}&quot;)"></div>` : ""}
+                ${coverUrl ? "" : '<div class="pk-crimp-bar is-top"></div>'}
                 <div class="pk-foil-gloss"></div>
                 <div class="pk-foil-art-layer">
                     ${buildPackCoverSvg(pack)}
@@ -113,7 +124,7 @@ export function renderFoilPackHtml(pack: PackMeta, subText = `${CARDS_PER_PACK} 
                         <div class="pk-pack-title-sub">${escapeHtml(subText)}</div>
                     </div>
                 </div>
-                <div class="pk-crimp-bar is-bottom"></div>
+                ${coverUrl ? "" : '<div class="pk-crimp-bar is-bottom"></div>'}
             </div>
         </div>
     `;

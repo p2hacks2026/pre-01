@@ -1,8 +1,11 @@
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import {
     CARDS_PER_PACK,
+    PACK_EDGE_DEPTH_RATIO,
+    PACK_EDGE_TEETH,
     TEN_PULL_CARD_COUNT,
     TEN_PULL_PACK_COUNT,
+    getPackCoverUrl,
 } from "./packCatalog.ts";
 import type { OpenMode, PackMeta } from "./packCatalog.ts";
 
@@ -58,12 +61,6 @@ const Y_SPLIT = PACK_H * 0.5 - SEAM_V * PACK_H;
 const STACK_SPACING_Z = 0.22;
 const FOV_RAD = (34 * Math.PI) / 180;
 const BASE_CAM_DIST = 3.55;
-
-const packCoverUrls = import.meta.glob<string>("../../image/pack*/pack_cover.png", {
-    eager: true,
-    import: "default",
-    query: "?url",
-});
 
 // ================= MINIMAL 4x4 MATRIX HELPERS (COLUMN-MAJOR) =================
 function mat4Identity(): Float32Array {
@@ -246,8 +243,8 @@ function buildPackPieceData(vStart: number, vEnd: number, segU: number, segV: nu
 } {
     const vertices: number[] = [];
     const indices: number[] = [];
-    const teeth = 24;
-    const toothDepth = 0.024;
+    const teeth = PACK_EDGE_TEETH;
+    const toothDepth = PACK_H * PACK_EDGE_DEPTH_RATIO;
 
     const addSurface = (
         rows: number,
@@ -1448,7 +1445,7 @@ export function createPack3dRenderer(canvas: HTMLCanvasElement): Pack3dControlle
             uploadTexture(gl, frontTex, frontCanvas);
             uploadTexture(gl, backTex, backCanvas);
 
-            const coverUrl = packCoverUrls[`../../image/${pack.packId}/pack_cover.png`];
+            const coverUrl = getPackCoverUrl(pack.packId);
             if (coverUrl) {
                 const cover = new Image();
                 cover.onload = () => {
