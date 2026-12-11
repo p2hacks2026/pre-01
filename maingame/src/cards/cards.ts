@@ -100,7 +100,7 @@ export const cards:Cards = {
         fish13: new Fish("イカ", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
         fish14: new Fish("タコ", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
         fish15: new Fish("焼きイカ", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
-        fish16: new Fish("OE ligature", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish16: new Fish("OE ligature", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 2 }),
         fish17: new Fish("【・  】", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
         fish18: new Fish("ひしひし", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
         fish19: new Fish("かどかど", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
