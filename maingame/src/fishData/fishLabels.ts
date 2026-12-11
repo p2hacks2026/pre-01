@@ -5,7 +5,7 @@ export const HABITAT_LABELS: Record<HabitatType, string> = {
     river: "川",
     sea: "通常海",
     deepSea: "深海",
-    land: "陸上",
+    extra: "特殊",
 };
 
 export const BUFF_LABELS: Record<BuffType, string> = {

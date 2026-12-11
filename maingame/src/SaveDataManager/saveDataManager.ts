@@ -1,4 +1,4 @@
-import { AquariumManager, INITIAL_AQUARIUM_ID, MAX_WATER_QUALITY } from "../Aquarium/AquariumManager.ts";
+import { AquariumManager, INITIAL_AQUARIUM_ID, LEGACY_AQUARIUM_ID, MAX_WATER_QUALITY } from "../Aquarium/AquariumManager.ts";
 import type { AquariumPlacementResult } from "../Aquarium/AquariumManager.ts";
 import { addCoins, consumeCoins, getCoins, setCoins } from "../coin/coin.ts";
 import { cards } from "../cards/cards.ts";
@@ -59,6 +59,7 @@ export function initSaveData(): void {
     aquariumManager.restoreSaveData(saved.aquariums ?? []);
     initialized = true;
     advanceAquariumVitals(Date.now());
+    if (saved.aquariums?.some(({ id }) => id === LEGACY_AQUARIUM_ID)) saveRewards();
 }
 
 export function resetSaveData(): void {
@@ -121,7 +122,7 @@ function advanceAquariumVitals(now: number): void {
     if (careUpdated) aquariumFishEvents.dispatchEvent(new Event("care-updated"));
 }
 
-export function addFishToAquarium(id: FishId, aquariumId = INITIAL_AQUARIUM_ID): AquariumPlacementResult {
+export function addFishToAquarium(id: FishId, aquariumId?: string): AquariumPlacementResult {
     initSaveData();
     const now = Date.now();
     advanceAquariumVitals(now);
@@ -167,7 +168,7 @@ export function spendCoins(amount: number): boolean {
     return true;
 }
 
-export function setAquariumWaterQuality(quality: number, aquariumId = INITIAL_AQUARIUM_ID): number | undefined {
+export function setAquariumWaterQuality(quality: number, aquariumId: string = INITIAL_AQUARIUM_ID): number | undefined {
     if (!Number.isFinite(quality) || quality < 0 || quality > MAX_WATER_QUALITY) {
         throw new RangeError(`水質は 0〜${MAX_WATER_QUALITY} の数値で指定してください。`);
     }
@@ -190,7 +191,7 @@ export function getFishCareBlockReason(tool: FishCareTool, fish: Fish):
     }
 }
 
-export function useAquariumTool(tool: AquariumTool, target?: FishId, aquariumId = INITIAL_AQUARIUM_ID): AquariumToolResult {
+export function useAquariumTool(tool: AquariumTool, target?: FishId, aquariumId: string = INITIAL_AQUARIUM_ID): AquariumToolResult {
     initSaveData();
     advanceAquariumVitals(Date.now());
 

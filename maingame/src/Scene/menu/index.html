@@ -1,6 +1,6 @@
-<section class="menu-scene" aria-label="メインメニュー">
-    <!-- Live Underwater Atmosphere Canvas (matches AQUA NOTE title aesthetic) -->
-    <canvas class="menu-ambient-canvas" data-menu-ambient-canvas aria-hidden="true"></canvas>
+<section class="menu-scene aquarium-backdrop" aria-label="メインメニュー">
+    <canvas class="menu-ambient-canvas aquarium-backdrop__canvas" data-menu-ambient-canvas aria-hidden="true"></canvas>
+    <div class="menu-vignette aquarium-backdrop__vignette" aria-hidden="true"></div>
 
     <!-- Live Aquarium Fish Canvas (water zone: below surface, above bottom bar) -->
     <canvas
@@ -9,9 +9,6 @@
         aria-label="飼育中の魚が泳ぐアクアリウム水槽"
         role="img"
     ></canvas>
-
-    <!-- Soft Atmospheric Readability Vignette (matches title-vignette) -->
-    <div class="menu-vignette" aria-hidden="true"></div>
 
     <!-- Minimalist Overlay UI -->
     <div class="menu-ui">
@@ -66,12 +63,13 @@
 
             <div class="menu-top-controls">
                 <div class="menu-status-row">
-                    <div class="menu-pill" title="飼育中の魚">
+                    <div class="menu-pill">
                         <span class="menu-pill-dot menu-pill-dot--sky" aria-hidden="true"></span>
-                        <span>水槽 <strong data-menu-top-tank>0 / 5</strong></span>
+                        <select class="menu-tank-select" data-menu-tank-select aria-label="水槽を切り替える"></select>
+                        <strong class="menu-num" data-menu-top-tank aria-label="表示中の水槽の飼育数"></strong>
                     </div>
 
-                    <div class="menu-pill" data-menu-water-pill title="水槽の水質">
+                    <div class="menu-pill" data-menu-water-pill>
                         <span class="menu-pill-dot menu-pill-dot--water" aria-hidden="true"></span>
                         <span>水質 <strong class="menu-num" data-menu-water-quality>100</strong></span>
                     </div>
@@ -106,7 +104,6 @@
             </div>
         </header>
 
-        <!-- Center Empty Tank Hint (only visible when 0 fish in aquarium) -->
         <div class="menu-empty-hint" data-menu-empty-tank hidden>
             <p class="menu-empty-hint-text">水槽にまだ魚がいません</p>
             <button type="button" class="menu-empty-hint-btn" data-menu-empty-action>
