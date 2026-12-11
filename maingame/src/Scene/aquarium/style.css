@@ -282,6 +282,49 @@
     text-align: start;
 }
 
+.aquarium .aquarium__menu-buttons :is(.aquarium__tank-button, [data-aquarium-tank-menu], [data-aquarium-tool="medicine"]) {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 0.2em;
+}
+
+.aquarium .aquarium__menu-buttons button:has(.aquarium__menu-warning:not([hidden])) {
+    border-color: #f87171;
+}
+
+.aquarium__menu-button-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+}
+
+.aquarium__menu-warning:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    color: #f87171;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.aquarium__menu-warning-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    border-radius: 50%;
+    background: #b91c1c;
+    color: #fff;
+    line-height: 1;
+}
+
+.aquarium__tank-water-quality {
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .aquarium__menu-icon {
     position: relative;
     flex: none;

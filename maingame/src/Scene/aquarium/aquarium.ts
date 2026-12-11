@@ -66,6 +66,18 @@ const toolFailureMessages = {
 const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
 const careNoticeDurationMs = 3_000;
 
+function createMenuWarning(label: string): HTMLElement {
+    const warning = document.createElement("span");
+    warning.className = "aquarium__menu-warning";
+    warning.hidden = true;
+    const icon = document.createElement("span");
+    icon.className = "aquarium__menu-warning-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = "!";
+    warning.append(icon, label);
+    return warning;
+}
+
 const levelUpMessages = {
     "not-owned": "この魚は所持していません",
     "insufficient-coins": "コインが足りません",
@@ -85,6 +97,12 @@ export const aquariumScene: Scene = {
         const fishPanel = container.querySelector<HTMLElement>("[data-aquarium-fish-panel]")!;
         const toolPanel = container.querySelector<HTMLElement>("[data-aquarium-tool-panel]")!;
         const tankPanel = container.querySelector<HTMLElement>("[data-aquarium-tank-panel]")!;
+        const tankMenu = menu.querySelector<HTMLButtonElement>("[data-aquarium-tank-menu]")!;
+        const tankMenuWarning = createMenuWarning("病気");
+        tankMenu.append(tankMenuWarning);
+        const medicineMenuWarning = createMenuWarning("使用可能");
+        menu.querySelector('[data-aquarium-tool="medicine"]')!.append(medicineMenuWarning);
+        const tankLabels = new Map<string, { quality: HTMLElement; warning: HTMLElement }>();
         const drawer = container.querySelector<HTMLElement>("[data-aquarium-drawer]")!;
         const drawerPanels = [menu, fishPanel, toolPanel, tankPanel];
         const toggleDrawer = drawer.querySelector<HTMLButtonElement>("[data-aquarium-drawer-toggle]")!;
@@ -194,9 +212,27 @@ export const aquariumScene: Scene = {
             return aquariumView.getFishAquarium(id) === displayedAquariumId;
         }
 
+        function updateTankLabels(): void {
+            let anySickFish = false;
+            for (const { id, waterQuality } of aquariumView.getAquariums()) {
+                const hasSickFish = aquariumView.getFishInAquarium(id).some((fish) => fish.isSick);
+                anySickFish ||= hasSickFish;
+                const labels = tankLabels.get(id);
+                if (!labels) continue;
+                labels.quality.textContent = `水質 ${Math.trunc(waterQuality)}%`;
+                labels.warning.hidden = !hasSickFish;
+            }
+            tankMenuWarning.hidden = !anySickFish;
+        }
+
         function updateCareDisplay(): void {
             waterQuality.textContent = formatWaterQuality();
-            toolCoins.textContent = getCoins().toLocaleString("ja-JP");
+            updateTankLabels();
+            const coins = getCoins();
+            medicineMenuWarning.hidden = coins < AQUARIUM_TOOL_PRICES.medicine ||
+                !aquariumView.getFishInAquarium(displayedAquariumId).some((fish) =>
+                    getFishCareBlockReason("medicine", fish) === undefined);
+            toolCoins.textContent = coins.toLocaleString("ja-JP");
             const fish = selectedToolFish?.fish;
             toolTargetCondition.textContent = !fish ? "" : selectedTool === "feed"
                 ? `満腹度 ${fish.hunger} / ${fish.maxHunger}`
@@ -482,6 +518,7 @@ export const aquariumScene: Scene = {
         aquariumFishEvents.addEventListener("stocking-updated", () => {
             updateControls();
             updateTank();
+            updateCareDisplay();
             const card = fishCards[configIndex];
             if (config.open && card) {
                 const aquariumId = aquariumView.getFishAquarium(card.id);
@@ -493,7 +530,15 @@ export const aquariumScene: Scene = {
         for (const { id, habitat } of aquariumView.getAquariums()) {
             const button = document.createElement("button");
             button.type = "button";
-            button.textContent = `${HABITAT_LABELS[habitat]}の水槽`;
+            button.className = "aquarium__tank-button";
+            const name = document.createElement("span");
+            name.className = "aquarium__menu-button-label";
+            const warning = createMenuWarning("病気");
+            name.append(warning, `${HABITAT_LABELS[habitat]}の水槽`);
+            const quality = document.createElement("span");
+            quality.className = "aquarium__tank-water-quality";
+            tankLabels.set(id, { quality, warning });
+            button.append(name, quality);
             button.setAttribute("aria-pressed", String(id === displayedAquariumId));
             button.addEventListener("click", () => {
                 if (!selectAquarium(id)) return;
@@ -513,7 +558,6 @@ export const aquariumScene: Scene = {
             }, { signal });
             tankButtons.append(button);
         }
-        const tankMenu = menu.querySelector<HTMLButtonElement>("[data-aquarium-tank-menu]")!;
         tankMenu.addEventListener("click", () => {
             menuTrigger = tankMenu;
             showPanel(tankPanel);
@@ -538,7 +582,8 @@ export const aquariumScene: Scene = {
                 menuTrigger = button;
                 selectedTool = tool;
                 selectedToolFish = undefined;
-                toolPanel.querySelector("[data-aquarium-tool-title]")!.textContent = button.textContent?.trim() ?? "";
+                toolPanel.querySelector("[data-aquarium-tool-title]")!.textContent =
+                    button.querySelector("[data-aquarium-tool-label]")!.textContent;
                 toolPanel.querySelector("[data-aquarium-tool-description]")!.textContent = toolDescriptions[tool];
                 toolCost.textContent = AQUARIUM_TOOL_PRICES[tool].toLocaleString("ja-JP");
                 toolInventory.hidden = tool === "filter";
