@@ -12,6 +12,18 @@ export type ResultFilter = "all" | "rare" | "high" | "new";
 export const CARDS_PER_PACK = 3;
 export const TEN_PULL_PACK_COUNT = 10;
 export const TEN_PULL_CARD_COUNT = CARDS_PER_PACK * TEN_PULL_PACK_COUNT;
+export const PACK_EDGE_TEETH = 24;
+export const PACK_EDGE_DEPTH_RATIO = 0.015;
+
+const packCoverUrls = import.meta.glob<string>("../../image/pack*/pack_cover.png", {
+    eager: true,
+    import: "default",
+    query: "?url",
+});
+
+export function getPackCoverUrl(packId: PackId): string | undefined {
+    return packCoverUrls[`../../image/${packId}/pack_cover.png`];
+}
 
 export interface PackMeta {
     packId: PackId;

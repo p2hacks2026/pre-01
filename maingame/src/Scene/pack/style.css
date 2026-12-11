@@ -278,6 +278,35 @@
         0 16px 32px rgba(10, 22, 46, 0.45);
 }
 
+.pk-foil-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: center / cover no-repeat;
+    pointer-events: none;
+}
+
+.pk-foil-cover::before,
+.pk-foil-cover::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: 9.5%;
+    background-image: linear-gradient(
+        90deg,
+        rgba(7, 19, 32, 0.12),
+        rgba(7, 19, 32, 0.35) 22%,
+        transparent 47%,
+        rgba(235, 247, 255, 0.38) 70%,
+        rgba(7, 19, 32, 0.12)
+    );
+    background-size: 2.38% 100%;
+    background-repeat: repeat-x;
+}
+
+.pk-foil-cover::before { top: 0; }
+.pk-foil-cover::after { bottom: 0; }
+
 /* Sawtooth serrated metallic foil crimp top & bottom */
 .pk-crimp-bar {
     position: relative;
@@ -579,7 +608,7 @@
     will-change: transform, opacity;
 }
 
-.pk-ring-item.is-bent .pk-foil-shell {
+.pk-ring-item.is-bent .pk-foil-pack {
     clip-path: polygon(0% 0%, 84% 0%, 100% 10%, 100% 100%, 0% 100%);
 }
 

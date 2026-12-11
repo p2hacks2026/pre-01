@@ -160,7 +160,7 @@ export const packScene: Scene = {
                 const total = getPackTotal(p.packId);
                 return `
                     <div class="pk-pack-slot ${posClass} ${total === 0 ? "is-empty" : ""}" data-idx="${idx}">
-                        <div class="pk-pack-slot-pack">${renderFoilPackHtml(p, `${CARDS_PER_PACK} CARDS`)}</div>
+                        <div class="pk-pack-slot-pack">${renderFoilPackHtml(p)}</div>
                         <div class="pk-slot-count-pill ${total > 0 ? "has-packs" : ""}">所持 ×${total}</div>
                     </div>
                 `;
