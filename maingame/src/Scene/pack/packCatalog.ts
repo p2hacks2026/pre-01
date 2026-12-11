@@ -89,8 +89,8 @@ export const PACK_DEFS: readonly PackMeta[] = [
     },
     {
         packId: "pack05",
-        packName: "海洋防衛パック",
-        habitat: "land",
+        packName: "Symbol",
+        habitat: "extra",
         bg: "linear-gradient(155deg, #f97316 0%, #b91c1c 50%, #1e293b 100%)",
         glow: "rgba(249, 115, 22, 0.5)",
         accent: "#fdba74",

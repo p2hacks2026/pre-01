@@ -45,8 +45,8 @@ export function getHabitatIcon(habitat: HabitatType): string {
             return "海";
         case "deepSea":
             return "深";
-        case "land":
-            return "陸";
+        case "extra":
+            return "？";
     }
 }
 
