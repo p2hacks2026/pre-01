@@ -8,7 +8,7 @@ import type { Drift } from "./aquariumMotion.ts";
 import { getEntryPose, getExitPose, transferDepth, transferProfiles } from "./aquariumTransfers.ts";
 import type { TransferExitType, TransferPose } from "./aquariumTransfers.ts";
 import { fishSilhouettes } from "./fishSilhouettes.ts";
-import { FishSprites, getSpriteMouthOffset, spriteRadius } from "./fishSprites.ts";
+import { FishSprites, getFishSprite, getSpriteMouthOffset, spriteRadius } from "./fishSprites.ts";
 import type { SpriteMouth } from "./fishSprites.ts";
 
 const fishColors: Record<Rarity, string> = {
@@ -825,7 +825,7 @@ export class AquariumRenderer {
             stretchX *= Math.hypot(facing, isopodFrontWidth * Math.sin(isopodYaw));
             heading = facing < 0 ? Math.PI - pitch : pitch;
         }
-        const sprite = this.sprites.getSprite(fish);
+        const sprite = getFishSprite(fish);
         const spriteScale = scale * fish.spriteScale;
         if (sprite && this.sprites.draw(this.context, sprite, x, y, spriteScale * stretchX, spriteScale * stretchY, heading, age, bellyUp)) return;
         drawFish(this.context, fish.currentRarity, fish.movementType, x, y, spriteScale, heading, bellyUp, stretchX, stretchY);
@@ -1067,7 +1067,7 @@ export class AquariumRenderer {
                         if (feeding.mouth) swimmer.animationAge = feeding.mouth.age;
                     }
                     feeding.origin ??= { x: swimmer.x, y: swimmer.y, heading: swimmer.heading, isopodYaw: swimmer.drift.isopodYaw };
-                    feedingPose = getFeedingPose(fish, type, this.sprites.getSprite(fish) !== undefined, feeding, feeding.origin,
+                    feedingPose = getFeedingPose(fish, type, getFishSprite(fish) !== undefined, feeding, feeding.origin,
                         swimWidth, swimHeight, margin, scale);
                     swimmer.x = (feedingPose.x - margin) / swimWidth;
                     swimmer.y = (feedingPose.y - margin) / swimHeight;

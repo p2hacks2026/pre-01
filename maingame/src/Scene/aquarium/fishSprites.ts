@@ -111,15 +111,15 @@ function readFramePixels(image: HTMLImageElement, frame: SpriteFrame): Uint8Clam
     return context.getImageData(0, 0, width, height).data;
 }
 
+export function getFishSprite(fish: Fish): DrawableSprite | undefined {
+    const sprites = swimSprites.get(fish);
+    if (fish instanceof SuperFish && fish.isEvolved && sprites?.evolved) return sprites.evolved;
+    return sprites?.base ?? fish.sprite;
+}
+
 export class FishSprites {
     private readonly images = new Map<string, HTMLImageElement>();
     private readonly bottomOffsets = new Map<string, number>();
-
-    getSprite(fish: Fish): DrawableSprite | undefined {
-        const sprites = swimSprites.get(fish);
-        if (fish instanceof SuperFish && fish.isEvolved && sprites?.evolved) return sprites.evolved;
-        return sprites?.base ?? fish.sprite;
-    }
 
     private getImage(src: string): HTMLImageElement {
         let image = this.images.get(src);
@@ -132,7 +132,7 @@ export class FishSprites {
     }
 
     async readMouth(fish: Fish, age: number): Promise<SpriteMouth | undefined> {
-        const sprite = this.getSprite(fish);
+        const sprite = getFishSprite(fish);
         if (!sprite) return;
         const { src, sheet, allowFlip = true, sourceFacesLeft = false } = sprite;
         const image = this.getImage(src);
@@ -162,7 +162,7 @@ export class FishSprites {
     }
 
     getBottomOffset(fish: Fish, age: number): number | undefined {
-        const sprite = this.getSprite(fish);
+        const sprite = getFishSprite(fish);
         if (!sprite) return;
         const image = this.getImage(sprite.src);
         const frame = getFrame(image, sprite.sheet, age);
