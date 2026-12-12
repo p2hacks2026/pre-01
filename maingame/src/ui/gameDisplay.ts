@@ -1,10 +1,11 @@
 import "./rotationPrompt.css";
 
-function detectPlatform(): "apple-mobile" | "android" | "desktop" {
+function detectPlatform(): "iphone" | "apple-mobile" | "android" | "desktop" {
     const { userAgent, maxTouchPoints } = navigator;
-    if (/\b(iPhone|iPad|iPod)\b/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)) {
+    if (/\b(iPad|iPod)\b/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)) {
         return "apple-mobile";
     }
+    if (/\biPhone\b/i.test(userAgent)) return "iphone";
     return /\bAndroid\b/i.test(userAgent) ? "android" : "desktop";
 }
 
@@ -89,6 +90,6 @@ export function prepareGameDisplay(): Promise<void> | undefined {
     if (platform === "apple-mobile") return;
     if (platform === "android") return prepareAndroidDisplay();
 
-    // On desktop, keep the existing fullscreen request and transition timing.
+    // Keep the fullscreen request within the start gesture.
     void requestFullscreen();
 }
