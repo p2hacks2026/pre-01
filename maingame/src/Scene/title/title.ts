@@ -1,5 +1,6 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
 import { getMasterVolume, isSoundMuted, setSoundMuted } from "../../settings/audioSettings.ts";
+import { prepareGameDisplay, setTitleScreenActive } from "../../ui/gameDisplay.ts";
 import {
     TitleBgmPlayer,
     getSharedAudioContext,
@@ -113,6 +114,7 @@ export const titleScene: Scene = {
         cleanupScene?.();
         cleanupScene = null;
 
+        setTitleScreenActive(true);
         container.innerHTML = html;
 
         const viewport = container.querySelector<HTMLElement>("#title-viewport");
@@ -935,15 +937,9 @@ export const titleScene: Scene = {
             e.stopPropagation();
             if (started) return;
             closeSettings(false);
-            if (!document.fullscreenElement) {
-                try {
-                    void document.documentElement.requestFullscreen?.().catch(() => {});
-                } catch {
-                    // Fullscreen is optional on this device.
-                }
-            }
             // Unlock AudioContext synchronously inside the user gesture before scheduled arpeggio
             getAudio();
+            const displayReady = prepareGameDisplay();
             ripples.push({
                 nx: 0.5,
                 ny: 0.82,
@@ -965,8 +961,9 @@ export const titleScene: Scene = {
             scheduleTimer(() => {
                 startedOverlay?.classList.add("is-visible");
             }, 250);
-            scheduleTimer(() => {
-                changeScene("menuScene");
+            scheduleTimer(async () => {
+                await displayReady;
+                if (!signal.aborted) changeScene("menuScene");
             }, 900);
         };
         btnStart?.addEventListener("click", onStartClick, { signal });
@@ -987,6 +984,7 @@ export const titleScene: Scene = {
     exit(): void {
         cleanupScene?.();
         cleanupScene = null;
+        setTitleScreenActive(false);
     },
 };
 
