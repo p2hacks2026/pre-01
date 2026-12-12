@@ -275,7 +275,8 @@ export function analyzeSongAudioBuffer(
 
     for (let g = 0; g <= totalGridSteps; g++) {
         const t = bestPhase + g * stepSec;
-        if (t < 0.25 || t > durationSec - 0.9) continue;
+        // Leave clean breathing room after the opening countdown and before the GAME CLEAR finish
+        if (t < 1.8 || t > durationSec - 2.4) continue;
 
         const fi = Math.round(t / hopSec);
         if (fi < 2 || fi >= numFrames - 2) continue;

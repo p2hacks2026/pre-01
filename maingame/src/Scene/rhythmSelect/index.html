@@ -134,12 +134,28 @@
                     <div class="rs-info-label">ハイスコア</div>
                     <div class="rs-info-value" id="rsBestScore">---</div>
                 </div>
-                <div class="rs-info-box">
-                    <div class="rs-info-label">ノーツ速度</div>
-                    <div class="rs-speed-control">
-                        <button type="button" id="rsSpeedDown" class="rs-step-btn">−</button>
-                        <span id="rsSpeedVal" class="rs-speed-val">1.5x</span>
-                        <button type="button" id="rsSpeedUp" class="rs-step-btn">＋</button>
+                <div class="rs-info-box rs-info-box--speed">
+                    <div class="rs-speed-left">
+                        <div class="rs-info-label">ノーツ速度</div>
+                        <div class="rs-speed-control">
+                            <button type="button" id="rsSpeedDown" class="rs-step-btn">−</button>
+                            <button type="button" id="rsSpeedVal" class="rs-speed-val" title="タップして直接入力 (1.0〜4.5)">1.5x</button>
+                            <input
+                                type="text"
+                                id="rsSpeedInput"
+                                class="rs-speed-input is-hidden"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                aria-label="ノーツ速度を入力 (1.0〜4.5)"
+                            />
+                            <button type="button" id="rsSpeedUp" class="rs-step-btn">＋</button>
+                        </div>
+                    </div>
+                    <div id="rsSpeedPreview" class="rs-speed-preview" title="実際のノーツ落下速度プレビュー" aria-hidden="true">
+                        <div class="rs-speed-preview-lane">
+                            <span class="rs-speed-preview-note"></span>
+                            <span class="rs-speed-preview-judge"></span>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -1014,11 +1014,114 @@
     color: var(--aq-gold);
 }
 
+.rs-info-box--speed {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 0.65em;
+}
+
+.rs-speed-left {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.18em;
+}
+
 .rs-speed-control {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5em;
+}
+
+.rs-speed-preview {
+    --speed-dur: 1.333s;
+    position: relative;
+    width: clamp(46px, 5.2vw, 68px);
+    min-height: 44px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgba(6, 22, 40, 0.85) 0%, rgba(10, 44, 72, 0.92) 100%);
+    border: 1px solid rgba(124, 243, 255, 0.4);
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: inset 0 0 10px rgba(14, 165, 233, 0.22);
+}
+
+.rs-speed-preview-lane {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.rs-speed-preview-lane::before {
+    content: "";
+    position: absolute;
+    inset: 0 22%;
+    border-left: 1px solid rgba(186, 248, 255, 0.2);
+    border-right: 1px solid rgba(186, 248, 255, 0.2);
+    pointer-events: none;
+}
+
+.rs-speed-preview-judge {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: 16%;
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #7cf3ff, #fef08a);
+    box-shadow: 0 0 8px rgba(124, 243, 255, 0.9);
+    animation: rsSpeedJudgePulse var(--speed-dur) linear infinite;
+}
+
+.rs-speed-preview-note {
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    top: 0;
+    height: 7px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, rgba(224, 249, 255, 0.92), rgba(56, 189, 248, 0.78));
+    border: 1px solid rgba(240, 249, 255, 0.95);
+    box-shadow: 0 0 8px rgba(124, 243, 255, 0.85);
+    transform-origin: center top;
+    animation: rsSpeedNoteFall var(--speed-dur) cubic-bezier(0.55, 0.06, 0.85, 0.45) infinite;
+    will-change: transform, opacity;
+}
+
+@keyframes rsSpeedNoteFall {
+    0% {
+        top: 2%;
+        transform: scaleX(0.32) scaleY(0.45);
+        opacity: 0.2;
+    }
+    15% {
+        opacity: 1;
+    }
+    92% {
+        top: 76%;
+        transform: scaleX(1) scaleY(1);
+        opacity: 1;
+    }
+    100% {
+        top: 84%;
+        transform: scaleX(1.06) scaleY(1.05);
+        opacity: 0;
+    }
+}
+
+@keyframes rsSpeedJudgePulse {
+    0%, 84%, 100% {
+        opacity: 0.75;
+        box-shadow: 0 0 6px rgba(124, 243, 255, 0.75);
+    }
+    93% {
+        opacity: 1;
+        box-shadow: 0 0 14px rgba(254, 240, 138, 1);
+    }
 }
 
 .rs-step-btn {
@@ -1042,6 +1145,41 @@
     font-size: clamp(13px, 1.4vw, 16.5px);
     font-weight: 800;
     color: var(--aq-mint);
+    background: transparent;
+    border: none;
+    border-bottom: 1.5px dashed rgba(158, 242, 223, 0.55);
+    padding: 0.05em 0.25em;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.rs-speed-val:hover {
+    background: rgba(158, 242, 223, 0.14);
+    border-bottom-color: var(--aq-gold);
+    color: #ffffff;
+}
+
+.rs-speed-val.is-hidden,
+.rs-speed-input.is-hidden {
+    display: none;
+}
+
+.rs-speed-input {
+    width: 3.6em;
+    padding: 0.12em 0.28em;
+    border-radius: 6px;
+    border: 1.5px solid var(--aq-gold);
+    background: rgba(8, 24, 40, 0.96);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: clamp(13px, 1.4vw, 16.5px);
+    font-weight: 800;
+    text-align: center;
+    outline: none;
+    box-shadow: 0 0 8px rgba(244, 211, 126, 0.4);
+    user-select: text;
+    -webkit-user-select: text;
 }
 
 /* Aquarium Stamina HP Box */

@@ -2673,11 +2673,11 @@ function generateUnmeiChart(
     difficulty: Difficulty,
     actualDurationSec: number
 ): GeneratedChart {
-    // 運命を塗り替えて (Pack B): 183 BPM high-energy J-Rock / Metalcore (0.3279s / beat, 1.3115s / bar)
-    const duration = Math.max(55, Math.min(actualDurationSec - 1.5, 89.2));
-    const rng = createRng(`${song.id}:${difficulty}:unmei_v1`);
-    const beatDur = 60 / 183; // ~0.3279s
-    const eighthDur = beatDur / 2; // ~0.1639s
+    // 偽りの世界を壊せ (Pack B): 180 BPM high-energy Metalcore / J-Rock (0.3333s / beat, 1.3333s / bar)
+    const duration = Math.max(55, Math.min(actualDurationSec - 1.5, 90.5));
+    const rng = createRng(`${song.id}:${difficulty}:itsuwari_v1`);
+    const beatDur = 60 / 180; // ~0.3333s
+    const eighthDur = beatDur / 2; // ~0.1667s
 
     // Enemy raids: Pack B ("低" threat), Expert strictly matches Hard's raid count & stats!
     const raidSchedule: number[] =
@@ -2870,6 +2870,42 @@ function generateUnmeiChart(
     };
 }
 
+const START_SAFE_MARGIN_SEC = 1.8;
+const END_SAFE_MARGIN_SEC = 2.2;
+
+function trimChartMargins(
+    notes: ChartNote[],
+    rawTotalDuration: number,
+    actualDurationSec: number
+): { notes: ChartNote[]; totalDuration: number } {
+    const baseTotal = Math.max(rawTotalDuration, actualDurationSec);
+    const maxNoteEnd = Math.max(START_SAFE_MARGIN_SEC + 5, baseTotal - END_SAFE_MARGIN_SEC);
+
+    const trimmed: ChartNote[] = [];
+    let lastNoteEnd = START_SAFE_MARGIN_SEC;
+
+    for (const n of notes) {
+        if (n.time < START_SAFE_MARGIN_SEC || n.time > maxNoteEnd) continue;
+        if (n.duration && n.duration > 0) {
+            const clampedDur = Math.min(n.duration, maxNoteEnd - n.time);
+            if (clampedDur >= 0.25) {
+                trimmed.push({ ...n, duration: clampedDur });
+                lastNoteEnd = Math.max(lastNoteEnd, n.time + clampedDur);
+            } else {
+                const { duration: _d, endLane: _e, curveKind: _c, curvePeakLane: _p, ...tapOnly } = n;
+                trimmed.push(tapOnly);
+                lastNoteEnd = Math.max(lastNoteEnd, n.time);
+            }
+        } else {
+            trimmed.push(n);
+            lastNoteEnd = Math.max(lastNoteEnd, n.time);
+        }
+    }
+
+    const finalTotalDuration = Math.max(rawTotalDuration, lastNoteEnd + END_SAFE_MARGIN_SEC);
+    return { notes: trimmed, totalDuration: finalTotalDuration };
+}
+
 export function generateChart(
     song: SongInfo,
     difficulty: Difficulty,
@@ -2896,17 +2932,23 @@ export function generateChart(
     if (audioAnalysis && audioAnalysis.onsets.length >= 25) {
         const syncedNotes = compileAudioSyncedNotes(song, difficulty, audioAnalysis);
         if (syncedNotes.length >= 20) {
+            const playable = enforceTwoFingerPlayable(syncedNotes);
+            const margined = trimChartMargins(playable, generated.totalDuration, actualDurationSec);
             return {
                 ...generated,
-                notes: enforceTwoFingerPlayable(syncedNotes),
+                notes: margined.notes,
+                totalDuration: margined.totalDuration,
                 beatOffsetSec: audioAnalysis.beatOffsetSec,
             };
         }
     }
 
+    const playable = enforceTwoFingerPlayable(generated.notes);
+    const margined = trimChartMargins(playable, generated.totalDuration, actualDurationSec);
     return {
         ...generated,
-        notes: enforceTwoFingerPlayable(generated.notes),
+        notes: margined.notes,
+        totalDuration: margined.totalDuration,
         beatOffsetSec: 0,
     };
 }
