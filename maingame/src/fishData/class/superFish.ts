@@ -20,6 +20,16 @@ export class SuperFish extends Fish {
         super(name, "?R", habitat, buffs, limits, appearance);
         this.evolution = evolution;
     }
+    override get level(): number {
+        return super.level;
+    }
+    override set level(value: number) {
+        super.level = value;
+        if (!this.isOwned) {
+            this.evolved = false;
+            this.playCount = 0;
+        }
+    }
     get isEvolved(): boolean {
         return this.isOwned && this.evolved;
     }

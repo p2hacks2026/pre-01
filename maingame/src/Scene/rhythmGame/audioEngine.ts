@@ -113,7 +113,7 @@ export class RhythmAudioEngine {
     private songStartPerfMs = 0;
     private pausedSongTime = 0;
     private leadInSec = 2.0;
-    private previewStopTimer: number | null = null;
+    private previewRequestId = 0;
 
     private ensureContext(): AudioContext {
         const shared = getOrCreateSharedAudioContext();
@@ -273,12 +273,9 @@ export class RhythmAudioEngine {
     }
 
     public stop(): void {
+        this.previewRequestId += 1;
         this.isPlaying = false;
         this.isPaused = false;
-        if (this.previewStopTimer !== null) {
-            window.clearTimeout(this.previewStopTimer);
-            this.previewStopTimer = null;
-        }
         this.stopCurrentSource();
     }
 
@@ -309,11 +306,16 @@ export class RhythmAudioEngine {
     }
 
     // Play a short chorus preview in Song Select
-    public async playPreview(song: SongInfo): Promise<void> {
+    public async playPreview(song: SongInfo, onFinished: () => void): Promise<void> {
         this.stop();
+        const requestId = this.previewRequestId;
         const ctx = this.ensureContext();
         const buffer = await this.preloadSong(song.audioTrack);
-        if (!buffer || !this.musicGain) return;
+        if (requestId !== this.previewRequestId) return;
+        if (!buffer || !this.musicGain) {
+            onFinished();
+            return;
+        }
 
         const startOffset = Math.min(song.previewStartSec, Math.max(0, buffer.duration - 10));
         const previewDuration = 10;
@@ -330,13 +332,15 @@ export class RhythmAudioEngine {
 
         src.connect(fadeGain);
         fadeGain.connect(this.musicGain);
+        src.onended = () => {
+            fadeGain.disconnect();
+            if (requestId !== this.previewRequestId) return;
+            this.stop();
+            onFinished();
+        };
         src.start(now, startOffset, previewDuration);
         this.currentSource = src;
         this.isPlaying = true;
-
-        this.previewStopTimer = window.setTimeout(() => {
-            this.stop();
-        }, previewDuration * 1000 + 100);
     }
 
     // ---- Gameplay SFX ----

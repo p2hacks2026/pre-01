@@ -565,17 +565,9 @@ export const menuScene: Scene = {
             });
         };
 
-        const buildEncyclopedia = (body: HTMLElement): void => {
-            const allEntries = getAllEncyclopediaEntries();
-            const discoveredCount = allEntries.filter(isEncyclopediaEntryDiscovered).length;
+        const renderEncyclopediaBuffs = (buffPills: HTMLElement): void => {
             const activeBuffs = aquariumView.computeActiveFishBuffs();
-
-            const lead = document.createElement("p");
-            lead.className = "menu-info-lead";
-            body.append(lead);
-
-            const buffPills = document.createElement("div");
-            buffPills.className = "menu-buff-summary-list";
+            buffPills.replaceChildren();
             for (const type of BUFF_TYPES) {
                 const value = activeBuffs[type];
                 if (Math.abs(value) <= 1e-9) continue;
@@ -584,9 +576,21 @@ export const menuScene: Scene = {
                 pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${formatFishBuffValue(value)}`;
                 buffPills.append(pill);
             }
-            if (buffPills.childElementCount > 0) {
-                body.append(buffPills);
-            }
+            buffPills.hidden = buffPills.childElementCount === 0;
+        };
+
+        const buildEncyclopedia = (body: HTMLElement): void => {
+            const allEntries = getAllEncyclopediaEntries();
+            const discoveredCount = allEntries.filter(isEncyclopediaEntryDiscovered).length;
+
+            const lead = document.createElement("p");
+            lead.className = "menu-info-lead";
+            body.append(lead);
+
+            const buffPills = document.createElement("div");
+            buffPills.className = "menu-buff-summary-list";
+            renderEncyclopediaBuffs(buffPills);
+            body.append(buffPills);
 
             const filtersWrap = document.createElement("div");
             filtersWrap.className = "menu-ency-filters";
@@ -857,7 +861,8 @@ export const menuScene: Scene = {
                     if (activeInfoKind === "detail" && activeDetailFish?.isOwned) {
                         openFishDetail(activeDetailFish, lastInfoTrigger, detailFromEncyclopedia, activeDetailForm);
                     } else if (activeInfoKind === "encyclopedia") {
-                        openInfoModal("図鑑", lastInfoTrigger, "encyclopedia", buildEncyclopedia);
+                        const buffPills = infoBodyEl.querySelector<HTMLElement>(".menu-buff-summary-list");
+                        if (buffPills) renderEncyclopediaBuffs(buffPills);
                     }
                 }
             },

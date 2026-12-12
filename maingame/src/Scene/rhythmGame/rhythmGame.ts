@@ -357,7 +357,7 @@ export const rhythmGameScene: Scene = {
             }
         };
 
-        const finishGame = (isTankWiped: boolean, immediate = false): void => {
+        const finishGame = (isTankWiped: boolean): void => {
             if (isFinished) return;
             isFinished = true;
             audio.stop();
@@ -443,11 +443,6 @@ export const rhythmGameScene: Scene = {
                 wipeAllAquariums();
             }
             setLastResult(result);
-
-            if (immediate) {
-                changeScene("rhythmResultScene");
-                return;
-            }
 
             // Show GAME CLEAR / ALL GREAT / ALL PERFECT or FAILED banner after a short beat, then move to Result
             finishDelayTimer = window.setTimeout(() => {
@@ -620,18 +615,21 @@ export const rhythmGameScene: Scene = {
                 let outcome: CatchOutcome | null = null;
                 if (bestDiff <= PERFECT_WIN) {
                     perfectCount++;
+                    if (isBestHold) bestNote.headJudgment = "perfect";
                     score += Math.round(300 * mult);
                     audio.playHitSfx("perfect");
                     if (rodAlive) outcome = rollCatchReward("perfect");
                     splashes.push({ lane, age: 0, duration: 0.48, color: "#fde047", label: "PERFECT!" });
                 } else if (bestDiff <= GREAT_WIN) {
                     greatCount++;
+                    if (isBestHold) bestNote.headJudgment = "great";
                     score += Math.round(200 * mult);
                     audio.playHitSfx("great");
                     if (rodAlive) outcome = rollCatchReward("great");
                     splashes.push({ lane, age: 0, duration: 0.45, color: "#7cf3ff", label: "GREAT!" });
                 } else {
                     goodCount++;
+                    if (isBestHold) bestNote.headJudgment = "good";
                     score += Math.round(100 * mult);
                     audio.playHitSfx("good");
                     if (rodAlive) outcome = rollCatchReward("good");
@@ -701,12 +699,22 @@ export const rhythmGameScene: Scene = {
             note.holding = false;
             note.holdBroken = true;
             note.missed = true;
+            if (note.headJudgment === "perfect") {
+                perfectCount = Math.max(0, perfectCount - 1);
+            } else if (note.headJudgment === "great") {
+                greatCount = Math.max(0, greatCount - 1);
+            } else if (note.headJudgment === "good") {
+                goodCount = Math.max(0, goodCount - 1);
+            }
+            note.headJudgment = undefined;
+
+            const breakLane = Math.max(0, Math.min(3, Math.round(getHoldNoteLaneAt(note, audio.getSongTime())))) as 0 | 1 | 2 | 3;
             if (missCancelChance > 0 && Math.random() < missCancelChance) {
                 missCanceledCount++;
                 goodCount++;
                 audio.playHitSfx("good");
                 splashes.push({
-                    lane: note.lane,
+                    lane: breakLane,
                     age: 0,
                     duration: 0.5,
                     color: "#38bdf8",
@@ -719,10 +727,10 @@ export const rhythmGameScene: Scene = {
             combo = 0;
             audio.playMissSfx();
 
-            const missSide: TrackSide = note.lane < 2 ? "left" : "right";
+            const missSide: TrackSide = breakLane < 2 ? "left" : "right";
             applyRodDamage(missSide, ROD_MISS_DAMAGE);
             splashes.push({
-                lane: note.lane,
+                lane: breakLane,
                 age: 0,
                 duration: 0.42,
                 color: "#f87171",
@@ -758,7 +766,8 @@ export const rhythmGameScene: Scene = {
             for (const note of notes) {
                 if (!note.holding) continue;
                 const noteSide: TrackSide = note.lane < 2 ? "left" : "right";
-                if (noteSide !== releasedSide) continue;
+                const curHoldSide: TrackSide = getHoldNoteLaneAt(note, songTime) < 2 ? "left" : "right";
+                if (noteSide !== releasedSide && curHoldSide !== releasedSide) continue;
                 if (isHoldNoteSatisfied(note, songTime)) continue;
                 const endTime = note.time + (note.duration ?? 0);
                 // If released near the tail, immediately reward completion; otherwise let tick()'s grace timer decide
@@ -920,21 +929,22 @@ export const rhythmGameScene: Scene = {
             }
         };
 
-        const pauseForRotation = (): void => {
+        const pauseForInterruption = (): void => {
             if (!isStarted || isFinished) return;
             activePointers.clear();
             lanePressed.fill(false);
             if (!isPaused) togglePause();
         };
-        const stopWatchingRotation = onRotationPromptShown(pauseForRotation);
+        const onVisibilityChange = (): void => {
+            if (document.hidden) pauseForInterruption();
+        };
+        const stopWatchingRotation = onRotationPromptShown(pauseForInterruption);
+        document.addEventListener("visibilitychange", onVisibilityChange);
 
         container.querySelector("#rgPauseBtn")?.addEventListener("click", () => togglePause());
         container.querySelector("#rgResumeBtn")?.addEventListener("click", () => togglePause());
         container.querySelector("#rgRestartBtn")?.addEventListener("click", () => {
             changeScene("rhythmGameScene");
-        });
-        container.querySelector("#GoRhythmResult")?.addEventListener("click", () => {
-            finishGame(false, true);
         });
         container.querySelector("#rgBackSelectBtn")?.addEventListener("click", () => {
             changeScene("rhythmSelectScene");
@@ -1040,12 +1050,20 @@ export const rhythmGameScene: Scene = {
                     for (const note of notes) {
                         if (note.hit || note.missed || note.suppressed) continue;
                         const noteSide: TrackSide = note.lane < 2 ? "left" : "right";
-                        if (noteSide === enemy.side && note.holding) {
-                            // Auto-complete active hold on this side so player can immediately fight the enemy
-                            completeHoldNote(note);
+                        const curHoldSide: TrackSide = getHoldNoteLaneAt(note, songTime) < 2 ? "left" : "right";
+                        const endSide: TrackSide = (note.endLane ?? note.lane) < 2 ? "left" : "right";
+                        if (note.holding) {
+                            if (noteSide === enemy.side || curHoldSide === enemy.side || endSide === enemy.side) {
+                                // Auto-complete active hold on this side so player can immediately fight the enemy
+                                completeHoldNote(note);
+                            }
                             continue;
                         }
-                        if (noteSide === enemy.side && note.time >= songTime - 0.1 && note.time <= songTime + approachTime + 0.5) {
+                        if (
+                            (noteSide === enemy.side || endSide === enemy.side) &&
+                            note.time >= songTime - 0.2 &&
+                            note.time <= songTime + approachTime + 0.5
+                        ) {
                             note.suppressed = true;
                         }
                     }
@@ -1304,7 +1322,7 @@ export const rhythmGameScene: Scene = {
             beatOffsetSec = chart.beatOffsetSec ?? 0;
             isStarted = true;
             lastFrameTs = performance.now();
-            if (isRotationPromptVisible()) pauseForRotation();
+            if (document.hidden || isRotationPromptVisible()) pauseForInterruption();
         };
 
         void audio
@@ -1321,6 +1339,7 @@ export const rhythmGameScene: Scene = {
 
         cleanupFn = () => {
             stopWatchingRotation();
+            document.removeEventListener("visibilitychange", onVisibilityChange);
             if (!isFinished) {
                 // Exiting mid-song also persists current tank HP & starts off-play recovery
                 saveTankHp(tankHp, maxTankHp);

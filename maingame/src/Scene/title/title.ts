@@ -8,7 +8,8 @@ import {
 } from "./bgmPlayer.ts";
 import { drawUnderwaterBackdrop, UNDERWATER_PALETTES } from "../../Aquarium/overall_aquarium_graphics/underwaterBackdrop.ts";
 import html from "./index.html?raw";
-import titleLogoUrl from "./image/logo.png";
+import dayLogoUrl from "./image/logo.png";
+import nightLogoUrl from "./image/logo-night.png";
 import "./style.css";
 
 type StageKey = Extract<BgmStageKey, "ocean" | "deep">;
@@ -80,8 +81,6 @@ const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
 const START_ARPEGGIO = [523.25, 659.25, 783.99, 1046.5, 1318.5];
 
 let cleanupScene: (() => void) | null = null;
-let preferredBgmOn = true;
-let preferredSfxOn = true;
 
 function getStageByTimeOfDay(date = new Date()): StageKey {
     const hour = date.getHours();
@@ -118,8 +117,12 @@ export const titleScene: Scene = {
         setTitleScreenActive(true);
         container.innerHTML = html;
 
+        let stage = getStageByTimeOfDay();
         const titleLogo = container.querySelector<HTMLImageElement>("#rfish-logo");
-        if (titleLogo) titleLogo.src = titleLogoUrl;
+        const syncTitleLogo = (): void => {
+            if (titleLogo) titleLogo.src = stage === "ocean" ? dayLogoUrl : nightLogoUrl;
+        };
+        syncTitleLogo();
 
         const viewport = container.querySelector<HTMLElement>("#title-viewport");
         const canvas = container.querySelector<HTMLCanvasElement>("#scene-canvas");
@@ -129,12 +132,9 @@ export const titleScene: Scene = {
         const btnSettings = container.querySelector<HTMLButtonElement>("#btn-settings");
         const settingsModal = container.querySelector<HTMLElement>("#title-settings-modal");
         const btnSettingsClose = container.querySelector<HTMLButtonElement>("#btn-settings-close");
-        const btnBgm = container.querySelector<HTMLButtonElement>("#btn-bgm");
-        const dotBgm = container.querySelector<HTMLElement>("#dot-bgm");
-        const labelBgm = container.querySelector<HTMLElement>("#label-bgm");
-        const btnSfx = container.querySelector<HTMLButtonElement>("#btn-sfx");
-        const dotSfx = container.querySelector<HTMLElement>("#dot-sfx");
-        const labelSfx = container.querySelector<HTMLElement>("#label-sfx");
+        const btnSound = container.querySelector<HTMLButtonElement>("#btn-sound");
+        const dotSound = container.querySelector<HTMLElement>("#dot-sound");
+        const labelSound = container.querySelector<HTMLElement>("#label-sound");
         const fishButtons = Array.from(container.querySelectorAll<HTMLButtonElement>(".fish-btn"));
 
         if (!viewport || !canvas) return;
@@ -147,30 +147,17 @@ export const titleScene: Scene = {
 
         const initialMuted = isSoundMuted();
         const initialVolume = getMasterVolume();
-        const audible = !initialMuted && initialVolume > 0;
-        let stage: StageKey = getStageByTimeOfDay();
         let fishType: FishType = loadSavedFishType();
         let masterVolume = initialVolume;
-        let bgmOn = audible ? preferredBgmOn : false;
-        let sfxOn = audible ? preferredSfxOn : false;
-        if (audible && !bgmOn && !sfxOn) {
-            bgmOn = true;
-            sfxOn = true;
-            preferredBgmOn = true;
-            preferredSfxOn = true;
-        }
+        let soundOn = !initialMuted && initialVolume > 0;
         let started = false;
         let startBloom = 0;
         let suspendedByVisibility = false;
 
         const syncAudioButtons = (): void => {
-            btnBgm?.setAttribute("aria-pressed", String(bgmOn));
-            dotBgm?.classList.toggle("is-on", bgmOn);
-            if (labelBgm) labelBgm.textContent = bgmOn ? "ON" : "OFF";
-
-            btnSfx?.setAttribute("aria-pressed", String(sfxOn));
-            dotSfx?.classList.toggle("is-on", sfxOn);
-            if (labelSfx) labelSfx.textContent = sfxOn ? "ON" : "OFF";
+            btnSound?.setAttribute("aria-pressed", String(soundOn));
+            dotSound?.classList.toggle("is-on", soundOn);
+            if (labelSound) labelSound.textContent = soundOn ? "ON" : "OFF";
         };
         syncAudioButtons();
 
@@ -186,33 +173,18 @@ export const titleScene: Scene = {
         const bgmPlayer = new TitleBgmPlayer();
         bgmPlayer.setStage(stage);
         bgmPlayer.setMasterVolume(masterVolume, 0.01);
-        if (bgmOn) {
+        if (soundOn) {
             bgmPlayer.preload();
             bgmPlayer.tryAutoStartIfUnlocked();
         } else {
             bgmPlayer.setEnabled(false);
         }
 
-        const syncSharedMuteState = (): void => {
-            preferredBgmOn = bgmOn;
-            preferredSfxOn = sfxOn;
-            if (!bgmOn && !sfxOn) {
-                setSoundMuted(true);
-                masterVolume = 0;
-                bgmPlayer.setMasterVolume(0);
-                return;
-            }
-            if (isSoundMuted()) {
-                setSoundMuted(false);
-            }
-            masterVolume = getMasterVolume();
-            bgmPlayer.setMasterVolume(masterVolume);
-        };
-
         const timeSyncInterval = window.setInterval(() => {
             const nextStage = getStageByTimeOfDay();
             if (nextStage !== stage) {
                 stage = nextStage;
+                syncTitleLogo();
                 bgmPlayer.setStage(stage);
             }
         }, 30_000);
@@ -267,7 +239,7 @@ export const titleScene: Scene = {
 
         // --- Soothing Underwater Pentatonic Synth (Web Audio API) ---
         function getAudio(): AudioContext | null {
-            if (!sfxOn || masterVolume <= 0) return null;
+            if (!soundOn || masterVolume <= 0) return null;
             const ac = getSharedAudioContext();
             if (ac && ac.state === "suspended") {
                 ac.resume().catch(() => {});
@@ -795,9 +767,9 @@ export const titleScene: Scene = {
 
         // Unlock AudioContext on first user interaction so BGM fades in smoothly
         const unlockBgmOnGesture = (e: Event): void => {
-            if (!bgmOn || started || masterVolume <= 0) return;
+            if (!soundOn || started || masterVolume <= 0) return;
             const target = e.target as HTMLElement | null;
-            if (target?.closest("#btn-bgm, #btn-start")) return;
+            if (target?.closest("#btn-sound, #btn-start")) return;
             void bgmPlayer.startOrResume();
         };
         viewport.addEventListener("pointerdown", unlockBgmOnGesture, { capture: true, signal });
@@ -814,7 +786,7 @@ export const titleScene: Scene = {
                     }
                 } else if (suspendedByVisibility) {
                     suspendedByVisibility = false;
-                    if (!disposed && !started && (bgmOn || sfxOn) && masterVolume > 0) {
+                    if (!disposed && !started && soundOn && masterVolume > 0) {
                         void ac.resume().catch(() => {});
                     }
                 }
@@ -879,28 +851,18 @@ export const titleScene: Scene = {
             { signal },
         );
 
-        btnBgm?.addEventListener(
+        btnSound?.addEventListener(
             "click",
             (e) => {
                 e.stopPropagation();
                 if (started) return;
-                bgmOn = !bgmOn;
+                soundOn = !soundOn;
+                setSoundMuted(!soundOn);
+                masterVolume = getMasterVolume();
                 syncAudioButtons();
-                syncSharedMuteState();
-                bgmPlayer.setEnabled(bgmOn);
-            },
-            { signal },
-        );
-
-        btnSfx?.addEventListener(
-            "click",
-            (e) => {
-                e.stopPropagation();
-                if (started) return;
-                sfxOn = !sfxOn;
-                syncAudioButtons();
-                syncSharedMuteState();
-                if (sfxOn) playWaterChime(880, 0.3, 0.04);
+                bgmPlayer.setMasterVolume(masterVolume);
+                bgmPlayer.setEnabled(soundOn);
+                if (soundOn) playWaterChime(880, 0.3, 0.04);
             },
             { signal },
         );
