@@ -1,17 +1,26 @@
-import { aquarium } from "./Aquarium.ts";
+import type { Fish } from "../fishData/class/fish.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
+import type { Buff } from "../fishData/interface/buff.ts";
 import type { BuffType } from "../fishData/type/buffType.ts";
+
+// Amount subtracted from each buff's base value when the fish is sick.
+export const SICKNESS_BUFF_PENALTY = 0.5;
+const BUFF_PENALTY_PER_MISSING_HP = 0.02;
 
 export type ActiveBuffSummary = Record<BuffType, number> & {
     stockedFishCount: number;
     evolvedCount: number;
 };
 
-/**
- * Aggregates active buffs from fish currently placed in the shared aquarium.
- * Uses each fish's `currentBuff` (which automatically flips ?R debuffs to !R buffs when evolved).
- */
-export function computeActiveFishBuffs(): ActiveBuffSummary {
+export function getFishBuffValue(fish: Fish, buff: Buff): number {
+    const missingHp = fish.maxHp - fish.hp;
+    const hpPenalty = missingHp * BUFF_PENALTY_PER_MISSING_HP;
+    const sicknessPenalty = fish.isSick ? SICKNESS_BUFF_PENALTY : 0;
+    const baseValue = buff.baseValue - hpPenalty - sicknessPenalty;
+    return baseValue + buff.levelBonus * Math.max(0, fish.level - 1);
+}
+
+export function sumFishBuffs(fishList: readonly Fish[]): ActiveBuffSummary {
     const totals: ActiveBuffSummary = {
         coinAmount: 0,
         coinChance: 0,
@@ -25,35 +34,15 @@ export function computeActiveFishBuffs(): ActiveBuffSummary {
         evolvedCount: 0,
     };
 
-    for (const fish of aquarium.getFish()) {
+    for (const fish of fishList) {
         totals.stockedFishCount++;
         if (fish instanceof SuperFish && fish.isEvolved) {
             totals.evolvedCount++;
         }
-        const lvlExtra = Math.max(0, fish.level - 1);
         for (const buff of fish.currentBuff) {
-            const value = buff.baseValue + buff.levelBonus * lvlExtra;
-            totals[buff.type] += value;
+            totals[buff.type] += getFishBuffValue(fish, buff);
         }
     }
 
     return totals;
-}
-
-/**
- * Advances stocked SuperFish when the caller's play completion condition is met.
- * Returns names of any SuperFish that evolved on this play!
- */
-export function advanceSuperFishPlayCounts(): string[] {
-    const newlyEvolved: string[] = [];
-    for (const fish of aquarium.getFish()) {
-        if (fish instanceof SuperFish) {
-            const wasEvolved = fish.isEvolved;
-            fish.playCount += 1;
-            if (!wasEvolved && fish.isEvolved) {
-                newlyEvolved.push(fish.name);
-            }
-        }
-    }
-    return newlyEvolved;
 }

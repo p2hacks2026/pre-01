@@ -1,37 +1,59 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { aquarium } from "../../Aquarium/Aquarium.ts";
-import { computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
-import { formatFishEffects, renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { MAX_WATER_QUALITY } from "../../Aquarium/AquariumManager.ts";
+import {
+    getFishBuffValue,
+    SICKNESS_BUFF_PENALTY,
+} from "../../Aquarium/fishEffects.ts";
+import { formatFishBuffValue, renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { attachCardTilt } from "../../cards/cardTilt.ts";
 import { cards } from "../../cards/cards.ts";
+import { PACK_DEFS, PACK_META } from "../../cards/packCatalog.ts";
 import { getCoins } from "../../coin/coin.ts";
 import type { Fish } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../../fishData/fishLabels.ts";
+import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { BuffType } from "../../fishData/type/buffType.ts";
-import { PACK_IDS, PACK_RARITIES } from "../../SaveData/rewards.ts";
+import type { Rarity } from "../../fishData/type/rarity.ts";
+import { createAmbientBackdrop } from "../../Aquarium/overall_aquarium_graphics/ambientBackdrop.ts";
+import { PACK_IDS } from "../../SaveData/rewards.ts";
+import type { PackId } from "../../SaveData/rewards.ts";
 import {
-    consumeUnopenedPacks,
+    aquariumFishEvents,
+    aquariumView,
     getTotalUnopenedPacks,
-    getUnopenedPackCount,
     initSaveData,
-    saveRewards,
-    spendCoins,
+    resetSaveData,
+    tickAquariumVitals,
 } from "../../SaveDataManager/saveDataManager.ts";
+import {
+    getMasterVolume,
+    getMasterVolumePercent,
+    isSoundMuted,
+    setMasterVolumePercent,
+    setSoundMuted,
+} from "../../settings/audioSettings.ts";
+import { getSelectedAquarium, selectAquarium } from "../../ui/aquariumSelection.ts";
 import { AquariumRenderer } from "../aquarium/aquariumRenderer.ts";
 import {
+    getCurrentTankHp,
     getNoteSpeed,
-    isSoundMuted,
-    loadHighScores,
+    getTankRegenRatePerSec,
+    resetRhythmSaveData,
     setNoteSpeed,
-    setSoundMuted,
 } from "../rhythmSelect/songs.ts";
+import { MenuAquariumBgm } from "./menuBgm.ts";
 import html from "./index.html?raw";
 import "./style.css";
 
-const SETTINGS_STORAGE_KEY = "rhythmFishing_settings_v1";
-const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
-const LEGACY_INVENTORY_STORAGE_KEY = "rhythmFishing_rewards_v1";
-const DEFAULT_VOLUME = 80;
+const LOW_VITAL_RATIO = 0.25;
+const LOW_WATER_QUALITY_THRESHOLD = 50;
+const MIN_NOTE_SPEED = 1.0;
+const MAX_NOTE_SPEED = 4.5;
+const HP_RING_CIRCUMFERENCE = 2 * Math.PI * 23;
+const HP_REFRESH_INTERVAL_MS = 250;
+
+const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
 
 const BUFF_TYPES: readonly BuffType[] = [
     "coinAmount",
@@ -44,118 +66,93 @@ const BUFF_TYPES: readonly BuffType[] = [
     "missCancel",
 ];
 
-interface MenuSettings {
-    masterVolume: number; // 0..100
+const RARITY_FILTERS: readonly Rarity[] = ["C", "R", "SR", "?R", "!R"];
+
+interface RegisteredFishEntry {
+    id: FishId;
+    packId: PackId;
+    fish: Fish;
 }
 
 let dispose: (() => void) | undefined;
 
-function clampVolume(value: number): number {
-    if (!Number.isFinite(value)) return DEFAULT_VOLUME;
-    return Math.max(0, Math.min(100, Math.round(value)));
-}
-
-function loadSettings(): MenuSettings {
-    try {
-        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-        if (raw) {
-            const parsed = JSON.parse(raw) as Partial<MenuSettings>;
-            if (typeof parsed.masterVolume === "number") {
-                return { masterVolume: clampVolume(parsed.masterVolume) };
-            }
-        }
-    } catch {
-        // Ignore storage errors
-    }
-    return { masterVolume: DEFAULT_VOLUME };
-}
-
-function saveSettings(settings: MenuSettings): void {
-    try {
-        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-        // Ignore storage quota errors
-    }
-}
-
-export function getMasterVolume(): number {
-    if (isSoundMuted()) return 0;
-    return loadSettings().masterVolume / 100;
-}
-
-function getAllRegisteredFish(): Fish[] {
-    const list: Fish[] = [];
-    for (const pack of Object.values(cards)) {
-        for (const fish of Object.values(pack ?? {})) {
-            if (fish) list.push(fish);
+function getAllRegisteredFish(): RegisteredFishEntry[] {
+    const list: RegisteredFishEntry[] = [];
+    for (const packId of PACK_IDS) {
+        for (const [fishId, fish] of Object.entries(cards[packId] ?? {})) {
+            if (fish) list.push({ id: { packId, fishId }, packId, fish });
         }
     }
     return list;
 }
 
+function findFishRecord(target: Fish): { id: FishId; packName?: string } | undefined {
+    for (const [packId, pack] of Object.entries(cards)) {
+        for (const [fishId, fish] of Object.entries(pack ?? {})) {
+            if (fish === target) {
+                const packName = (PACK_META as Record<string, { packName: string } | undefined>)[packId]?.packName;
+                return { id: { packId, fishId }, packName };
+            }
+        }
+    }
+    return undefined;
+}
+
 function countOwnedCards(): number {
-    return getAllRegisteredFish().filter((fish) => fish.isOwned).length;
+    return getAllRegisteredFish().filter(({ fish }) => fish.isOwned).length;
+}
+
+function isFishWeakened(fish: Fish): boolean {
+    return (
+        fish.isSick ||
+        fish.hunger <= fish.maxHunger * LOW_VITAL_RATIO ||
+        fish.hp <= fish.maxHp * LOW_VITAL_RATIO
+    );
 }
 
 function resetAllSaveData(): void {
-    initSaveData();
-
-    const currentCoins = getCoins();
-    if (currentCoins > 0) {
-        spendCoins(currentCoins);
-    }
-
-    for (const packId of PACK_IDS) {
-        for (const rarity of PACK_RARITIES) {
-            const count = getUnopenedPackCount(packId, rarity);
-            if (count > 0) {
-                consumeUnopenedPacks(packId, rarity, count);
-            }
-        }
-    }
-
-    for (const [packId, pack] of Object.entries(cards)) {
-        for (const [fishId, fish] of Object.entries(pack ?? {})) {
-            if (!fish) continue;
-            aquarium.remove({ packId, fishId });
-            fish.level = 0;
-            fish.hunger = 0;
-            fish.isSick = false;
-            if (fish instanceof SuperFish) {
-                fish.playCount = 0;
-                fish.restoreEvolution(false);
-            }
-        }
-    }
-
-    saveRewards();
-
-    try {
-        localStorage.removeItem(SCORE_STORAGE_KEY);
-        localStorage.removeItem(LEGACY_INVENTORY_STORAGE_KEY);
-    } catch {
-        // Ignore storage errors
-    }
+    resetSaveData();
+    resetRhythmSaveData();
 }
 
 export const menuScene: Scene = {
     enter(container: HTMLElement, changeScene): void {
         dispose?.();
         initSaveData();
+        tickAquariumVitals();
         container.innerHTML = html;
 
+        const menu = container.querySelector<HTMLElement>(".menu-scene")!;
+        const ambientCanvas = container.querySelector<HTMLCanvasElement>("[data-menu-ambient-canvas]")!;
+        const hpWidgetEl = container.querySelector<HTMLElement>("[data-menu-hp-widget]")!;
+        const hpRingEl = container.querySelector<SVGCircleElement>("[data-menu-hp-ring]")!;
+        const hpValueEl = container.querySelector<HTMLElement>("[data-menu-hp-value]")!;
+        const hpStatusEl = container.querySelector<HTMLElement>("[data-menu-hp-status]")!;
+        const buffToggleBtn = container.querySelector<HTMLButtonElement>("[data-menu-buff-toggle]")!;
+        const buffCountEl = container.querySelector<HTMLElement>("[data-menu-buff-count]")!;
+        const buffBodyEl = container.querySelector<HTMLElement>("[data-menu-buff-body]")!;
+        const buffListEl = container.querySelector<HTMLElement>("[data-menu-buff-list]")!;
+        const buffEmptyEl = container.querySelector<HTMLElement>("[data-menu-buff-empty]")!;
+        const buffSickNoteEl = container.querySelector<HTMLElement>("[data-menu-buff-sick-note]")!;
         const coinsEl = container.querySelector<HTMLElement>("[data-menu-coins]")!;
         const packsEl = container.querySelector<HTMLElement>("[data-menu-packs]")!;
+        const tankSwitchBtn = container.querySelector<HTMLButtonElement>("[data-menu-tank-switch]")!;
+        const tankNameEl = container.querySelector<HTMLElement>("[data-menu-tank-name]")!;
+        const topTankEl = container.querySelector<HTMLElement>("[data-menu-top-tank]")!;
+        const waterPillEl = container.querySelector<HTMLElement>("[data-menu-water-pill]")!;
+        const waterQualityEl = container.querySelector<HTMLElement>("[data-menu-water-quality]")!;
+        const careAlertBtn = container.querySelector<HTMLButtonElement>("[data-menu-care-alert]")!;
+        const careTextEl = container.querySelector<HTMLElement>("[data-menu-care-text]")!;
         const topPackBtn = container.querySelector<HTMLButtonElement>("[data-menu-top-pack]")!;
         const settingsBtn = container.querySelector<HTMLButtonElement>("[data-menu-settings]")!;
         const emptyTankEl = container.querySelector<HTMLElement>("[data-menu-empty-tank]")!;
+        const emptyTextEl = container.querySelector<HTMLElement>("[data-menu-empty-text]")!;
         const emptyActionBtn = container.querySelector<HTMLButtonElement>("[data-menu-empty-action]")!;
         const navTankBadge = container.querySelector<HTMLElement>("[data-menu-nav-tank]")!;
+        const encyCountBadge = container.querySelector<HTMLElement>("[data-menu-ency-count]")!;
         const canvas = container.querySelector<HTMLCanvasElement>("[data-menu-aquarium-canvas]")!;
 
         const encyclopediaBtn = container.querySelector<HTMLButtonElement>("[data-menu-open-encyclopedia]")!;
-        const shopBtn = container.querySelector<HTMLButtonElement>("[data-menu-open-shop]")!;
-        const missionBtn = container.querySelector<HTMLButtonElement>("[data-menu-open-mission]")!;
 
         const settingsModal = container.querySelector<HTMLElement>("[data-menu-settings-modal]")!;
         const settingsCloseBtn = container.querySelector<HTMLButtonElement>("[data-menu-settings-close]")!;
@@ -165,7 +162,8 @@ export const menuScene: Scene = {
         const volumeTestBtn = container.querySelector<HTMLButtonElement>("[data-menu-volume-test]")!;
         const speedDownBtn = container.querySelector<HTMLButtonElement>("[data-menu-speed-down]")!;
         const speedUpBtn = container.querySelector<HTMLButtonElement>("[data-menu-speed-up]")!;
-        const speedValueEl = container.querySelector<HTMLElement>("[data-menu-speed-value]")!;
+        const speedValueEl = container.querySelector<HTMLButtonElement>("[data-menu-speed-value]")!;
+        const speedInputEl = container.querySelector<HTMLInputElement>("[data-menu-speed-input]")!;
         const dataSummaryEl = container.querySelector<HTMLElement>("[data-menu-data-summary]")!;
         const deleteInitialBox = container.querySelector<HTMLElement>("[data-menu-delete-initial]")!;
         const deleteRequestBtn = container.querySelector<HTMLButtonElement>("[data-menu-delete-request]")!;
@@ -182,23 +180,51 @@ export const menuScene: Scene = {
         const events = new AbortController();
         const { signal } = events;
 
+        const ambientBackdrop = createAmbientBackdrop(ambientCanvas);
         const context = canvas.getContext("2d");
         const renderer = context ? new AquariumRenderer(context) : undefined;
+        const bgm = new MenuAquariumBgm(getMasterVolume(), getSelectedAquarium().habitat);
         let previewAudioCtx: AudioContext | null = null;
         let lastInfoTrigger: HTMLElement | null = null;
+        let activeInfoKind: "encyclopedia" | "detail" | null = null;
+        let activeDetailFish: Fish | null = null;
+        let detailFromEncyclopedia = false;
+        let encyPackFilter: PackId | "all" = "all";
+        let encyRarityFilter: Rarity | "all" = "all";
+        let encyOwnedOnly = false;
+
+        hpRingEl.style.strokeDasharray = `${HP_RING_CIRCUMFERENCE}`;
+
+        const updateTankHpUi = (): void => {
+            const fishBuffs = aquariumView.computeActiveFishBuffs();
+            const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
+            const regenRate = getTankRegenRatePerSec(fishBuffs.habitatRegeneration);
+            const hp = getCurrentTankHp(maxTankHp, fishBuffs.habitatRegeneration);
+            const ratio = maxTankHp > 0 ? Math.max(0, Math.min(1, hp / maxTankHp)) : 0;
+            const pct = ratio * 100;
+            const rounded = Math.floor(hp);
+            const isFull = hp >= maxTankHp - 0.05;
+
+            hpRingEl.style.strokeDashoffset = `${HP_RING_CIRCUMFERENCE * (1 - ratio)}`;
+            hpValueEl.textContent = `${rounded} / ${maxTankHp}`;
+            hpWidgetEl.classList.toggle("is-low", pct <= 25);
+            hpWidgetEl.classList.toggle("is-recovering", !isFull);
+            hpStatusEl.textContent = isFull ? "MAX" : `回復 +${regenRate.toFixed(1)}/秒`;
+        };
+
+        const hpTimer = window.setInterval(updateTankHpUi, HP_REFRESH_INTERVAL_MS);
 
         dispose = () => {
             events.abort();
+            window.clearInterval(hpTimer);
+            bgm.dispose();
+            ambientBackdrop?.stop();
             renderer?.stop();
             if (previewAudioCtx) {
                 void previewAudioCtx.close().catch(() => {});
                 previewAudioCtx = null;
             }
         };
-
-        const storedSettings = loadSettings();
-        let masterVolume = isSoundMuted() ? 0 : storedSettings.masterVolume;
-        let lastNonZeroVolume = storedSettings.masterVolume > 0 ? storedSettings.masterVolume : DEFAULT_VOLUME;
 
         const playTestTone = (volumePercent: number): void => {
             if (volumePercent <= 0) return;
@@ -235,23 +261,52 @@ export const menuScene: Scene = {
             });
         };
 
+        let previewAquariumId: string | undefined;
+
+        const updateCareAlert = (): void => {
+            const fishInTank = aquariumView.getAllStockedFish();
+            const sickCount = fishInTank.filter((fish) => fish.isSick).length;
+            const weakCount = fishInTank.filter((fish) => isFishWeakened(fish)).length;
+            careAlertBtn.hidden = weakCount === 0;
+            if (sickCount > 0) {
+                careTextEl.textContent = `病気 ${sickCount}匹`;
+            } else if (weakCount > 0) {
+                careTextEl.textContent = `要お世話 ${weakCount}匹`;
+            }
+        };
+
         const renderHeaderStats = (): void => {
             const totalCoins = getCoins();
             const totalPacks = getTotalUnopenedPacks();
+            const allFishCount = getAllRegisteredFish().length;
             const ownedCount = countOwnedCards();
-            const stockedCount = aquarium.getFish().length;
+            const aquariums = aquariumView.getAquariums();
+            const stockedCount = aquariums.reduce((total, tank) => total + tank.count, 0);
+            const capacity = aquariums.reduce((total, tank) => total + tank.capacity, 0);
+            const tank = getSelectedAquarium();
+            const { waterQuality } = tank;
+            const tankLabel = `${HABITAT_LABELS[tank.habitat]}の水槽`;
+            waterQualityEl.textContent = `${waterQualityFormat.format(waterQuality)}%`;
+            waterPillEl.classList.toggle("menu-pill--water-low", waterQuality <= LOW_WATER_QUALITY_THRESHOLD);
             coinsEl.textContent = totalCoins.toLocaleString("ja-JP");
             packsEl.textContent = totalPacks.toLocaleString("ja-JP");
+            navTankBadge.textContent = `${stockedCount}/${capacity}`;
+            tankNameEl.textContent = tankLabel;
+            topTankEl.textContent = `${tank.count} / ${tank.capacity}`;
+            tankSwitchBtn.setAttribute("aria-label", `${tankLabel}（${tank.count}/${tank.capacity}）・クリックで水槽を切り替え`);
+            encyCountBadge.textContent = `${ownedCount}/${allFishCount}`;
             dataSummaryEl.textContent =
                 `コイン: ${totalCoins.toLocaleString("ja-JP")} ! / ` +
                 `未開封パック: ${totalPacks.toLocaleString("ja-JP")} / ` +
-                `所持カード: ${ownedCount} 枚 / ` +
-                `飼育中: ${stockedCount} 匹`;
+                `所持カード: ${ownedCount} / ${allFishCount} 種 / ` +
+                `飼育中: ${stockedCount} 匹 / ` +
+                `${tankLabel}の水質: ${waterQualityFormat.format(waterQuality)} / ${MAX_WATER_QUALITY}`;
+            updateCareAlert();
         };
 
         const syncVolumeUi = (): void => {
-            const muted = isSoundMuted() || masterVolume === 0;
-            const displayVolume = muted ? 0 : masterVolume;
+            const muted = isSoundMuted();
+            const displayVolume = muted ? 0 : getMasterVolumePercent();
             const icon = muted ? "🔇" : displayVolume < 45 ? "🔉" : "🔊";
 
             settingsMuteBtn.textContent = icon;
@@ -260,34 +315,50 @@ export const menuScene: Scene = {
             volumeSlider.value = String(displayVolume);
             volumeSlider.style.setProperty("--vol", `${displayVolume}%`);
             volumeLabel.textContent = muted ? "ミュート (0%)" : `${displayVolume}%`;
+            bgm.setVolume(getMasterVolume());
         };
 
         const applyVolume = (nextVolume: number): void => {
-            const clamped = clampVolume(nextVolume);
-            masterVolume = clamped;
-            if (clamped > 0) {
-                lastNonZeroVolume = clamped;
-                setSoundMuted(false);
-            } else {
-                setSoundMuted(true);
-            }
-            saveSettings({ masterVolume: clamped });
+            setMasterVolumePercent(nextVolume);
             syncVolumeUi();
         };
 
         const toggleMute = (): void => {
-            const currentlyMuted = isSoundMuted() || masterVolume === 0;
-            if (currentlyMuted) {
-                applyVolume(lastNonZeroVolume > 0 ? lastNonZeroVolume : DEFAULT_VOLUME);
-            } else {
-                lastNonZeroVolume = masterVolume > 0 ? masterVolume : DEFAULT_VOLUME;
-                setSoundMuted(true);
-                syncVolumeUi();
-            }
+            setSoundMuted(!isSoundMuted());
+            syncVolumeUi();
         };
 
         const syncSpeedUi = (): void => {
-            speedValueEl.textContent = `${getNoteSpeed().toFixed(1)}x`;
+            const speed = getNoteSpeed();
+            speedValueEl.textContent = `${speed.toFixed(1)}x`;
+            speedDownBtn.disabled = speed <= MIN_NOTE_SPEED;
+            speedUpBtn.disabled = speed >= MAX_NOTE_SPEED;
+        };
+
+        const openSpeedInput = (): void => {
+            speedInputEl.value = getNoteSpeed().toFixed(1);
+            speedValueEl.hidden = true;
+            speedInputEl.hidden = false;
+            speedInputEl.focus();
+            speedInputEl.select();
+        };
+
+        const commitSpeedInput = (apply: boolean): void => {
+            if (speedInputEl.hidden) return;
+            if (apply) {
+                const normalized = speedInputEl.value
+                    .trim()
+                    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+                    .replace(/[．。]/g, ".")
+                    .replace(/x$/i, "");
+                const parsed = Number.parseFloat(normalized);
+                if (Number.isFinite(parsed)) {
+                    setNoteSpeed(parsed);
+                }
+            }
+            speedInputEl.hidden = true;
+            speedValueEl.hidden = false;
+            syncSpeedUi();
         };
 
         const resetDeleteConfirmation = (): void => {
@@ -297,6 +368,9 @@ export const menuScene: Scene = {
 
         const openSettings = (): void => {
             infoModal.hidden = true;
+            activeInfoKind = null;
+            activeDetailFish = null;
+            detailFromEncyclopedia = false;
             renderHeaderStats();
             syncVolumeUi();
             syncSpeedUi();
@@ -308,57 +382,116 @@ export const menuScene: Scene = {
 
         const closeSettings = (): void => {
             if (settingsModal.hidden) return;
+            commitSpeedInput(false);
             settingsModal.hidden = true;
             resetDeleteConfirmation();
             settingsBtn.focus();
         };
 
-        const openInfoModal = (title: string, trigger: HTMLElement | null, buildContent: (body: HTMLElement) => void): void => {
+        const openInfoModal = (
+            title: string,
+            trigger: HTMLElement | null,
+            kind: "encyclopedia" | "detail",
+            buildContent: (body: HTMLElement) => void,
+        ): void => {
+            const wasClosed = infoModal.hidden;
             settingsModal.hidden = true;
             lastInfoTrigger = trigger;
+            activeInfoKind = kind;
             infoTitleEl.textContent = title;
             infoBodyEl.replaceChildren();
             buildContent(infoBodyEl);
             infoModal.hidden = false;
-            infoCloseBtn.focus();
+            if (wasClosed) infoCloseBtn.focus();
         };
 
         const closeInfoModal = (): void => {
             if (infoModal.hidden) return;
             infoModal.hidden = true;
+            activeInfoKind = null;
+            activeDetailFish = null;
+            detailFromEncyclopedia = false;
             lastInfoTrigger?.focus();
             lastInfoTrigger = null;
         };
 
-        const openFishDetail = (fish: Fish, trigger: HTMLElement | null): void => {
-            openInfoModal(fish.name, trigger, (body) => {
+        const openFishDetail = (fish: Fish, trigger: HTMLElement | null, fromEncyclopedia = false): void => {
+            activeDetailFish = fish;
+            detailFromEncyclopedia = fromEncyclopedia;
+            openInfoModal(fish.name, trigger, "detail", (body) => {
+                if (fromEncyclopedia) {
+                    const backRow = document.createElement("div");
+                    backRow.className = "menu-detail-nav";
+                    const backBtn = document.createElement("button");
+                    backBtn.type = "button";
+                    backBtn.className = "menu-mini-btn";
+                    backBtn.textContent = "← 図鑑に戻る";
+                    backBtn.addEventListener(
+                        "click",
+                        () => {
+                            activeDetailFish = null;
+                            detailFromEncyclopedia = false;
+                            openInfoModal("図鑑", trigger, "encyclopedia", buildEncyclopedia);
+                        },
+                        { signal },
+                    );
+                    backRow.append(backBtn);
+                    body.append(backRow);
+                }
+
                 const detail = document.createElement("div");
                 detail.className = "menu-fish-detail";
 
                 const cardWrap = document.createElement("div");
-                cardWrap.innerHTML = renderFishCardHtml(fish, "menu-detail-card");
+                cardWrap.innerHTML = `
+                    <div class="card-tilt menu-detail-tilt">
+                        ${renderFishCardHtml(fish, "menu-detail-card")}
+                        <div class="card-tilt__shine"></div>
+                    </div>
+                `;
+                const tiltCard = cardWrap.querySelector<HTMLElement>(".card-tilt");
+                if (tiltCard) attachCardTilt(tiltCard);
 
                 const info = document.createElement("div");
                 info.className = "menu-fish-detail-info";
 
                 const dl = document.createElement("dl");
-                dl.className = "menu-detail-dl";
+                dl.className = "menu-detail-dl fish-effect-lines";
 
-                const addRow = (label: string, value: string): void => {
+                const addRow = (label: string, value: string, warning = false): void => {
                     const row = document.createElement("div");
                     const dt = document.createElement("dt");
                     const dd = document.createElement("dd");
                     dt.textContent = label;
                     dd.textContent = value;
+                    if (warning) dd.classList.add("is-warning");
                     row.append(dt, dd);
                     dl.append(row);
                 };
 
+                const record = findFishRecord(fish);
+                const stockedAquariumId = record ? aquariumView.getFishAquarium(record.id) : undefined;
+                const stockedTank = stockedAquariumId ? aquariumView.getAquariumInfo(stockedAquariumId) : undefined;
+                const stockingLabel = stockedTank
+                    ? `${HABITAT_LABELS[stockedTank.habitat]}の水槽で飼育中`
+                    : aquariumView.getAllStockedFish().includes(fish)
+                        ? "飼育中"
+                        : "未配置";
+
+                if (record?.packName) {
+                    addRow("収録パック", record.packName);
+                }
                 addRow("レアリティ", fish.currentRarity);
                 addRow("レベル", `Lv.${fish.level}`);
                 addRow("生息環境", HABITAT_LABELS[fish.habitat]);
-                addRow("飼育状態", aquarium.getFish().includes(fish) ? "飼育中" : "未配置");
-                addRow("効果", formatFishEffects(fish) || "なし");
+                addRow("飼育状態", stockingLabel);
+                const effectiveEffects = fish.currentBuff
+                    .map((buff) => `${BUFF_LABELS[buff.type]} ${formatFishBuffValue(getFishBuffValue(fish, buff))}`)
+                    .join("\n");
+                addRow("HP", `${fish.hp} / ${fish.maxHp}`, fish.hp <= fish.maxHp * LOW_VITAL_RATIO);
+                addRow("満腹度", `${fish.hunger} / ${fish.maxHunger}`, fish.hunger <= fish.maxHunger * LOW_VITAL_RATIO);
+                addRow("体調", fish.isSick ? `病気（各効果の基礎値 ${formatFishBuffValue(-SICKNESS_BUFF_PENALTY)}）` : "元気", fish.isSick);
+                addRow("現在効果", effectiveEffects || "なし", fish.isSick);
 
                 if (fish instanceof SuperFish) {
                     const { requiredLevel, requiredPlayCount } = fish.evolution;
@@ -377,13 +510,12 @@ export const menuScene: Scene = {
         };
 
         const buildEncyclopedia = (body: HTMLElement): void => {
-            const allFish = getAllRegisteredFish();
-            const ownedCount = allFish.filter((fish) => fish.isOwned).length;
-            const activeBuffs = computeActiveFishBuffs();
+            const allEntries = getAllRegisteredFish();
+            const ownedCount = allEntries.filter(({ fish }) => fish.isOwned).length;
+            const activeBuffs = aquariumView.computeActiveFishBuffs();
 
             const lead = document.createElement("p");
             lead.className = "menu-info-lead";
-            lead.textContent = `発見済みカード: ${ownedCount} / 5! (全120種予定・現在登録 ${allFish.length}種)`;
             body.append(lead);
 
             const buffPills = document.createElement("div");
@@ -393,183 +525,272 @@ export const menuScene: Scene = {
                 if (Math.abs(value) <= 1e-9) continue;
                 const pill = document.createElement("span");
                 pill.className = value < 0 ? "menu-buff-pill menu-buff-pill--negative" : "menu-buff-pill";
-                const formatted = Math.round(value * 100) / 100;
-                pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${formatted >= 0 ? `+${formatted}` : formatted}`;
+                pill.textContent = `水槽バフ: ${BUFF_LABELS[type]} ${formatFishBuffValue(value)}`;
                 buffPills.append(pill);
             }
             if (buffPills.childElementCount > 0) {
                 body.append(buffPills);
             }
 
+            const filtersWrap = document.createElement("div");
+            filtersWrap.className = "menu-ency-filters";
+
+            const packRow = document.createElement("div");
+            packRow.className = "menu-ency-filter-row";
+            packRow.setAttribute("role", "group");
+            packRow.setAttribute("aria-label", "パック絞り込み");
+
+            const rarityRow = document.createElement("div");
+            rarityRow.className = "menu-ency-filter-row";
+            rarityRow.setAttribute("role", "group");
+            rarityRow.setAttribute("aria-label", "レアリティ・所持絞り込み");
+
             const grid = document.createElement("div");
             grid.className = "menu-ency-grid";
 
-            for (const fish of allFish) {
-                if (fish.isOwned) {
-                    const slot = document.createElement("button");
-                    slot.type = "button";
-                    slot.className = "menu-ency-slot menu-ency-slot--owned";
-                    slot.innerHTML = renderFishCardHtml(fish, "menu-ency-card");
-                    const meta = document.createElement("span");
-                    meta.className = "menu-ency-meta";
-                    meta.textContent =
-                        fish instanceof SuperFish && fish.canEvolve
-                            ? `Lv.${fish.level} ・ 進化可能!`
-                            : `Lv.${fish.level} ・ ${fish.currentRarity}`;
-                    slot.append(meta);
-                    slot.addEventListener("click", () => openFishDetail(fish, encyclopediaBtn), { signal });
-                    grid.append(slot);
-                } else {
-                    const slot = document.createElement("div");
-                    slot.className = "menu-ency-slot";
+            const emptyFilterMsg = document.createElement("p");
+            emptyFilterMsg.className = "menu-ency-empty";
+            emptyFilterMsg.hidden = true;
+            emptyFilterMsg.textContent = "条件に一致するカードがありません。";
 
-                    const locked = document.createElement("div");
-                    locked.className = "menu-ency-locked";
-                    locked.textContent = "？";
+            const renderFilteredGrid = (): void => {
+                const filtered = allEntries.filter(({ packId, fish }) => {
+                    if (encyOwnedOnly && !fish.isOwned) return false;
+                    if (encyPackFilter !== "all" && packId !== encyPackFilter) return false;
+                    if (encyRarityFilter !== "all") {
+                        const targetRarity = fish.isOwned ? fish.currentRarity : fish.rarity;
+                        if (targetRarity !== encyRarityFilter) return false;
+                    }
+                    return true;
+                });
 
-                    const rarity = document.createElement("span");
-                    rarity.className = "menu-ency-locked-rarity";
-                    rarity.textContent = `${HABITAT_LABELS[fish.habitat]} ・ ${fish.rarity}`;
-                    locked.append(rarity);
+                const isFiltered = encyOwnedOnly || encyPackFilter !== "all" || encyRarityFilter !== "all";
+                lead.textContent = isFiltered
+                    ? `発見済みカード: ${ownedCount} / ${allEntries.length} 種（表示中 ${filtered.length} 種）`
+                    : `発見済みカード: ${ownedCount} / ${allEntries.length} 種`;
 
-                    const meta = document.createElement("span");
-                    meta.className = "menu-ency-meta";
-                    meta.textContent = "未所持";
+                grid.replaceChildren();
+                emptyFilterMsg.hidden = filtered.length > 0;
 
-                    slot.append(locked, meta);
-                    grid.append(slot);
+                for (const { fish } of filtered) {
+                    if (fish.isOwned) {
+                        const slot = document.createElement("button");
+                        slot.type = "button";
+                        slot.className = "menu-ency-slot menu-ency-slot--owned";
+                        slot.innerHTML = renderFishCardHtml(fish, "menu-ency-card");
+                        const meta = document.createElement("span");
+                        meta.className = "menu-ency-meta";
+                        meta.textContent =
+                            fish instanceof SuperFish && fish.canEvolve
+                                ? `Lv.${fish.level} ・ 進化可能!`
+                                : `Lv.${fish.level} ・ ${fish.currentRarity}`;
+                        slot.append(meta);
+                        slot.addEventListener("click", () => openFishDetail(fish, encyclopediaBtn, true), { signal });
+                        grid.append(slot);
+                    } else {
+                        const slot = document.createElement("div");
+                        slot.className = "menu-ency-slot";
+
+                        const locked = document.createElement("div");
+                        locked.className = "menu-ency-locked";
+                        locked.textContent = "？";
+
+                        const rarity = document.createElement("span");
+                        rarity.className = "menu-ency-locked-rarity";
+                        rarity.textContent = `${HABITAT_LABELS[fish.habitat]} ・ ${fish.rarity}`;
+                        locked.append(rarity);
+
+                        const meta = document.createElement("span");
+                        meta.className = "menu-ency-meta";
+                        meta.textContent = "未所持";
+
+                        slot.append(locked, meta);
+                        grid.append(slot);
+                    }
                 }
+            };
+
+            const createFilterChip = (label: string, pressed: boolean, onClick: () => void): HTMLButtonElement => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "menu-ency-chip";
+                btn.textContent = label;
+                btn.setAttribute("aria-pressed", String(pressed));
+                btn.addEventListener("click", onClick, { signal });
+                return btn;
+            };
+
+            const packButtons: Array<{ value: PackId | "all"; btn: HTMLButtonElement }> = [];
+            const syncPackButtons = (): void => {
+                for (const item of packButtons) {
+                    item.btn.setAttribute("aria-pressed", String(item.value === encyPackFilter));
+                }
+            };
+
+            const allPackBtn = createFilterChip("全パック", encyPackFilter === "all", () => {
+                encyPackFilter = "all";
+                syncPackButtons();
+                renderFilteredGrid();
+            });
+            packButtons.push({ value: "all", btn: allPackBtn });
+            packRow.append(allPackBtn);
+
+            for (const pack of PACK_DEFS) {
+                const btn = createFilterChip(pack.packName, encyPackFilter === pack.packId, () => {
+                    encyPackFilter = pack.packId;
+                    syncPackButtons();
+                    renderFilteredGrid();
+                });
+                packButtons.push({ value: pack.packId, btn });
+                packRow.append(btn);
             }
 
-            body.append(grid);
+            const ownedToggleBtn = createFilterChip("所持のみ", encyOwnedOnly, () => {
+                encyOwnedOnly = !encyOwnedOnly;
+                ownedToggleBtn.setAttribute("aria-pressed", String(encyOwnedOnly));
+                renderFilteredGrid();
+            });
+            ownedToggleBtn.classList.add("menu-ency-chip--accent");
+            rarityRow.append(ownedToggleBtn);
+
+            const rarityButtons: Array<{ value: Rarity | "all"; btn: HTMLButtonElement }> = [];
+            const syncRarityButtons = (): void => {
+                for (const item of rarityButtons) {
+                    item.btn.setAttribute("aria-pressed", String(item.value === encyRarityFilter));
+                }
+            };
+
+            const allRarityBtn = createFilterChip("全レア", encyRarityFilter === "all", () => {
+                encyRarityFilter = "all";
+                syncRarityButtons();
+                renderFilteredGrid();
+            });
+            rarityButtons.push({ value: "all", btn: allRarityBtn });
+            rarityRow.append(allRarityBtn);
+
+            for (const rarity of RARITY_FILTERS) {
+                const btn = createFilterChip(rarity, encyRarityFilter === rarity, () => {
+                    encyRarityFilter = encyRarityFilter === rarity ? "all" : rarity;
+                    syncRarityButtons();
+                    renderFilteredGrid();
+                });
+                rarityButtons.push({ value: rarity, btn });
+                rarityRow.append(btn);
+            }
+
+            filtersWrap.append(packRow, rarityRow);
+            body.append(filtersWrap, emptyFilterMsg, grid);
+            renderFilteredGrid();
         };
 
-        const buildShop = (body: HTMLElement): void => {
-            const lead = document.createElement("p");
-            lead.className = "menu-info-lead";
-            lead.textContent = `所持コイン: ${getCoins().toLocaleString("ja-JP")} !（魚のレベルアップ・進化・飼育道具はアクアリウム画面から利用できます）`;
-            body.append(lead);
+        const renderActiveBuffsPanel = (): void => {
+            const fishInTank = aquariumView.getAllStockedFish();
+            const activeBuffs = aquariumView.computeActiveFishBuffs();
+            const items: HTMLLIElement[] = [];
 
-            const shopItems = [
-                { title: "餌やり", desc: "水槽の魚に餌をあげて元気に保つ" },
-                { title: "ろ過装置の使用", desc: "水質をきれいにして病気リスクを下げる" },
-                { title: "病気治療薬の使用", desc: "病気になった魚を治療する" },
-                { title: "水槽の飼育上限解放", desc: "水槽に入れられる魚の上限数を増やす" },
-            ];
+            for (const type of BUFF_TYPES) {
+                const rawValue = activeBuffs[type];
+                if (Math.abs(rawValue) <= 1e-9) continue;
 
-            const list = document.createElement("div");
-            list.className = "menu-info-list";
-            for (const item of shopItems) {
-                const row = document.createElement("div");
-                row.className = "menu-info-row";
+                const li = document.createElement("li");
+                li.className = rawValue < 0
+                    ? "menu-buff-panel-item menu-buff-panel-item--negative"
+                    : "menu-buff-panel-item";
 
-                const texts = document.createElement("div");
-                texts.className = "menu-info-row-texts";
+                const name = document.createElement("span");
+                name.className = "menu-buff-panel-name";
+                name.textContent = BUFF_LABELS[type];
 
-                const title = document.createElement("span");
-                title.className = "menu-info-row-title";
-                title.textContent = item.title;
+                const val = document.createElement("span");
+                val.className = "menu-buff-panel-val";
+                val.textContent = formatFishBuffValue(rawValue);
 
-                const sub = document.createElement("span");
-                sub.className = "menu-info-row-sub";
-                sub.textContent = item.desc;
-
-                texts.append(title, sub);
-
-                const badge = document.createElement("span");
-                badge.className = "menu-info-badge menu-info-badge--muted";
-                badge.textContent = "準備中";
-
-                row.append(texts, badge);
-                list.append(row);
+                li.append(name, val);
+                items.push(li);
             }
-            body.append(list);
-        };
 
-        const buildMissions = (body: HTMLElement): void => {
-            const totalCoins = getCoins();
-            const allFish = getAllRegisteredFish();
-            const ownedCount = allFish.filter((fish) => fish.isOwned).length;
-            const evolvedCount = allFish.filter((fish) => fish instanceof SuperFish && fish.isEvolved).length;
-            const clearedStages = Object.keys(loadHighScores()).length;
-            const activeBuffs = computeActiveFishBuffs();
-
-            const missions = [
-                {
-                    title: "水槽に魚を入れよう",
-                    desc: "アクアリウム画面から1匹以上を飼育する",
-                    done: activeBuffs.stockedFishCount > 0,
-                    progress: `${activeBuffs.stockedFishCount} / 1`,
-                },
-                {
-                    title: "釣り (音ゲー) をプレイしよう",
-                    desc: "お好きな楽曲・難易度で1曲完走する",
-                    done: clearedStages > 0,
-                    progress: `${Math.min(clearedStages, 1)} / 1`,
-                },
-                {
-                    title: "魚カードを集めよう",
-                    desc: "パック開封や釣り報酬でカードを1種類以上獲得する",
-                    done: ownedCount > 0,
-                    progress: `${ownedCount} / 1`,
-                },
-                {
-                    title: "?R の魚を !R へ進化させよう",
-                    desc: "条件を満たした ?R の魚をアクアリウムで !R に進化させる",
-                    done: evolvedCount > 0,
-                    progress: `${evolvedCount} / 1`,
-                },
-                {
-                    title: "コインを 1,000 ! 集めよう",
-                    desc: "コンボを繋げてコインを大量ゲットしよう",
-                    done: totalCoins >= 1000,
-                    progress: `${Math.min(totalCoins, 1000).toLocaleString("ja-JP")} / 1,000`,
-                },
-            ];
-
-            const list = document.createElement("div");
-            list.className = "menu-info-list";
-            for (const mission of missions) {
-                const row = document.createElement("div");
-                row.className = mission.done ? "menu-info-row menu-info-row--done" : "menu-info-row";
-
-                const texts = document.createElement("div");
-                texts.className = "menu-info-row-texts";
-
-                const title = document.createElement("span");
-                title.className = "menu-info-row-title";
-                title.textContent = mission.title;
-
-                const sub = document.createElement("span");
-                sub.className = "menu-info-row-sub";
-                sub.textContent = mission.desc;
-
-                texts.append(title, sub);
-
-                const badge = document.createElement("span");
-                badge.className = mission.done ? "menu-info-badge menu-info-badge--done" : "menu-info-badge";
-                badge.textContent = mission.done ? "達成!" : mission.progress;
-
-                row.append(texts, badge);
-                list.append(row);
+            buffListEl.replaceChildren(...items);
+            buffCountEl.textContent = `${items.length}`;
+            buffEmptyEl.hidden = items.length > 0;
+            if (items.length === 0) {
+                buffEmptyEl.textContent = fishInTank.length === 0
+                    ? "魚を水槽に入れると効果が発動します"
+                    : "発動中のバフはありません";
             }
-            body.append(list);
+            buffSickNoteEl.hidden = !fishInTank.some((fish) => fish.isSick);
+            if (!buffSickNoteEl.hidden) {
+                buffSickNoteEl.textContent = `※ 病気の魚は各効果の基礎値に ${formatFishBuffValue(-SICKNESS_BUFF_PENALTY)} の補正`;
+            }
         };
 
         const renderAquariumPreview = (): void => {
-            const fishInTank = aquarium.getFish();
-            navTankBadge.textContent = `${fishInTank.length}/${aquarium.capacity}`;
+            const { id, habitat } = getSelectedAquarium();
+            if (previewAquariumId !== id) renderer?.clearFish();
+            previewAquariumId = id;
+            menu.dataset.habitat = habitat;
+            ambientBackdrop?.setHabitat(habitat);
+            renderer?.setHabitat(habitat);
+            bgm.setHabitat(habitat);
+            const fishInTank = aquariumView.getFishInAquarium(id);
+            const tankLabel = `${HABITAT_LABELS[habitat]}の水槽`;
+            canvas.setAttribute("aria-label", tankLabel);
+            emptyTextEl.textContent = `${tankLabel}にまだ魚がいません`;
             emptyTankEl.hidden = fishInTank.length > 0;
             renderer?.setFish(fishInTank);
+            renderActiveBuffsPanel();
+            updateTankHpUi();
         };
 
-        canvas.addEventListener(
-            "pointermove",
-            (event) => {
-                if (!renderer) return;
-                const bounds = canvas.getBoundingClientRect();
-                const hovered = renderer.getFishAt(event.clientX - bounds.left, event.clientY - bounds.top);
-                canvas.classList.toggle("is-fish-hover", hovered !== undefined);
+        tankSwitchBtn.addEventListener(
+            "click",
+            () => {
+                const aquariums = aquariumView.getAquariums();
+                if (aquariums.length < 2) return;
+                const currentId = getSelectedAquarium().id;
+                const currentIndex = aquariums.findIndex((tank) => tank.id === currentId);
+                const nextTank = aquariums[(currentIndex + 1 + aquariums.length) % aquariums.length];
+                if (!nextTank || !selectAquarium(nextTank.id)) return;
+                renderHeaderStats();
+                renderAquariumPreview();
+            },
+            { signal },
+        );
+
+        aquariumFishEvents.addEventListener("stocking-updated", () => {
+            renderHeaderStats();
+            renderAquariumPreview();
+        }, { signal });
+
+        aquariumFishEvents.addEventListener(
+            "fish-died",
+            () => {
+                renderer?.animateDeaths();
+                renderHeaderStats();
+                renderAquariumPreview();
+                if (!infoModal.hidden) {
+                    if (activeInfoKind === "detail" && !activeDetailFish?.isOwned) {
+                        closeInfoModal();
+                    } else if (activeInfoKind === "encyclopedia") {
+                        openInfoModal("図鑑", lastInfoTrigger, "encyclopedia", buildEncyclopedia);
+                    }
+                }
+            },
+            { signal },
+        );
+
+        aquariumFishEvents.addEventListener(
+            "care-updated",
+            () => {
+                renderHeaderStats();
+                renderActiveBuffsPanel();
+                updateTankHpUi();
+                if (!infoModal.hidden) {
+                    if (activeInfoKind === "detail" && activeDetailFish?.isOwned) {
+                        openFishDetail(activeDetailFish, lastInfoTrigger, detailFromEncyclopedia);
+                    } else if (activeInfoKind === "encyclopedia") {
+                        openInfoModal("図鑑", lastInfoTrigger, "encyclopedia", buildEncyclopedia);
+                    }
+                }
             },
             { signal },
         );
@@ -577,10 +798,16 @@ export const menuScene: Scene = {
         canvas.addEventListener(
             "click",
             (event) => {
-                if (!renderer) return;
                 const bounds = canvas.getBoundingClientRect();
-                const fish = renderer.getFishAt(event.clientX - bounds.left, event.clientY - bounds.top);
-                if (fish) openFishDetail(fish, null);
+                const x = event.clientX - bounds.left;
+                const y = event.clientY - bounds.top;
+                const fish = renderer?.getFishAt(x, y);
+                if (fish) {
+                    openFishDetail(fish, null, false);
+                    return;
+                }
+                ambientBackdrop?.addRipple(event.clientX, event.clientY);
+                renderer?.attractFish(x, y);
             },
             { signal },
         );
@@ -610,6 +837,11 @@ export const menuScene: Scene = {
             "keydown",
             (event) => {
                 if (event.key !== "Escape") return;
+                if (!speedInputEl.hidden) {
+                    commitSpeedInput(false);
+                    speedValueEl.focus();
+                    return;
+                }
                 if (!settingsModal.hidden) closeSettings();
                 if (!infoModal.hidden) closeInfoModal();
             },
@@ -618,19 +850,40 @@ export const menuScene: Scene = {
 
         encyclopediaBtn.addEventListener(
             "click",
-            () => openInfoModal("図鑑", encyclopediaBtn, buildEncyclopedia),
+            () => {
+                activeDetailFish = null;
+                openInfoModal("図鑑", encyclopediaBtn, "encyclopedia", buildEncyclopedia);
+            },
             { signal },
         );
 
-        shopBtn.addEventListener(
+        careAlertBtn.addEventListener(
             "click",
-            () => openInfoModal("ショップ", shopBtn, buildShop),
+            () => {
+                const current = getSelectedAquarium();
+                const aquariums = aquariumView.getAquariums();
+                const hasSick = (id: string) => aquariumView.getFishInAquarium(id).some((fish) => fish.isSick);
+                const hasWeak = (id: string) => aquariumView.getFishInAquarium(id).some((fish) => isFishWeakened(fish));
+
+                const targetTank = hasSick(current.id)
+                    ? current
+                    : aquariums.find((tank) => hasSick(tank.id))
+                        ?? (hasWeak(current.id) ? current : aquariums.find((tank) => hasWeak(tank.id)));
+                if (targetTank && targetTank.id !== current.id) {
+                    selectAquarium(targetTank.id);
+                }
+                changeScene("aquariumScene");
+            },
             { signal },
         );
 
-        missionBtn.addEventListener(
+        buffToggleBtn.addEventListener(
             "click",
-            () => openInfoModal("ミッション", missionBtn, buildMissions),
+            () => {
+                const expanded = buffToggleBtn.getAttribute("aria-expanded") !== "true";
+                buffToggleBtn.setAttribute("aria-expanded", String(expanded));
+                buffBodyEl.hidden = !expanded;
+            },
             { signal },
         );
 
@@ -645,7 +898,7 @@ export const menuScene: Scene = {
         volumeSlider.addEventListener(
             "change",
             () => {
-                playTestTone(isSoundMuted() ? 0 : masterVolume);
+                playTestTone(getMasterVolume() * 100);
             },
             { signal },
         );
@@ -653,7 +906,7 @@ export const menuScene: Scene = {
         volumeTestBtn.addEventListener(
             "click",
             () => {
-                const activeVolume = isSoundMuted() ? 0 : masterVolume;
+                const activeVolume = getMasterVolume() * 100;
                 if (activeVolume === 0) {
                     settingsStatusEl.textContent = "ミュート中です。音量を上げるとテスト音が再生されます。";
                     return;
@@ -664,9 +917,29 @@ export const menuScene: Scene = {
             { signal },
         );
 
+        speedValueEl.addEventListener("click", openSpeedInput, { signal });
+        speedInputEl.addEventListener("blur", () => commitSpeedInput(true), { signal });
+        speedInputEl.addEventListener(
+            "keydown",
+            (event) => {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    commitSpeedInput(true);
+                    speedValueEl.focus();
+                } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    commitSpeedInput(false);
+                    speedValueEl.focus();
+                }
+            },
+            { signal },
+        );
+
         speedDownBtn.addEventListener(
             "click",
             () => {
+                commitSpeedInput(false);
                 setNoteSpeed(getNoteSpeed() - 0.1);
                 syncSpeedUi();
             },
@@ -676,6 +949,7 @@ export const menuScene: Scene = {
         speedUpBtn.addEventListener(
             "click",
             () => {
+                commitSpeedInput(false);
                 setNoteSpeed(getNoteSpeed() + 0.1);
                 syncSpeedUi();
             },
@@ -752,6 +1026,7 @@ export const menuScene: Scene = {
         syncVolumeUi();
         syncSpeedUi();
         renderAquariumPreview();
+        bgm.start();
     },
 
     exit(): void {
@@ -759,3 +1034,10 @@ export const menuScene: Scene = {
         dispose = undefined;
     },
 };
+
+if (import.meta.hot) {
+    import.meta.hot.dispose(() => {
+        dispose?.();
+        dispose = undefined;
+    });
+}

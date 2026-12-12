@@ -1,21 +1,82 @@
-<div class="rs-root">
+<div class="rs-root" data-track="seijaku">
+    <div class="rs-bg-sea rs-bg-sea--seijaku" aria-hidden="true"></div>
+    <div class="rs-bg-sea rs-bg-sea--unmei" aria-hidden="true"></div>
+    <div class="rs-bg-sea rs-bg-sea--packC" aria-hidden="true"></div>
+    <div class="rs-bg-sea rs-bg-sea--tokoyo" aria-hidden="true"></div>
+    <div class="rs-bg-sea rs-bg-sea--geometricTides" aria-hidden="true"></div>
     <div class="rs-bg-caustics" aria-hidden="true"></div>
+    <div class="rs-bg-rays" aria-hidden="true">
+        <span class="rs-ray rs-ray--1"></span>
+        <span class="rs-ray rs-ray--2"></span>
+        <span class="rs-ray rs-ray--3"></span>
+        <span class="rs-ray rs-ray--4"></span>
+        <span class="rs-ray rs-ray--5"></span>
+    </div>
+    <div class="rs-bg-bubbles" aria-hidden="true">
+        <span class="rs-bubble rs-bubble--1"></span>
+        <span class="rs-bubble rs-bubble--2"></span>
+        <span class="rs-bubble rs-bubble--3"></span>
+        <span class="rs-bubble rs-bubble--4"></span>
+        <span class="rs-bubble rs-bubble--5"></span>
+        <span class="rs-bubble rs-bubble--6"></span>
+        <span class="rs-bubble rs-bubble--7"></span>
+        <span class="rs-bubble rs-bubble--8"></span>
+        <span class="rs-bubble rs-bubble--9"></span>
+        <span class="rs-bubble rs-bubble--10"></span>
+        <span class="rs-bubble rs-bubble--11"></span>
+        <span class="rs-bubble rs-bubble--12"></span>
+        <span class="rs-bubble rs-bubble--13"></span>
+        <span class="rs-bubble rs-bubble--14"></span>
+        <span class="rs-bubble rs-bubble--15"></span>
+        <span class="rs-bubble rs-bubble--16"></span>
+    </div>
+    <div class="rs-bg-sparkles" aria-hidden="true">
+        <span class="rs-sparkle rs-sparkle--1"></span>
+        <span class="rs-sparkle rs-sparkle--2"></span>
+        <span class="rs-sparkle rs-sparkle--3"></span>
+        <span class="rs-sparkle rs-sparkle--4"></span>
+        <span class="rs-sparkle rs-sparkle--5"></span>
+        <span class="rs-sparkle rs-sparkle--6"></span>
+        <span class="rs-sparkle rs-sparkle--7"></span>
+        <span class="rs-sparkle rs-sparkle--8"></span>
+        <span class="rs-sparkle rs-sparkle--9"></span>
+        <span class="rs-sparkle rs-sparkle--10"></span>
+    </div>
     <header class="rs-header">
         <button type="button" id="GoMenu" class="rs-btn-back">← メニュー</button>
         <div class="rs-title-group">
             <span class="rs-title-icon">♪</span>
             <h1 class="rs-title">釣りステージ選択 <span class="rs-bang">!</span></h1>
         </div>
-        <div class="rs-header-right">
-            <div class="rs-wallet-pill">
-                <span class="rs-coin-badge">!</span>
-                <span id="rsTotalCoins">0</span>
+        <div class="rs-top-bar">
+            <div class="rs-top-item" title="所持コイン">
+                <span class="rs-top-coin-icon" aria-hidden="true">!</span>
+                <span id="rsTotalCoins" class="rs-top-value">0</span>
             </div>
-            <div class="rs-wallet-pill">
-                <span class="rs-pack-icon">📦</span>
-                <span id="rsTotalPacks">0</span>
-            </div>
-            <button type="button" id="rsMuteBtn" class="rs-icon-btn" title="サウンド切替">🔊</button>
+
+            <div class="rs-top-divider" aria-hidden="true"></div>
+
+            <button type="button" id="rsGoPackTop" class="rs-top-item rs-top-item--btn" title="パック開封へ">
+                <svg class="rs-pack-mini-svg" viewBox="0 0 34 42" aria-hidden="true">
+                    <rect x="4" y="4" width="26" height="34" rx="3" fill="#f3dfc1" stroke="#3c2a1e" stroke-width="2.2"/>
+                    <path d="M4 10h26M4 32h26" stroke="#b98a5b" stroke-width="1.8"/>
+                    <path d="M10 21h14" stroke="#c86b52" stroke-width="2.4" stroke-linecap="round"/>
+                    <circle cx="17" cy="21" r="3.2" fill="#e08956"/>
+                </svg>
+                <span class="rs-top-text">パック × <strong id="rsTotalPacks">0</strong></span>
+            </button>
+
+            <div class="rs-top-divider" aria-hidden="true"></div>
+
+            <button type="button" id="rsSettingsBtn" class="rs-top-item rs-top-item--btn" aria-label="設定を開く">
+                <svg class="rs-gear-svg" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                        fill="currentColor"
+                        d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.49.49 0 0 0 .49.42h3.84a.49.49 0 0 0 .49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.4A3.4 3.4 0 1 1 12 8.6a3.4 3.4 0 0 1 0 6.8Z"
+                    />
+                </svg>
+                <span class="rs-top-text">設定</span>
+            </button>
         </div>
     </header>
 
@@ -29,16 +90,16 @@
             <div id="rsJacket" class="rs-jacket">
                 <div class="rs-jacket-waves" aria-hidden="true"></div>
                 <div class="rs-jacket-top">
-                    <span id="rsPackTag" class="rs-pack-tag">通常海パック</span>
+                    <span id="rsPackTag" class="rs-pack-tag"></span>
                     <button type="button" id="rsPreviewBtn" class="rs-preview-btn">♪ 試聴する</button>
                 </div>
                 <div class="rs-jacket-body">
-                    <h2 id="rsSongTitle" class="rs-song-title">Ocean Symphony</h2>
-                    <p id="rsSongSubtitle" class="rs-song-subtitle">きらめく南国の海で釣り始め！</p>
+                    <h2 id="rsSongTitle" class="rs-song-title">静寂の底へ</h2>
+                    <p id="rsSongSubtitle" class="rs-song-subtitle">静かな海の底へ沈む、蒼くきらめくグルーヴ</p>
                 </div>
                 <div class="rs-jacket-meta">
-                    <span>♪ BPM <strong id="rsBpm">158</strong></span>
-                    <span>⏱ 約1分35秒</span>
+                    <span>♪ BPM <strong id="rsBpm">120</strong></span>
+                    <span>⏱ <strong id="rsDuration">約2分27秒</strong></span>
                     <span>🦈 敵襲来度: <strong id="rsThreat">低</strong></span>
                 </div>
             </div>
@@ -46,16 +107,24 @@
             <div class="rs-diff-section">
                 <div class="rs-diff-tabs">
                     <button type="button" class="rs-diff-tab" data-diff="easy">
+                        <span class="rs-diff-bangs" aria-hidden="true">!</span>
                         <span class="rs-diff-name">EASY</span>
                         <span class="rs-diff-lv" id="rsLvEasy">Lv.3</span>
                     </button>
                     <button type="button" class="rs-diff-tab" data-diff="normal">
+                        <span class="rs-diff-bangs" aria-hidden="true">!!</span>
                         <span class="rs-diff-name">NORMAL</span>
                         <span class="rs-diff-lv" id="rsLvNormal">Lv.6</span>
                     </button>
                     <button type="button" class="rs-diff-tab" data-diff="hard">
+                        <span class="rs-diff-bangs" aria-hidden="true">!!!</span>
                         <span class="rs-diff-name">HARD</span>
                         <span class="rs-diff-lv" id="rsLvHard">Lv.9</span>
+                    </button>
+                    <button type="button" class="rs-diff-tab" data-diff="expert">
+                        <span class="rs-diff-bangs" aria-hidden="true">!!!!</span>
+                        <span class="rs-diff-name">EXPERT</span>
+                        <span class="rs-diff-lv" id="rsLvExpert">Lv.12</span>
                     </button>
                 </div>
             </div>
@@ -65,14 +134,41 @@
                     <div class="rs-info-label">ハイスコア</div>
                     <div class="rs-info-value" id="rsBestScore">---</div>
                 </div>
-                <div class="rs-info-box">
-                    <div class="rs-info-label">ノーツ速度</div>
-                    <div class="rs-speed-control">
-                        <button type="button" id="rsSpeedDown" class="rs-step-btn">−</button>
-                        <span id="rsSpeedVal" class="rs-speed-val">1.5x</span>
-                        <button type="button" id="rsSpeedUp" class="rs-step-btn">＋</button>
+                <div class="rs-info-box rs-info-box--speed">
+                    <div class="rs-speed-left">
+                        <div class="rs-info-label">ノーツ速度</div>
+                        <div class="rs-speed-control">
+                            <button type="button" id="rsSpeedDown" class="rs-step-btn">−</button>
+                            <button type="button" id="rsSpeedVal" class="rs-speed-val" title="タップして直接入力 (1.0〜4.5)">1.5x</button>
+                            <input
+                                type="text"
+                                id="rsSpeedInput"
+                                class="rs-speed-input is-hidden"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                aria-label="ノーツ速度を入力 (1.0〜4.5)"
+                            />
+                            <button type="button" id="rsSpeedUp" class="rs-step-btn">＋</button>
+                        </div>
+                    </div>
+                    <div id="rsSpeedPreview" class="rs-speed-preview" title="実際のノーツ落下速度プレビュー" aria-hidden="true">
+                        <div class="rs-speed-preview-lane">
+                            <span class="rs-speed-preview-note"></span>
+                            <span class="rs-speed-preview-judge"></span>
+                        </div>
                     </div>
                 </div>
+            </div>
+
+            <div class="rs-tank-stamina-box">
+                <div class="rs-tank-stamina-head">
+                    <span>🐠 飼育場 HP（スタミナ）</span>
+                    <span id="rsTankHpText" class="rs-tank-hp-text">100 / 100</span>
+                </div>
+                <div class="rs-tank-bar-track">
+                    <div id="rsTankHpFill" class="rs-tank-bar-fill"></div>
+                </div>
+                <div id="rsTankRegenHint" class="rs-tank-regen-hint">MAX</div>
             </div>
 
             <div class="rs-controls-hint">
@@ -86,4 +182,22 @@
             </button>
         </section>
     </main>
+
+    <!-- Settings Overlay (synced with Menu settings) -->
+    <div id="rsSettingsModal" class="rs-settings-overlay is-hidden">
+        <div class="rs-settings-card">
+            <div class="rs-settings-head">
+                <h2 class="rs-settings-title">設定</h2>
+                <button type="button" id="rsSettingsClose" class="rs-settings-close" aria-label="閉じる">✕</button>
+            </div>
+            <div class="rs-settings-row">
+                <span class="rs-settings-label">サウンド</span>
+                <button type="button" id="rsMuteBtn" class="rs-settings-toggle">🔊 ON</button>
+            </div>
+            <div class="rs-settings-row">
+                <span class="rs-settings-label">音量 <strong id="rsVolText">80%</strong></span>
+                <input type="range" id="rsVolRange" class="rs-settings-range" min="0" max="100" step="5" value="80" />
+            </div>
+        </div>
+    </div>
 </div>

@@ -9,38 +9,59 @@
         <div class="rg-touch-lane" data-lane="3"></div>
     </div>
 
-    <!-- Top-Left HUD: Song Title & Score -->
-    <div class="rg-hud-tl">
-        <div id="rgSongLabel" class="rg-song-label">Ocean Symphony - Easy</div>
-        <div id="rgScoreValue" class="rg-score-value">000,000</div>
-        <div class="rg-progress-track">
-            <div id="rgProgressFill" class="rg-progress-fill"></div>
-        </div>
-    </div>
-
-    <!-- Top-Center HUD: Combo & Multiplier -->
-    <div id="rgComboBox" class="rg-hud-tc is-hidden">
-        <div class="rg-combo-label">COMBO</div>
-        <div class="rg-combo-num-wrap">
-            <span class="rg-combo-rays" aria-hidden="true"></span>
-            <span id="rgComboNum" class="rg-combo-num">0</span>
-        </div>
-        <div id="rgComboMult" class="rg-combo-mult">COMBO × 1.0!</div>
-    </div>
-
-    <!-- Top-Right HUD: Coins, Packs, Enemy Alert, Pause -->
-    <div class="rg-hud-tr">
-        <div class="rg-hud-tr-row">
-            <div class="rg-coin-pill">
-                <span class="rg-coin-icon">!</span>
-                <span id="rgCoinsValue" class="rg-coin-num">0</span>
+    <!-- Top-Left Group: Score HUD + Combo HUD (kept completely off the note lanes) -->
+    <div class="rg-hud-tl-group">
+        <div class="rg-hud-tl">
+            <div id="rgSongLabel" class="rg-song-label">静寂の底へ - Easy</div>
+            <div id="rgScoreValue" class="rg-score-value">000,000</div>
+            <div class="rg-progress-track">
+                <div id="rgProgressFill" class="rg-progress-fill"></div>
             </div>
-            <button type="button" id="rgPauseBtn" class="rg-pause-btn" title="ポーズ (Esc)">❚❚</button>
         </div>
-        <div class="rg-pack-pill">
-            <span class="rg-pack-badge">!</span>
-            <span>パック × <strong id="rgPacksValue">0</strong></span>
+
+        <div id="rgComboBox" class="rg-hud-tc is-hidden">
+            <div class="rg-combo-label">COMBO</div>
+            <div class="rg-combo-num-wrap">
+                <span class="rg-combo-rays" aria-hidden="true"></span>
+                <span id="rgComboNum" class="rg-combo-num">0</span>
+            </div>
+            <div id="rgComboMult" class="rg-combo-mult">COMBO × 1.0!</div>
         </div>
+    </div>
+
+    <!-- Top-Right HUD: Menu-matched Coins, Packs, Settings Bar + Enemy Alert -->
+    <div class="rg-hud-tr">
+        <div class="rg-top-bar">
+            <div class="rg-top-item" title="獲得コイン">
+                <span class="rg-top-coin-icon" aria-hidden="true">!</span>
+                <span id="rgCoinsValue" class="rg-top-value">0</span>
+            </div>
+
+            <div class="rg-top-divider" aria-hidden="true"></div>
+
+            <div class="rg-top-item" title="獲得パック">
+                <svg class="rg-pack-mini-svg" viewBox="0 0 34 42" aria-hidden="true">
+                    <rect x="4" y="4" width="26" height="34" rx="3" fill="#f3dfc1" stroke="#3c2a1e" stroke-width="2.2"/>
+                    <path d="M4 10h26M4 32h26" stroke="#b98a5b" stroke-width="1.8"/>
+                    <path d="M10 21h14" stroke="#c86b52" stroke-width="2.4" stroke-linecap="round"/>
+                    <circle cx="17" cy="21" r="3.2" fill="#e08956"/>
+                </svg>
+                <span class="rg-top-text">パック × <strong id="rgPacksValue">0</strong></span>
+            </div>
+
+            <div class="rg-top-divider" aria-hidden="true"></div>
+
+            <button type="button" id="rgPauseBtn" class="rg-top-item rg-top-item--btn" title="ポーズ・設定 (Esc)">
+                <svg class="rg-gear-svg" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                        fill="currentColor"
+                        d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.49.49 0 0 0 .49.42h3.84a.49.49 0 0 0 .49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.4A3.4 3.4 0 1 1 12 8.6a3.4 3.4 0 0 1 0 6.8Z"
+                    />
+                </svg>
+                <span class="rg-top-text">設定</span>
+            </button>
+        </div>
+
         <div id="rgAlertPill" class="rg-alert-pill is-hidden">
             <span>⚠</span>
             <span id="rgAlertText">サメ接近中!?</span>
@@ -54,6 +75,14 @@
     <div id="rgReadyOverlay" class="rg-ready-overlay">
         <div id="rgReadyText" class="rg-ready-text">LOADING...</div>
         <div class="rg-ready-sub">D / F / J / K または 画面4レーンをタップ！</div>
+    </div>
+
+    <!-- Finish Banner Overlay (GAME CLEAR / ALL GREAT / ALL PERFECT / FAILED) -->
+    <div id="rgFinishOverlay" class="rg-finish-overlay is-hidden">
+        <div class="rg-finish-band">
+            <div id="rgFinishTitle" class="rg-finish-title">GAME CLEAR</div>
+            <div id="rgFinishSub" class="rg-finish-sub is-hidden">ALL PERFECT</div>
+        </div>
     </div>
 
     <!-- Pause Overlay -->

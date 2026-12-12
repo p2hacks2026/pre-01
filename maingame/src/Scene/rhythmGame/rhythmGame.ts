@@ -1,25 +1,31 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
-import { aquarium } from "../../Aquarium/Aquarium.ts";
-import { advanceSuperFishPlayCounts, computeActiveFishBuffs } from "../../Aquarium/fishEffects.ts";
-import { grantRewards, saveRewards } from "../../SaveDataManager/saveDataManager.ts";
+import { isRotationPromptVisible, onRotationPromptShown } from "../../ui/gameDisplay.ts";
+import {
+    aquariumView,
+    grantRewards,
+    tickAquariumVitals,
+    wipeAllAquariums,
+} from "../../SaveDataManager/saveDataManager.ts";
 import type { PackRarity } from "../../SaveData/rewards.ts";
 import html from "./index.html?raw";
 import "./style.css";
 import {
     DIFFICULTY_LABELS,
+    getCurrentTankHp,
     getNoteSpeed,
     getSelectedDifficulty,
     getSelectedSong,
     saveHighScore,
+    saveTankHp,
     setLastResult,
 } from "../rhythmSelect/songs.ts";
 import type { RhythmPlayResult } from "../rhythmSelect/songs.ts";
 import { getCards, getFishIdsByPack, getFishIdsByRarity } from "../../cards/getCard.ts";
-import type { Fish } from "../../fishData/class/fish.ts";
-import { SuperFish } from "../../fishData/class/superFish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
+import type { Rarity } from "../../fishData/type/rarity.ts";
 import { RhythmAudioEngine } from "./audioEngine.ts";
-import { generateChart } from "./chartGenerator.ts";
+import { analyzeSongAudioBuffer } from "./audioAnalyzer.ts";
+import { generateChart, getHoldNoteLaneAt } from "./chartGenerator.ts";
 import type { ChartNote, EnemyRaidSpec, TrackSide } from "./chartGenerator.ts";
 import {
     computeTrackGeometry,
@@ -35,14 +41,21 @@ import type {
     SplashEffect,
     TankSplashAnim,
 } from "./renderer.ts";
-import { formatFishEffects, renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { formatFishEffects } from "../../cards/cardAssets.ts";
 
-const PERFECT_WIN = 0.048;
-const GREAT_WIN = 0.095;
-const GOOD_WIN = 0.14;
-const BAD_WIN = 0.225;
-const MISS_CUTOFF = 0.155;
-const EMPTY_SPAM_WINDOW = 0.45; // seconds between empty taps that triggers anti-mash penalty
+// Judgment tightness preset (change 1 line to revert to previous relaxed windows if needed)
+const JUDGMENT_PRESET: "arcade" | "relaxed" = "arcade";
+
+const PERFECT_WIN = JUDGMENT_PRESET === "arcade" ? 0.042 : 0.048;
+const GREAT_WIN = JUDGMENT_PRESET === "arcade" ? 0.082 : 0.095;
+const GOOD_WIN = JUDGMENT_PRESET === "arcade" ? 0.115 : 0.14;
+const BAD_WIN = JUDGMENT_PRESET === "arcade" ? 0.175 : 0.225;
+const MISS_CUTOFF = JUDGMENT_PRESET === "arcade" ? 0.135 : 0.155;
+const GOOD_BREAKS_COMBO = JUDGMENT_PRESET === "arcade";
+const ROD_MAX_HP = 10;
+const ROD_MISS_DAMAGE = 2;
+const ROD_BAD_DAMAGE = 1;
+const ROD_REVIVE_SEC = 40; // seconds until a broken rod automatically revives
 
 const KEY_TO_LANE: Record<string, 0 | 1 | 2 | 3> = {
     KeyD: 0,
@@ -83,8 +96,10 @@ export const rhythmGameScene: Scene = {
         const song = getSelectedSong();
         const difficulty = getSelectedDifficulty();
         const noteSpeed = getNoteSpeed();
+        // Unified note speed across all difficulties (Easy / Normal / Hard / Expert)
         const approachTime = 2.0 / noteSpeed; // Higher speed = shorter approach time
 
+        const rootEl = container.querySelector<HTMLElement>(".rg-root")!;
         const canvas = container.querySelector<HTMLCanvasElement>("#rgCanvas")!;
         const ctx = canvas.getContext("2d")!;
 
@@ -101,6 +116,9 @@ export const rhythmGameScene: Scene = {
         const dropToastEl = container.querySelector<HTMLElement>("#rgDropToast")!;
         const readyOverlayEl = container.querySelector<HTMLElement>("#rgReadyOverlay")!;
         const readyTextEl = container.querySelector<HTMLElement>("#rgReadyText")!;
+        const finishOverlayEl = container.querySelector<HTMLElement>("#rgFinishOverlay")!;
+        const finishTitleEl = container.querySelector<HTMLElement>("#rgFinishTitle")!;
+        const finishSubEl = container.querySelector<HTMLElement>("#rgFinishSub")!;
         const pauseOverlayEl = container.querySelector<HTMLElement>("#rgPauseOverlay")!;
         const touchLanesEl = container.querySelector<HTMLElement>("#rgTouchLanes")!;
 
@@ -113,6 +131,7 @@ export const rhythmGameScene: Scene = {
         let spawnedRaidIds = new Set<number>();
         let activeEnemies: ActiveEnemyState[] = [];
         let totalDuration = song.durationSec;
+        let beatOffsetSec = 0;
 
         let isStarted = false;
         let isPaused = false;
@@ -121,12 +140,17 @@ export const rhythmGameScene: Scene = {
         let lastFrameTs = performance.now();
         let visualTime = 0;
 
-        // Snapshot the stocked fish's buffs for this play.
-        const fishBuffs = computeActiveFishBuffs();
+        // Refresh aquarium vitals (hunger/hp) before snapshotting stocked fish buffs for this play.
+        tickAquariumVitals();
+        const fishBuffs = aquariumView.computeActiveFishBuffs();
         const maxTankHp = Math.max(50, Math.round(100 * (1 + fishBuffs.habitatHp)));
-        const defenseMult = Math.max(0.2, 1 - fishBuffs.habitatDefense);
-        const regenPerSec = Math.max(0, fishBuffs.habitatRegeneration * 3.0);
+        // Cap the damage multiplier when HP and sickness penalties make defense negative.
+        const defenseMult = Math.max(0.2, Math.min(1.5, 1 - fishBuffs.habitatDefense));
         const missCancelChance = Math.max(0, Math.min(0.6, fishBuffs.missCancel));
+
+        // Carry over aquarium HP (stamina) from previous play + off-play recovery
+        let tankHp = Math.max(1, getCurrentTankHp(maxTankHp, fishBuffs.habitatRegeneration));
+        let tankDamageFlash = 0;
 
         // Score, combo & rewards
         let score = 0;
@@ -139,23 +163,44 @@ export const rhythmGameScene: Scene = {
         let missCount = 0;
         let missCanceledCount = 0;
         let coinsEarned = 0;
-        const lastEmptyTapTime: [number, number, number, number] = [-10, -10, -10, -10];
         const packsEarned: Record<PackRarity, number> = { normal: 0, R: 0, SR: 0, "?R": 0 };
         const caughtFishIds: FishId[] = [];
         let enemiesDefeated = 0;
-        let tankHp = maxTankHp;
-        let tankDamageFlash = 0;
 
-        // Visual FX state
+        // Visual FX state (each rod has independent HP)
         const lanePressed: [boolean, boolean, boolean, boolean] = [false, false, false, false];
         const lanePressFlash: [number, number, number, number] = [0, 0, 0, 0];
-        const leftRod: RodVisualState = { targetLane: 0, currentLanePos: 0.4, whipAge: 0, pullStrength: 0.5 };
-        const rightRod: RodVisualState = { targetLane: 3, currentLanePos: 2.6, whipAge: 0, pullStrength: 0.5 };
+        const leftRod: RodVisualState = {
+            targetLane: 0,
+            currentLanePos: 0.4,
+            whipAge: 0,
+            pullStrength: 0.5,
+            hp: ROD_MAX_HP,
+            maxHp: ROD_MAX_HP,
+            reviveTimer: 0,
+            reviveDuration: ROD_REVIVE_SEC,
+            brokenFlash: 0,
+            reviveFlash: 0,
+        };
+        const rightRod: RodVisualState = {
+            targetLane: 3,
+            currentLanePos: 2.6,
+            whipAge: 0,
+            pullStrength: 0.5,
+            hp: ROD_MAX_HP,
+            maxHp: ROD_MAX_HP,
+            reviveTimer: 0,
+            reviveDuration: ROD_REVIVE_SEC,
+            brokenFlash: 0,
+            reviveFlash: 0,
+        };
         const splashes: SplashEffect[] = [];
         const caughtFishes: CaughtFishAnim[] = [];
         const tankSplashes: TankSplashAnim[] = [];
         const shotBeams: ShotBeam[] = [];
         let toastTimer: number | null = null;
+        let finishDelayTimer: number | null = null;
+        let finishTransitionTimer: number | null = null;
 
         const FISH_PALETTES = [
             { body: "#2563eb", belly: "#dbeafe", fin: "#1e3a8a" },
@@ -175,16 +220,16 @@ export const rhythmGameScene: Scene = {
 
         resizeCanvas();
 
-        const showDropToast = (kicker: string, name: string, sub: string, card?: Fish): void => {
+        const showDropToast = (kicker: string, name: string, sub: string, showMysteryCard = false): void => {
             if (toastTimer !== null) {
                 window.clearTimeout(toastTimer);
             }
             dropToastEl.innerHTML = `
-                ${card ? renderFishCardHtml(card) : ""}
+                ${showMysteryCard ? '<div class="rg-mystery-card" aria-hidden="true"><span>?</span></div>' : ""}
                 <div class="rg-drop-toast-text">
                     <div class="rg-drop-toast-kicker">${kicker}</div>
                     <div class="rg-drop-toast-name">${name}</div>
-                    <div class="rg-drop-toast-sub">${sub}</div>
+                    <div class="rg-drop-toast-sub fish-effect-lines">${sub}</div>
                 </div>
             `;
             dropToastEl.classList.remove("is-hidden");
@@ -220,14 +265,20 @@ export const rhythmGameScene: Scene = {
             window.setTimeout(() => comboNumEl.classList.remove("is-pop"), 90);
         };
 
-        // Reward lottery on successful catch (PDF: 80% Coin, 15% Pack, 5% Direct Card + Fish Buffs!)
-        const rollCatchReward = (quality: "perfect" | "great" | "good"): void => {
+        type CatchOutcome =
+            | { kind: "fish" }
+            | { kind: "pack"; packRarity: PackRarity }
+            | { kind: "card"; cardRarity: Rarity };
+
+        // Reward lottery on successful catch (Pack & Direct Card rates scaled to 1/16 of original!)
+        const rollCatchReward = (quality: "perfect" | "great" | "good"): CatchOutcome => {
             const mult = computeComboMultiplier(combo);
             const coinAmountMult = Math.max(0.25, 1 + fishBuffs.coinAmount);
             const coinWeight = Math.max(0.1, 0.80 + fishBuffs.coinChance);
-            const packWeight = Math.max(0.05, 0.15 + fishBuffs.packChance);
-            const directWeight = 0.05;
-            const totalWeight = coinWeight + packWeight + directWeight;
+            const packWeight = Math.max(0.05 / 16, (0.15 + fishBuffs.packChance) / 16);
+            const directWeight = 0.05 / 16;
+            const directStart = coinWeight + packWeight;
+            const totalWeight = Math.max(1.0, directStart + directWeight);
             const r = Math.random() * totalWeight;
 
             const addCoinReward = (): void => {
@@ -236,17 +287,18 @@ export const rhythmGameScene: Scene = {
             };
             if (r < coinWeight) {
                 addCoinReward();
-            } else if (r < coinWeight + packWeight) {
+                return { kind: "fish" };
+            } else if (r < directStart) {
                 // Card pack drop; combo, difficulty & rarePackChance buff boost guaranteed-rarity packs
                 const rareBoost =
                     Math.min(0.18, combo * 0.002) +
-                    (difficulty === "hard" ? 0.08 : difficulty === "normal" ? 0.04 : 0) +
+                    (difficulty === "expert" ? 0.12 : difficulty === "hard" ? 0.08 : difficulty === "normal" ? 0.04 : 0) +
                     Math.max(0, fishBuffs.rarePackChance);
                 const pr = Math.random();
                 let rarity: PackRarity = "normal";
-                if (pr < 0.01 + rareBoost * 0.15) rarity = "?R";
-                else if (pr < 0.04 + rareBoost * 0.35) rarity = "SR";
-                else if (pr < 0.09 + rareBoost * 0.65) rarity = "R";
+                if (pr < Math.min(1, 0.01 + rareBoost * 0.15)) rarity = "?R";
+                else if (pr < Math.min(1, 0.04 + rareBoost * 0.35)) rarity = "SR";
+                else if (pr < Math.min(1, 0.09 + rareBoost * 0.65)) rarity = "R";
 
                 packsEarned[rarity]++;
                 if (rarity !== "normal") {
@@ -255,10 +307,11 @@ export const rhythmGameScene: Scene = {
                 } else {
                     audio.playPackDropSfx(false);
                 }
-            } else {
+                return { kind: "pack", packRarity: rarity };
+            } else if (r < directStart + directWeight) {
                 // 5% Direct Card Catch!
                 const cr = Math.random();
-                const diffBonus = difficulty === "hard" ? 0.06 : difficulty === "normal" ? 0.03 : 0;
+                const diffBonus = difficulty === "expert" ? 0.09 : difficulty === "hard" ? 0.06 : difficulty === "normal" ? 0.03 : 0;
                 const rarity = cr < 0.04 + diffBonus * 0.4 ? "?R"
                     : cr < 0.16 + diffBonus ? "SR"
                     : cr < 0.48 ? "R" : "C";
@@ -266,11 +319,14 @@ export const rhythmGameScene: Scene = {
                 const candidates = matching.length > 0 ? matching : getFishIdsByPack(song.packId);
                 if (candidates.length === 0) {
                     addCoinReward();
-                    return;
+                    return { kind: "fish" };
                 }
                 const id = candidates[Math.floor(Math.random() * candidates.length)];
                 const picked = getCards(id.packId, id.fishId);
-                if (!picked) return;
+                if (!picked) {
+                    addCoinReward();
+                    return { kind: "fish" };
+                }
 
                 caughtFishIds.push(id);
                 audio.playPackDropSfx(true);
@@ -278,15 +334,35 @@ export const rhythmGameScene: Scene = {
                     `🎣 激レア直接釣獲! [${picked.currentRarity}]`,
                     picked.name,
                     formatFishEffects(picked),
-                    picked
+                    true
+                );
+                return { kind: "card", cardRarity: picked.currentRarity };
+            }
+            return { kind: "fish" };
+        };
+
+        const applyRodDamage = (side: TrackSide, amount: number): void => {
+            const targetRod = side === "left" ? leftRod : rightRod;
+            if (targetRod.hp <= 0) return;
+            targetRod.hp = Math.max(0, Math.round((targetRod.hp - amount) * 10) / 10);
+            if (targetRod.hp === 0) {
+                targetRod.reviveTimer = ROD_REVIVE_SEC;
+                targetRod.brokenFlash = 1.0;
+                audio.playTankDamageSfx();
+                showDropToast(
+                    "⚠ 釣り竿破損!",
+                    `${side === "left" ? "左" : "右"}の釣り竿が壊れた！`,
+                    `40秒経過か被弾で復活（報酬・攻撃不可）`
                 );
             }
         };
 
-        const finishGame = (isTankWiped: boolean): void => {
+        const finishGame = (isTankWiped: boolean, immediate = false): void => {
             if (isFinished) return;
             isFinished = true;
             audio.stop();
+            pauseOverlayEl.classList.add("is-hidden");
+            alertPillEl.classList.add("is-hidden");
 
             const judgedTotal = perfectCount + greatCount + goodCount + badCount + missCount;
             const accuracy =
@@ -299,17 +375,31 @@ export const rhythmGameScene: Scene = {
                     : 0;
 
             const isCleared = !isTankWiped && accuracy >= 50 && judgedTotal > 0;
-            const isFullCombo = isCleared && missCount === 0 && badCount === 0 && judgedTotal > 0;
-            const isAllPerfect = isFullCombo && greatCount === 0 && goodCount === 0;
+            const isAllGreat =
+                isCleared &&
+                goodCount === 0 &&
+                badCount === 0 &&
+                missCount === 0 &&
+                judgedTotal > 0;
+            const isFullCombo =
+                isCleared &&
+                missCount === 0 &&
+                badCount === 0 &&
+                (!GOOD_BREAKS_COMBO || goodCount === 0) &&
+                judgedTotal > 0;
+            const isAllPerfect = isAllGreat && greatCount === 0;
             const rank = computeRank(accuracy, isCleared);
 
             const isNewRecord = isCleared
                 ? saveHighScore(song.id, difficulty, Math.round(score), rank, isFullCombo)
                 : false;
 
-            const alreadyEvolved = new Set(aquarium.getFish().filter(
-                (fish) => fish instanceof SuperFish && fish.isEvolved
-            ));
+            // If aquarium HP reached 0 (wiped), forfeit all coins, packs, and directly caught fish cards!
+            const finalCoinsEarned = isTankWiped ? 0 : coinsEarned;
+            const finalPacksEarned: Record<PackRarity, number> = isTankWiped
+                ? { normal: 0, R: 0, SR: 0, "?R": 0 }
+                : { ...packsEarned };
+            const finalCaughtFishIds: FishId[] = isTankWiped ? [] : [...caughtFishIds];
 
             const result: RhythmPlayResult = {
                 songId: song.id,
@@ -338,20 +428,60 @@ export const rhythmGameScene: Scene = {
                 enemiesDefeated,
                 enemiesTotal: raids.length,
                 remainingTankHp: Math.max(0, Math.round((tankHp / maxTankHp) * 100)),
-                coinsEarned,
-                packsEarned: { ...packsEarned },
-                caughtFishIds: [...caughtFishIds],
+                coinsEarned: finalCoinsEarned,
+                packsEarned: finalPacksEarned,
+                caughtFishIds: finalCaughtFishIds,
             };
 
-            grantRewards(result.coinsEarned, result.packId, result.packsEarned, result.caughtFishIds);
-            if (isCleared) {
-                advanceSuperFishPlayCounts();
-                saveRewards();
+            // Persist remaining tank HP for the next play; if the aquarium was wiped & reset, restore HP to 100!
+            saveTankHp(isTankWiped ? 100 : tankHp, isTankWiped ? 100 : maxTankHp);
+            if (!isTankWiped) {
+                result.newlyEvolvedFish = grantRewards(
+                    result.coinsEarned, result.packId, result.packsEarned, result.caughtFishIds, { cleared: isCleared },
+                );
+            } else {
+                wipeAllAquariums();
             }
-            result.newlyEvolvedFish = aquarium.getFish().flatMap((fish) =>
-                fish instanceof SuperFish && fish.isEvolved && !alreadyEvolved.has(fish) ? [fish.name] : []);
             setLastResult(result);
-            changeScene("rhythmResultScene");
+
+            if (immediate) {
+                changeScene("rhythmResultScene");
+                return;
+            }
+
+            // Show GAME CLEAR / ALL GREAT / ALL PERFECT or FAILED banner after a short beat, then move to Result
+            finishDelayTimer = window.setTimeout(() => {
+                finishDelayTimer = null;
+                const isFailed = isTankWiped || !isCleared;
+                finishOverlayEl.classList.toggle("is-failed", isFailed);
+                finishTitleEl.textContent = isFailed ? "FAILED" : "GAME CLEAR";
+
+                finishSubEl.classList.remove("is-ap", "is-ag");
+                if (isFailed) {
+                    finishSubEl.classList.add("is-hidden");
+                    audio.playGameFailedSfx();
+                } else if (isAllPerfect) {
+                    finishSubEl.textContent = "ALL PERFECT";
+                    finishSubEl.classList.add("is-ap");
+                    finishSubEl.classList.remove("is-hidden");
+                    audio.playGameClearSfx("allPerfect");
+                } else if (isAllGreat) {
+                    finishSubEl.textContent = "ALL GREAT";
+                    finishSubEl.classList.add("is-ag");
+                    finishSubEl.classList.remove("is-hidden");
+                    audio.playGameClearSfx("allGreat");
+                } else {
+                    finishSubEl.classList.add("is-hidden");
+                    audio.playGameClearSfx("clear");
+                }
+
+                finishOverlayEl.classList.remove("is-hidden");
+
+                finishTransitionTimer = window.setTimeout(() => {
+                    finishTransitionTimer = null;
+                    changeScene("rhythmResultScene");
+                }, 2100);
+            }, 450);
         };
 
         const handleLanePress = (lane: 0 | 1 | 2 | 3): void => {
@@ -372,10 +502,23 @@ export const rhythmGameScene: Scene = {
             }
 
             // 1. Check if a revealed active enemy on this side can be shot!
+            //    Cannot attack enemies while this side's fishing rod is broken (HP <= 0).
             const enemy = activeEnemies.find(
                 (e) => !e.defeated && e.phase === "revealed" && e.side === side
             );
             if (enemy) {
+                const sideRod = side === "left" ? leftRod : rightRod;
+                if (sideRod.hp <= 0) {
+                    audio.playMissSfx();
+                    splashes.push({
+                        lane,
+                        age: 0,
+                        duration: 0.38,
+                        color: "#fda4af",
+                        label: "竿なし!",
+                    });
+                    return;
+                }
                 const raidSpec = raids.find((r) => r.id === enemy.id);
                 const knockback = raidSpec ? raidSpec.knockback : 0.036;
                 enemy.hp -= 1;
@@ -426,13 +569,15 @@ export const rhythmGameScene: Scene = {
                 return;
             }
 
-            // 2. Normal rhythm note judgment
+            // 2. Normal & Hold rhythm note judgment
             const songTime = audio.getSongTime();
+            const HOLD_HEAD_WIN = JUDGMENT_PRESET === "arcade" ? 0.14 : 0.2;
             let bestNote: ChartNote | null = null;
             let bestDiff = Infinity;
 
             for (const note of notes) {
-                if (note.hit || note.missed || note.suppressed || note.lane !== lane) continue;
+                if (note.hit || note.missed || note.suppressed || note.holding) continue;
+                if (note.lane !== lane) continue;
                 const diff = Math.abs(note.time - songTime);
                 if (diff < bestDiff) {
                     bestDiff = diff;
@@ -440,74 +585,188 @@ export const rhythmGameScene: Scene = {
                 }
             }
 
-            if (bestNote && bestDiff <= GOOD_WIN) {
-                bestNote.hit = true;
-                combo++;
-                if (combo > maxCombo) maxCombo = combo;
-                triggerComboPop();
+            const isBestHold = Boolean(bestNote && bestNote.duration && bestNote.duration > 0);
+            const catchLimit = isBestHold ? HOLD_HEAD_WIN : GOOD_WIN;
 
-                // Full fishing rod yank-up + leaping fish caught into aquarium!
-                if (side === "left") {
-                    leftRod.whipAge = 1.0;
-                    leftRod.pullStrength = 1.0;
+            if (bestNote && bestDiff <= catchLimit) {
+                if (isBestHold) {
+                    bestNote.holding = true;
+                    bestNote.holdLostSince = undefined;
                 } else {
-                    rightRod.whipAge = 1.0;
-                    rightRod.pullStrength = 1.0;
+                    bestNote.hit = true;
                 }
-                const palette = FISH_PALETTES[Math.floor(Math.random() * FISH_PALETTES.length)];
-                caughtFishes.push({
-                    lane,
-                    side,
-                    age: 0,
-                    duration: 0.56,
-                    bodyColor: palette.body,
-                    bellyColor: palette.belly,
-                    finColor: palette.fin,
-                    targetTankRatioX: 0.18 + Math.random() * 0.64,
-                });
+
+                const isPerfectOrGreat = bestDiff <= GREAT_WIN;
+                if (isPerfectOrGreat || !GOOD_BREAKS_COMBO) {
+                    combo++;
+                    if (combo > maxCombo) maxCombo = combo;
+                    triggerComboPop();
+                } else {
+                    // GOOD breaks combo in arcade judgment mode (like Project SEKAI / Bandori)
+                    combo = 0;
+                }
+
+                const sideRod = side === "left" ? leftRod : rightRod;
+                const rodAlive = sideRod.hp > 0;
+
+                // Full fishing rod yank-up (only when the side's rod is intact)
+                if (rodAlive) {
+                    sideRod.whipAge = 1.0;
+                    sideRod.pullStrength = 1.0;
+                }
 
                 const mult = computeComboMultiplier(combo);
+                let outcome: CatchOutcome | null = null;
                 if (bestDiff <= PERFECT_WIN) {
                     perfectCount++;
                     score += Math.round(300 * mult);
                     audio.playHitSfx("perfect");
-                    rollCatchReward("perfect");
+                    if (rodAlive) outcome = rollCatchReward("perfect");
                     splashes.push({ lane, age: 0, duration: 0.48, color: "#fde047", label: "PERFECT!" });
                 } else if (bestDiff <= GREAT_WIN) {
                     greatCount++;
                     score += Math.round(200 * mult);
                     audio.playHitSfx("great");
-                    rollCatchReward("great");
+                    if (rodAlive) outcome = rollCatchReward("great");
                     splashes.push({ lane, age: 0, duration: 0.45, color: "#7cf3ff", label: "GREAT!" });
                 } else {
                     goodCount++;
                     score += Math.round(100 * mult);
                     audio.playHitSfx("good");
-                    rollCatchReward("good");
+                    if (rodAlive) outcome = rollCatchReward("good");
                     splashes.push({ lane, age: 0, duration: 0.42, color: "#86efac", label: "GOOD" });
                 }
+
+                // Reel up the actual caught item only when the fishing rod is intact!
+                if (rodAlive && outcome) {
+                    const palette = FISH_PALETTES[Math.floor(Math.random() * FISH_PALETTES.length)];
+                    caughtFishes.push({
+                        lane,
+                        side,
+                        age: 0,
+                        duration: outcome.kind === "fish" ? 0.56 : 0.72,
+                        itemKind: outcome.kind,
+                        packRarity: outcome.kind === "pack" ? outcome.packRarity : undefined,
+                        cardRarity: outcome.kind === "card" ? outcome.cardRarity : undefined,
+                        bodyColor: palette.body,
+                        bellyColor: palette.belly,
+                        finColor: palette.fin,
+                        targetTankRatioX: 0.18 + Math.random() * 0.64,
+                    });
+                }
             } else if (bestNote && bestDiff <= BAD_WIN) {
-                // Timing was way off (early/late BAD window): consume note, break combo, no reward!
+                // Timing was way off (early/late BAD window): consume note, break combo, deal smaller rod HP damage!
                 bestNote.missed = true;
                 badCount++;
                 combo = 0;
                 audio.playMissSfx();
+                applyRodDamage(side, ROD_BAD_DAMAGE);
                 splashes.push({ lane, age: 0, duration: 0.46, color: "#c084fc", label: "BAD" });
-            } else if (songTime > 0) {
-                // Anti-mashing: rapid empty-lane spamming breaks combo & adds BAD!
-                const elapsedSinceEmpty = songTime - lastEmptyTapTime[lane];
-                lastEmptyTapTime[lane] = songTime;
-                if (elapsedSinceEmpty < EMPTY_SPAM_WINDOW) {
-                    badCount++;
-                    combo = 0;
-                    audio.playMissSfx();
-                    splashes.push({ lane, age: 0, duration: 0.45, color: "#fb923c", label: "空打ち BAD" });
+            }
+        };
+
+        const completeHoldNote = (note: ChartNote): void => {
+            note.holding = false;
+            note.hit = true;
+            note.holdCompleted = true;
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            triggerComboPop();
+
+            const side: TrackSide = note.lane < 2 ? "left" : "right";
+            const sideRod = side === "left" ? leftRod : rightRod;
+            const rodAlive = sideRod.hp > 0;
+            if (rodAlive) {
+                sideRod.whipAge = 1.0;
+                sideRod.pullStrength = 1.0;
+            }
+
+            const mult = computeComboMultiplier(combo);
+            score += Math.round(250 * mult);
+            audio.playHitSfx("perfect");
+            if (rodAlive) {
+                rollCatchReward("perfect");
+            }
+            splashes.push({
+                lane: note.lane,
+                age: 0,
+                duration: 0.48,
+                color: "#f4d37e",
+                label: "HOLD OK!",
+            });
+        };
+
+        const breakHoldNote = (note: ChartNote): void => {
+            note.holding = false;
+            note.holdBroken = true;
+            note.missed = true;
+            if (missCancelChance > 0 && Math.random() < missCancelChance) {
+                missCanceledCount++;
+                goodCount++;
+                audio.playHitSfx("good");
+                splashes.push({
+                    lane: note.lane,
+                    age: 0,
+                    duration: 0.5,
+                    color: "#38bdf8",
+                    label: "SAFE!",
+                });
+                return;
+            }
+
+            missCount++;
+            combo = 0;
+            audio.playMissSfx();
+
+            const missSide: TrackSide = note.lane < 2 ? "left" : "right";
+            applyRodDamage(missSide, ROD_MISS_DAMAGE);
+            splashes.push({
+                lane: note.lane,
+                age: 0,
+                duration: 0.42,
+                color: "#f87171",
+                label: "MISS",
+            });
+        };
+
+        const HOLD_TAIL_FORGIVE = JUDGMENT_PRESET === "arcade" ? 0.18 : 0.3;
+        const HOLD_RELEASE_GRACE = JUDGMENT_PRESET === "arcade" ? 0.18 : 0.35;
+
+        const isHoldNoteSatisfied = (note: ChartNote, songTime: number): boolean => {
+            const expectedLane = getHoldNoteLaneAt(note, songTime);
+            // In arcade mode, require tracking within ±0.72 of the curve so diagonal/S-curve slides genuinely matter!
+            const tol = JUDGMENT_PRESET === "arcade" ? 0.72 : 1.1;
+            for (let l = 0; l < 4; l++) {
+                if (lanePressed[l] && Math.abs(l - expectedLane) <= tol) {
+                    return true;
                 }
             }
+            for (const pLane of activePointers.values()) {
+                if (Math.abs(pLane - expectedLane) <= tol) {
+                    return true;
+                }
+            }
+            return false;
         };
 
         const handleLaneRelease = (lane: 0 | 1 | 2 | 3): void => {
             lanePressed[lane] = false;
+            if (!isStarted || isPaused || isFinished) return;
+            const songTime = audio.getSongTime();
+            const releasedSide: TrackSide = lane < 2 ? "left" : "right";
+            for (const note of notes) {
+                if (!note.holding) continue;
+                const noteSide: TrackSide = note.lane < 2 ? "left" : "right";
+                if (noteSide !== releasedSide) continue;
+                if (isHoldNoteSatisfied(note, songTime)) continue;
+                const endTime = note.time + (note.duration ?? 0);
+                // If released near the tail, immediately reward completion; otherwise let tick()'s grace timer decide
+                if (songTime >= endTime - HOLD_TAIL_FORGIVE) {
+                    completeHoldNote(note);
+                } else if (note.holdLostSince === undefined) {
+                    note.holdLostSince = songTime;
+                }
+            }
         };
 
         const onKeyDown = (e: KeyboardEvent): void => {
@@ -531,21 +790,121 @@ export const rhythmGameScene: Scene = {
         };
 
         const activePointers = new Map<number, 0 | 1 | 2 | 3>();
+        const syncPointerLaneStates = (): void => {
+            // Recompute touch-driven lanePressed flags cleanly when sliding across lanes
+            for (let l = 0; l < 4; l++) {
+                let held = false;
+                for (const pLane of activePointers.values()) {
+                    if (pLane === l) {
+                        held = true;
+                        break;
+                    }
+                }
+                if (held) {
+                    lanePressed[l] = true;
+                }
+            }
+        };
+        const hasImminentNoteOnLane = (lane: 0 | 1 | 2 | 3, songTime: number): boolean => {
+            for (const note of notes) {
+                if (note.hit || note.missed || note.suppressed || note.holding) continue;
+                if (note.lane !== lane) continue;
+                if (Math.abs(note.time - songTime) <= GOOD_WIN + 0.04) return true;
+            }
+            return false;
+        };
+
+        const getLaneFromPoint = (
+            clientX: number,
+            clientY: number,
+            allowBorderAssist = false
+        ): 0 | 1 | 2 | 3 | null => {
+            const rect = rootEl.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return null;
+            // Match exact 3D perspective lane dividers up to judgeY; below judgeY, keep straight columns aligned with judgeY
+            const g = computeTrackGeometry(rect.width, rect.height);
+            const localX = clientX - rect.left;
+            const localY = clientY - rect.top;
+            const clampedY = Math.max(g.topY + 1, Math.min(g.judgeY, localY));
+            const factor = (clampedY - g.topY) / (g.judgeY - g.topY);
+            const rowLeftX = g.topLeftX + (g.judgeLeftX - g.topLeftX) * factor;
+            const rowRightX = g.topRightX + (g.judgeRightX - g.topRightX) * factor;
+            const rowW = Math.max(1, rowRightX - rowLeftX);
+            const laneFloat = ((localX - rowLeftX) / rowW) * 4;
+            let idx = Math.max(0, Math.min(3, Math.floor(laneFloat))) as 0 | 1 | 2 | 3;
+
+            // Smart Border-Line Assist: if finger lands within ±14% of a lane divider and the adjacent lane has an imminent note, snap cleanly!
+            if (allowBorderAssist && isStarted && !isPaused && !isFinished) {
+                const frac = laneFloat - Math.floor(laneFloat);
+                const songTime = audio.getSongTime();
+                if (!hasImminentNoteOnLane(idx, songTime)) {
+                    if (frac < 0.14 && idx > 0) {
+                        const leftNeighbor = (idx - 1) as 0 | 1 | 2 | 3;
+                        if (hasImminentNoteOnLane(leftNeighbor, songTime)) idx = leftNeighbor;
+                    } else if (frac > 0.86 && idx < 3) {
+                        const rightNeighbor = (idx + 1) as 0 | 1 | 2 | 3;
+                        if (hasImminentNoteOnLane(rightNeighbor, songTime)) idx = rightNeighbor;
+                    }
+                }
+            }
+            return idx;
+        };
         const onPointerDown = (e: PointerEvent): void => {
-            const target = e.target as HTMLElement | null;
-            const laneAttr = target?.dataset.lane;
-            if (laneAttr === undefined) return;
-            const lane = Number(laneAttr) as 0 | 1 | 2 | 3;
+            audio.unlock();
+            const lane = getLaneFromPoint(e.clientX, e.clientY, true);
+            if (lane === null) return;
+            e.preventDefault();
             activePointers.set(e.pointerId, lane);
             handleLanePress(lane);
+        };
+        const onPointerMove = (e: PointerEvent): void => {
+            const prevLane = activePointers.get(e.pointerId);
+            if (prevLane === undefined) return;
+            const nextLane = getLaneFromPoint(e.clientX, e.clientY, false);
+            if (nextLane === null || nextLane === prevLane) return;
+            e.preventDefault();
+            activePointers.set(e.pointerId, nextLane);
+            // Turn on the new lane first so sliding holds never drop during transition!
+            lanePressed[nextLane] = true;
+            lanePressFlash[nextLane] = Math.max(lanePressFlash[nextLane], 0.55);
+            // Release old lane only if no other active pointer is holding it
+            let stillHeld = false;
+            for (const pLane of activePointers.values()) {
+                if (pLane === prevLane) {
+                    stillHeld = true;
+                    break;
+                }
+            }
+            if (!stillHeld) {
+                handleLaneRelease(prevLane);
+            }
+            syncPointerLaneStates();
         };
         const onPointerUp = (e: PointerEvent): void => {
             const lane = activePointers.get(e.pointerId);
             if (lane !== undefined) {
                 activePointers.delete(e.pointerId);
-                handleLaneRelease(lane);
+                let stillHeld = false;
+                for (const pLane of activePointers.values()) {
+                    if (pLane === lane) {
+                        stillHeld = true;
+                        break;
+                    }
+                }
+                if (!stillHeld) {
+                    handleLaneRelease(lane);
+                }
             }
         };
+
+        // Prevent iOS/iPadOS Safari double-tap zoom & pinch zoom during rapid lane tapping
+        const preventZoom = (e: Event): void => {
+            e.preventDefault();
+        };
+        const prevHtmlTouchAction = document.documentElement.style.touchAction;
+        const prevBodyTouchAction = document.body.style.touchAction;
+        document.documentElement.style.touchAction = "manipulation";
+        document.body.style.touchAction = "manipulation";
 
         const togglePause = (): void => {
             if (!isStarted || isFinished) return;
@@ -560,13 +919,21 @@ export const rhythmGameScene: Scene = {
             }
         };
 
+        const pauseForRotation = (): void => {
+            if (!isStarted || isFinished) return;
+            activePointers.clear();
+            lanePressed.fill(false);
+            if (!isPaused) togglePause();
+        };
+        const stopWatchingRotation = onRotationPromptShown(pauseForRotation);
+
         container.querySelector("#rgPauseBtn")?.addEventListener("click", () => togglePause());
         container.querySelector("#rgResumeBtn")?.addEventListener("click", () => togglePause());
         container.querySelector("#rgRestartBtn")?.addEventListener("click", () => {
             changeScene("rhythmGameScene");
         });
         container.querySelector("#GoRhythmResult")?.addEventListener("click", () => {
-            finishGame(false);
+            finishGame(false, true);
         });
         container.querySelector("#rgBackSelectBtn")?.addEventListener("click", () => {
             changeScene("rhythmSelectScene");
@@ -575,7 +942,15 @@ export const rhythmGameScene: Scene = {
         window.addEventListener("keydown", onKeyDown);
         window.addEventListener("keyup", onKeyUp);
         window.addEventListener("resize", resizeCanvas);
+        document.addEventListener("fullscreenchange", resizeCanvas);
         touchLanesEl.addEventListener("pointerdown", onPointerDown);
+        window.addEventListener("pointermove", onPointerMove);
+        touchLanesEl.addEventListener("touchend", preventZoom, { passive: false });
+        canvas.addEventListener("touchend", preventZoom, { passive: false });
+        rootEl.addEventListener("dblclick", preventZoom, { passive: false });
+        rootEl.addEventListener("gesturestart", preventZoom, { passive: false });
+        rootEl.addEventListener("gesturechange", preventZoom, { passive: false });
+        rootEl.addEventListener("gestureend", preventZoom, { passive: false });
         window.addEventListener("pointerup", onPointerUp);
         window.addEventListener("pointercancel", onPointerUp);
 
@@ -664,6 +1039,11 @@ export const rhythmGameScene: Scene = {
                     for (const note of notes) {
                         if (note.hit || note.missed || note.suppressed) continue;
                         const noteSide: TrackSide = note.lane < 2 ? "left" : "right";
+                        if (noteSide === enemy.side && note.holding) {
+                            // Auto-complete active hold on this side so player can immediately fight the enemy
+                            completeHoldNote(note);
+                            continue;
+                        }
                         if (noteSide === enemy.side && note.time >= songTime - 0.1 && note.time <= songTime + approachTime + 0.5) {
                             note.suppressed = true;
                         }
@@ -683,12 +1063,30 @@ export const rhythmGameScene: Scene = {
                             finishGame(true);
                             return;
                         }
-                    }
-                }
 
-                // Passive Aquarium HP regeneration buff (`habitatRegeneration`)
-                if (regenPerSec > 0 && tankHp > 0 && tankHp < maxTankHp) {
-                    tankHp = Math.min(maxTankHp, tankHp + regenPerSec * dt);
+                        // Spec: taking a Shark/Plastic Monster attack revives any broken rod (HP === 0) to full HP!
+                        const revivedSides: string[] = [];
+                        if (leftRod.hp <= 0) {
+                            leftRod.hp = leftRod.maxHp;
+                            leftRod.reviveTimer = 0;
+                            leftRod.reviveFlash = 1.0;
+                            revivedSides.push("左");
+                        }
+                        if (rightRod.hp <= 0) {
+                            rightRod.hp = rightRod.maxHp;
+                            rightRod.reviveTimer = 0;
+                            rightRod.reviveFlash = 1.0;
+                            revivedSides.push("右");
+                        }
+                        if (revivedSides.length > 0) {
+                            audio.playPackDropSfx(true);
+                            showDropToast(
+                                "✨ 釣り竿復活!!",
+                                `${revivedSides.join("・")}の釣り竿が全回復！`,
+                                "敵の攻撃を受けて釣り竿が復活した！"
+                            );
+                        }
+                    }
                 }
 
                 if (warningText) {
@@ -698,10 +1096,49 @@ export const rhythmGameScene: Scene = {
                     alertPillEl.classList.add("is-hidden");
                 }
 
-                // Check missed notes (with `missCancel` buff support!)
+                // Update active Hold Notes (smooth sliding tracking, Rhythm Hive-style combo ticks, auto-complete at tail)
                 for (const note of notes) {
-                    if (note.hit || note.missed || note.suppressed) continue;
-                    if (songTime - note.time > MISS_CUTOFF) {
+                    if (!note.holding) continue;
+                    const endTime = note.time + (note.duration ?? 0);
+                    const holdSide: TrackSide = note.lane < 2 ? "left" : "right";
+                    const sideRod = holdSide === "left" ? leftRod : rightRod;
+                    const curLanePos = getHoldNoteLaneAt(note, songTime);
+                    sideRod.targetLane = Math.max(0, Math.min(3, Math.round(curLanePos))) as 0 | 1 | 2 | 3;
+
+                    // Award continuous combo & score ticks every 0.18s while holding (just like Rhythm Hive!)
+                    const expectedTicks = Math.floor(Math.max(0, songTime - note.time) / 0.18);
+                    const awarded = note.holdTicksAwarded ?? 0;
+                    if (expectedTicks > awarded) {
+                        const deltaTicks = expectedTicks - awarded;
+                        note.holdTicksAwarded = expectedTicks;
+                        combo += deltaTicks;
+                        if (combo > maxCombo) maxCombo = combo;
+                        score += Math.round(80 * deltaTicks * computeComboMultiplier(combo));
+                        triggerComboPop();
+                    }
+
+                    if (songTime >= endTime - 0.08) {
+                        completeHoldNote(note);
+                    } else if (isHoldNoteSatisfied(note, songTime)) {
+                        // Finger/key is actively holding — clear any release grace timer
+                        note.holdLostSince = undefined;
+                    } else if (songTime >= endTime - HOLD_TAIL_FORGIVE) {
+                        completeHoldNote(note);
+                    } else {
+                        // Start or advance the 220ms grace window before breaking the hold
+                        if (note.holdLostSince === undefined) {
+                            note.holdLostSince = songTime;
+                        } else if (songTime - note.holdLostSince >= HOLD_RELEASE_GRACE) {
+                            breakHoldNote(note);
+                        }
+                    }
+                }
+
+                // Check missed notes (with `missCancel` buff support & fishing rod HP damage on MISS!)
+                for (const note of notes) {
+                    if (note.hit || note.missed || note.suppressed || note.holding) continue;
+                    const cutoff = note.duration && note.duration > 0 ? Math.max(MISS_CUTOFF, 0.15) : MISS_CUTOFF;
+                    if (songTime - note.time > cutoff) {
                         note.missed = true;
                         if (missCancelChance > 0 && Math.random() < missCancelChance) {
                             missCanceledCount++;
@@ -718,6 +1155,11 @@ export const rhythmGameScene: Scene = {
                             missCount++;
                             combo = 0;
                             audio.playMissSfx();
+
+                            // MISS reduces the corresponding side's fishing rod HP (more than BAD)
+                            const missSide: TrackSide = note.lane < 2 ? "left" : "right";
+                            applyRodDamage(missSide, ROD_MISS_DAMAGE);
+
                             splashes.push({
                                 lane: note.lane,
                                 age: 0,
@@ -726,6 +1168,35 @@ export const rhythmGameScene: Scene = {
                                 label: "MISS",
                             });
                         }
+                    }
+                }
+
+                // Automatic time-based revival for broken fishing rods (40 seconds)
+                if (isStarted) {
+                    const timedRevives: string[] = [];
+                    if (leftRod.hp <= 0 && leftRod.reviveTimer > 0) {
+                        leftRod.reviveTimer = Math.max(0, leftRod.reviveTimer - dt);
+                        if (leftRod.reviveTimer <= 0) {
+                            leftRod.hp = leftRod.maxHp;
+                            leftRod.reviveFlash = 1.0;
+                            timedRevives.push("左");
+                        }
+                    }
+                    if (rightRod.hp <= 0 && rightRod.reviveTimer > 0) {
+                        rightRod.reviveTimer = Math.max(0, rightRod.reviveTimer - dt);
+                        if (rightRod.reviveTimer <= 0) {
+                            rightRod.hp = rightRod.maxHp;
+                            rightRod.reviveFlash = 1.0;
+                            timedRevives.push("右");
+                        }
+                    }
+                    if (timedRevives.length > 0) {
+                        audio.playPackDropSfx(true);
+                        showDropToast(
+                            "✨ 釣り竿修理完了!!",
+                            `${timedRevives.join("・")}の釣り竿が復活！`,
+                            "時間経過で釣り竿のHPが全回復した！"
+                        );
                     }
                 }
 
@@ -739,6 +1210,10 @@ export const rhythmGameScene: Scene = {
                 rightRod.currentLanePos += (rightRod.targetLane - rightRod.currentLanePos) * Math.min(1, dt * 16);
                 leftRod.whipAge = Math.max(0, leftRod.whipAge - dt * 2.15);
                 rightRod.whipAge = Math.max(0, rightRod.whipAge - dt * 2.15);
+                leftRod.brokenFlash = Math.max(0, leftRod.brokenFlash - dt * 2.4);
+                rightRod.brokenFlash = Math.max(0, rightRod.brokenFlash - dt * 2.4);
+                leftRod.reviveFlash = Math.max(0, leftRod.reviveFlash - dt * 2.0);
+                rightRod.reviveFlash = Math.max(0, rightRod.reviveFlash - dt * 2.0);
 
                 for (let i = splashes.length - 1; i >= 0; i--) {
                     splashes[i].age += dt;
@@ -784,6 +1259,7 @@ export const rhythmGameScene: Scene = {
                     songTime,
                     visualTime,
                     approachTime,
+                    beatOffsetSec,
                     notes,
                     lanePressed,
                     lanePressFlash,
@@ -813,20 +1289,41 @@ export const rhythmGameScene: Scene = {
             rafId = window.requestAnimationFrame(tick);
         };
 
-        // Load MP3, generate chart, and start!
-        void audio.startSong(song, 2.2).then((actualDuration) => {
+        // Load MP3, analyze real decoded PCM for exact beat offset & onsets, generate chart, and start!
+        const startWithDuration = (actualDuration: number, useAudioAnalysis: boolean): void => {
             if (isFinished) return;
-            const chart = generateChart(song, difficulty, actualDuration);
+            const activeBuf = useAudioAnalysis ? audio.getActiveSongBuffer() : null;
+            const analysis = activeBuf
+                ? analyzeSongAudioBuffer(song.audioTrack, activeBuf, song.bpm)
+                : null;
+            const chart = generateChart(song, difficulty, actualDuration, analysis);
             notes = chart.notes;
             raids = chart.raids;
             totalDuration = chart.totalDuration;
+            beatOffsetSec = chart.beatOffsetSec ?? 0;
             isStarted = true;
             lastFrameTs = performance.now();
-        });
+            if (isRotationPromptVisible()) pauseForRotation();
+        };
+
+        void audio
+            .startSong(song, 2.2)
+            .then((actualDuration) => {
+                startWithDuration(actualDuration, true);
+            })
+            .catch((err) => {
+                console.warn("Failed to start rhythm audio, falling back to silent chart:", err);
+                startWithDuration(song.durationSec, false);
+            });
 
         rafId = window.requestAnimationFrame(tick);
 
         cleanupFn = () => {
+            stopWatchingRotation();
+            if (!isFinished) {
+                // Exiting mid-song also persists current tank HP & starts off-play recovery
+                saveTankHp(tankHp, maxTankHp);
+            }
             isFinished = true;
             if (rafId !== null) {
                 window.cancelAnimationFrame(rafId);
@@ -836,12 +1333,30 @@ export const rhythmGameScene: Scene = {
                 window.clearTimeout(toastTimer);
                 toastTimer = null;
             }
+            if (finishDelayTimer !== null) {
+                window.clearTimeout(finishDelayTimer);
+                finishDelayTimer = null;
+            }
+            if (finishTransitionTimer !== null) {
+                window.clearTimeout(finishTransitionTimer);
+                finishTransitionTimer = null;
+            }
             window.removeEventListener("keydown", onKeyDown);
             window.removeEventListener("keyup", onKeyUp);
             window.removeEventListener("resize", resizeCanvas);
+            document.removeEventListener("fullscreenchange", resizeCanvas);
             touchLanesEl.removeEventListener("pointerdown", onPointerDown);
+            window.removeEventListener("pointermove", onPointerMove);
+            touchLanesEl.removeEventListener("touchend", preventZoom);
+            canvas.removeEventListener("touchend", preventZoom);
+            rootEl.removeEventListener("dblclick", preventZoom);
+            rootEl.removeEventListener("gesturestart", preventZoom);
+            rootEl.removeEventListener("gesturechange", preventZoom);
+            rootEl.removeEventListener("gestureend", preventZoom);
             window.removeEventListener("pointerup", onPointerUp);
             window.removeEventListener("pointercancel", onPointerUp);
+            document.documentElement.style.touchAction = prevHtmlTouchAction;
+            document.body.style.touchAction = prevBodyTouchAction;
             audio.dispose();
         };
     },

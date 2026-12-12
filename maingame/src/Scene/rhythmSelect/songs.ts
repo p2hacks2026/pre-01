@@ -1,8 +1,10 @@
+import { PACK_META } from "../../cards/packCatalog.ts";
 import type { PackCounts, PackId } from "../../SaveData/rewards.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { HabitatType } from "../../fishData/type/habitType.ts";
 
-export type Difficulty = "easy" | "normal" | "hard";
+export type Difficulty = "easy" | "normal" | "hard" | "expert";
+export type SongAudioTrack = "seijaku" | "unmei" | "packC" | "tokoyo" | "geometricTides" | "main";
 
 export interface SongTheme {
     skyTop: string;
@@ -28,10 +30,12 @@ export interface SongMusicProfile {
 export interface SongInfo {
     id: string;
     packId: PackId;
+    audioTrack: SongAudioTrack;
     title: string;
     subtitle: string;
     bpm: number;
     durationSec: number;
+    previewStartSec: number;
     packName: string;
     packHabitat: HabitatType;
     enemyThreat: "低" | "中" | "高" | "極高";
@@ -82,20 +86,21 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
     easy: "Easy",
     normal: "Normal",
     hard: "Hard",
+    expert: "Expert",
 };
 
-export const SONGS: SongInfo[] = [
+const SONG_DEFS: Omit<SongInfo, "packName" | "packHabitat">[] = [
     {
-        id: "ocean-symphony",
+        id: "seijaku-no-soko-e",
         packId: "pack01",
-        title: "Ocean Symphony",
-        subtitle: "きらめく南国の海で釣り始め！",
-        bpm: 118,
-        durationSec: 90,
-        packName: "通常海パック",
-        packHabitat: "sea",
+        audioTrack: "seijaku",
+        title: "静寂の底へ",
+        subtitle: "静かな海の底へ沈む、蒼くきらめくグルーヴ",
+        bpm: 120,
+        durationSec: 147,
+        previewStartSec: 48.0,
         enemyThreat: "低",
-        levels: { easy: 3, normal: 6, hard: 9 },
+        levels: { easy: 3, normal: 6, hard: 9, expert: 16 },
         theme: {
             skyTop: "#49c6e5",
             waterTop: "#1f9ec9",
@@ -122,23 +127,23 @@ export const SONGS: SongInfo[] = [
         },
     },
     {
-        id: "river-breeze",
+        id: "unmei-wo-nurikaete",
         packId: "pack02",
-        title: "River Breeze",
-        subtitle: "せせらぎと木漏れ日の清流フィッシング",
-        bpm: 108,
-        durationSec: 88,
-        packName: "清流・川パック",
-        packHabitat: "river",
+        audioTrack: "unmei",
+        title: "偽りの世界を壊せ",
+        subtitle: "鎖を断ち切り叫び上げる、轟音メタルコア・ロックアンセム",
+        bpm: 180,
+        durationSec: 92,
+        previewStartSec: 32.0,
         enemyThreat: "低",
-        levels: { easy: 2, normal: 5, hard: 8 },
+        levels: { easy: 4, normal: 7, hard: 11, expert: 18 },
         theme: {
-            skyTop: "#6be5c4",
-            waterTop: "#1db29a",
-            waterMid: "#127c78",
-            waterBottom: "#0a4c56",
-            accent: "#72f7d4",
-            noteGlow: "#8affea",
+            skyTop: "#7f1d1d",
+            waterTop: "#1e3a5f",
+            waterMid: "#132944",
+            waterBottom: "#081424",
+            accent: "#fb7185",
+            noteGlow: "#fda4af",
             hasIsland: true,
         },
         music: {
@@ -160,14 +165,14 @@ export const SONGS: SongInfo[] = [
     {
         id: "abyssal-pulse",
         packId: "pack03",
-        title: "Abyssal Pulse",
-        subtitle: "光の届かぬ深海からの神秘的なビート",
+        audioTrack: "packC",
+        title: "나만의 Canvas",
+        subtitle: "暗闇の深海を光で描き出す、疾走ダンスビート",
         bpm: 128,
-        durationSec: 92,
-        packName: "深海パック",
-        packHabitat: "deepSea",
+        durationSec: 121,
+        previewStartSec: 32.0,
         enemyThreat: "中",
-        levels: { easy: 4, normal: 7, hard: 10 },
+        levels: { easy: 4, normal: 7, hard: 10, expert: 17 },
         theme: {
             skyTop: "#274c77",
             waterTop: "#16355e",
@@ -194,52 +199,52 @@ export const SONGS: SongInfo[] = [
         },
     },
     {
-        id: "coral-carnival",
+        id: "tokoyo-no-kanata-e",
         packId: "pack04",
-        title: "Coral Carnival!",
-        subtitle: "カラフルなサンゴ礁を駆けるハイテンポ祭典",
-        bpm: 136,
-        durationSec: 90,
-        packName: "サンゴ礁パック",
-        packHabitat: "sea",
+        audioTrack: "tokoyo",
+        title: "常世の彼方へ",
+        subtitle: "結界を越え、永遠の夜へ舞い踊る疾走シンフォニックビート",
+        bpm: 174,
+        durationSec: 93,
+        previewStartSec: 22.0,
         enemyThreat: "高",
-        levels: { easy: 5, normal: 8, hard: 11 },
+        levels: { easy: 5, normal: 8, hard: 12, expert: 18 },
         theme: {
-            skyTop: "#38bdf8",
-            waterTop: "#0ea5e9",
-            waterMid: "#0284c7",
-            waterBottom: "#075985",
-            accent: "#fb7185",
-            noteGlow: "#fda4af",
-            hasIsland: true,
+            skyTop: "#312e81",
+            waterTop: "#1e1b4b",
+            waterMid: "#17143a",
+            waterBottom: "#09071a",
+            accent: "#a78bfa",
+            noteGlow: "#c4b5fd",
+            hasIsland: false,
         },
         music: {
-            rootMidi: 65, // F4
-            scale: [0, 2, 4, 7, 9, 12, 14, 16],
+            rootMidi: 62, // D4 minor
+            scale: [0, 2, 3, 5, 7, 8, 10, 12],
             chords: [
-                [0, 4, 7],
+                [0, 3, 7],
+                [8, 12, 15],
+                [10, 14, 17],
                 [7, 11, 14],
-                [9, 12, 16],
-                [5, 9, 12],
             ],
-            melodyPattern: [0, 4, 5, 4, 7, 5, 4, 2, 3, 5, 6, 5, 4, 3, 2, 0],
-            bassPattern: [0, 4, 7, 7, 9, 7, 5, 7],
-            waveLead: "square",
+            melodyPattern: [0, 2, 3, 5, 7, 8, 7, 5, 3, 2, 3, 5, 7, 5, 3, 0],
+            bassPattern: [0, 0, 8, 8, 10, 10, 7, 7],
+            waveLead: "sawtooth",
             wavePad: "triangle",
             swing: 0,
         },
     },
     {
-        id: "plastic-storm",
+        id: "geometric-tides",
         packId: "pack05",
-        title: "Plastic Storm!!",
-        subtitle: "サメ＆プラ怪人襲来！海と水槽を守り抜け！",
-        bpm: 145,
-        durationSec: 92,
-        packName: "海洋防衛パック",
-        packHabitat: "land",
+        audioTrack: "geometricTides",
+        title: "geometric tides",
+        subtitle: "",
+        bpm: 128,
+        durationSec: 87,
+        previewStartSec: 30.0,
         enemyThreat: "極高",
-        levels: { easy: 6, normal: 9, hard: 12 },
+        levels: { easy: 6, normal: 9, hard: 12, expert: 20 },
         theme: {
             skyTop: "#475569",
             waterTop: "#1e3a5f",
@@ -267,24 +272,92 @@ export const SONGS: SongInfo[] = [
     },
 ];
 
+export const SONGS: SongInfo[] = SONG_DEFS.map((song) => {
+    const pack = PACK_META[song.packId];
+    return { ...song, packName: pack.packName, packHabitat: pack.habitat };
+});
+
 // Shared in-memory session state across the 3 rhythm scenes
 interface RhythmSessionState {
     selectedSongId: string;
     selectedDifficulty: Difficulty;
-    noteSpeed: number; // 1.0 to 2.5
-    soundMuted: boolean;
+    noteSpeed: number; // 1.0 to 4.5
     lastResult: RhythmPlayResult | null;
+}
+
+const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
+const TANK_STAMINA_STORAGE_KEY = "rhythmFishing_tankStamina_v1";
+const NOTE_SPEED_STORAGE_KEY = "rhythmFishing_noteSpeed_v1";
+const BASE_TANK_REGEN_PER_SEC = 0.2; // Base off-play recovery: 0.2 HP/sec (~8m20s for 0 -> 100)
+
+function loadSavedNoteSpeed(): number {
+    try {
+        const raw = localStorage.getItem(NOTE_SPEED_STORAGE_KEY);
+        if (raw !== null) {
+            const parsed = Number(raw);
+            if (Number.isFinite(parsed)) {
+                return Math.max(1.0, Math.min(4.5, Math.round(parsed * 10) / 10));
+            }
+        }
+    } catch {
+        // Ignore storage errors
+    }
+    return 1.5;
 }
 
 const sessionState: RhythmSessionState = {
     selectedSongId: SONGS[0].id,
     selectedDifficulty: "easy",
-    noteSpeed: 1.5,
-    soundMuted: false,
+    noteSpeed: loadSavedNoteSpeed(),
     lastResult: null,
 };
 
-const SCORE_STORAGE_KEY = "rhythmFishing_highScores_v1";
+interface TankStaminaRecord {
+    hp: number;
+    updatedAt: number;
+}
+
+export function getTankRegenRatePerSec(regenBuff: number): number {
+    return Math.max(0.1, BASE_TANK_REGEN_PER_SEC + Math.max(0, regenBuff) * 3.0);
+}
+
+/**
+ * Reads persisted aquarium stamina HP and applies off-play regeneration for elapsed time
+ * since the last rhythm game ended.
+ */
+export function getCurrentTankHp(maxTankHp: number, regenBuff: number): number {
+    try {
+        const raw = localStorage.getItem(TANK_STAMINA_STORAGE_KEY);
+        if (!raw) return maxTankHp;
+        const parsed = JSON.parse(raw) as Partial<TankStaminaRecord>;
+        if (typeof parsed.hp !== "number" || typeof parsed.updatedAt !== "number") {
+            return maxTankHp;
+        }
+        const elapsedSec = Math.max(0, (Date.now() - parsed.updatedAt) / 1000);
+        const rate = getTankRegenRatePerSec(regenBuff);
+        const recovered = parsed.hp + elapsedSec * rate;
+        return Math.max(0, Math.min(maxTankHp, recovered));
+    } catch {
+        return maxTankHp;
+    }
+}
+
+/**
+ * Persists the aquarium's remaining HP at the end/exit of a rhythm game so the next play
+ * resumes from this HP (plus any off-play regeneration accumulated in between).
+ */
+export function saveTankHp(currentHp: number, maxTankHp: number): void {
+    const clamped = Math.max(0, Math.min(maxTankHp, currentHp));
+    const record: TankStaminaRecord = {
+        hp: clamped,
+        updatedAt: Date.now(),
+    };
+    try {
+        localStorage.setItem(TANK_STAMINA_STORAGE_KEY, JSON.stringify(record));
+    } catch {
+        // Ignore storage errors
+    }
+}
 
 export function getSelectedSong(): SongInfo {
     return SONGS.find((s) => s.id === sessionState.selectedSongId) ?? SONGS[0];
@@ -309,15 +382,23 @@ export function getNoteSpeed(): number {
 }
 
 export function setNoteSpeed(speed: number): void {
-    sessionState.noteSpeed = Math.max(1.0, Math.min(2.5, Math.round(speed * 10) / 10));
+    const clamped = Math.max(1.0, Math.min(4.5, Math.round(speed * 10) / 10));
+    sessionState.noteSpeed = clamped;
+    try {
+        localStorage.setItem(NOTE_SPEED_STORAGE_KEY, String(clamped));
+    } catch {
+        // Ignore storage errors
+    }
 }
 
-export function isSoundMuted(): boolean {
-    return sessionState.soundMuted;
-}
-
-export function setSoundMuted(muted: boolean): void {
-    sessionState.soundMuted = muted;
+export function resetRhythmSaveData(): void {
+    sessionState.lastResult = null;
+    try {
+        localStorage.removeItem(SCORE_STORAGE_KEY);
+        localStorage.removeItem(TANK_STAMINA_STORAGE_KEY);
+    } catch {
+        // Ignore storage errors
+    }
 }
 
 export function getLastResult(): RhythmPlayResult | null {

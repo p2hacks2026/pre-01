@@ -1,0 +1,88 @@
+#rotation-prompt[open] {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: radial-gradient(ellipse at 50% 24%, #124567, #041c32 68%, #020c1a);
+    color: #f8fafc;
+    color-scheme: dark;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+    text-align: center;
+}
+
+#rotation-prompt::backdrop {
+    background: #020c1a;
+}
+
+.rotation-prompt-panel {
+    padding: 24px clamp(12px, 5vw, 32px);
+    border: 1px solid rgba(186, 230, 253, 0.28);
+    border-radius: 20px;
+    background: linear-gradient(160deg, #08203a, #041224);
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.2);
+}
+
+.rotation-prompt-panel p {
+    margin: 12px 0 0;
+    font-size: clamp(1rem, 5vw, 1.375rem);
+    font-weight: 700;
+}
+
+.rotation-prompt-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 108px;
+    height: 80px;
+    margin-inline: auto;
+    color: #fde68a;
+}
+
+.rotation-prompt-phone {
+    position: relative;
+    width: 32px;
+    height: 55px;
+    border: 2px solid currentColor;
+    border-radius: 7px;
+    box-shadow: 0 0 12px rgba(253, 230, 138, 0.28);
+    transform: rotate(-90deg);
+}
+
+.rotation-prompt-phone::after {
+    content: "";
+    position: absolute;
+    bottom: 4px;
+    left: calc(50% - 4px);
+    width: 8px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+}
+
+.rotation-prompt-arrow {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 30px;
+    line-height: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .rotation-prompt-phone {
+        animation: rotation-prompt-turn 2.4s ease-in-out infinite;
+    }
+}
+
+@keyframes rotation-prompt-turn {
+    0%, 15% { transform: rotate(0); }
+    52%, 100% { transform: rotate(-90deg); }
+}

@@ -10,6 +10,7 @@ import {
 } from "../rhythmSelect/songs.ts";
 import type { RhythmPlayResult } from "../rhythmSelect/songs.ts";
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { attachCardTilt } from "../../cards/cardTilt.ts";
 
 function buildFallbackResult(): RhythmPlayResult {
     const song = getSelectedSong();
@@ -91,7 +92,7 @@ export const rhythmResultScene: Scene = {
         if (res.isNewRecord) extraBadges.push("★ NEW RECORD!");
         if (res.isFullCombo) extraBadges.push("FULL COMBO");
         if (res.newlyEvolvedFish.length > 0) {
-            extraBadges.push(`✨ !R進化: ${res.newlyEvolvedFish.join(", ")}`);
+            extraBadges.push(`✨ 進化可能(水槽へ): ${res.newlyEvolvedFish.join(", ")}`);
         }
         if (res.isTankWiped) extraBadges.push("⚠ 魚が全滅しました");
         extraBadgesEl.innerHTML = extraBadges
@@ -148,6 +149,14 @@ export const rhythmResultScene: Scene = {
         directCountEl.textContent = `${caughtCards.length}枚`;
         if (caughtCards.length > 0) {
             directCardsEl.innerHTML = caughtCards.join("");
+            directCardsEl.querySelectorAll<HTMLElement>(".rf-card").forEach((cardEl) => {
+                cardEl.classList.add("card-tilt");
+                const shine = document.createElement("div");
+                shine.className = "card-tilt__shine";
+                shine.setAttribute("aria-hidden", "true");
+                cardEl.appendChild(shine);
+                attachCardTilt(cardEl);
+            });
         } else {
             directCardsEl.innerHTML = `<div class="rr-no-cards">今回は直接釣獲カードがありませんでした（高コンボでまた挑戦！）</div>`;
         }

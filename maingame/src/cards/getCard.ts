@@ -1,4 +1,5 @@
 import { Fish } from "../fishData/class/fish.ts";
+import { SuperFish } from "../fishData/class/superFish.ts";
 import type { FishId } from "../fishData/interface/fishId.ts";
 import type { Rarity } from "../fishData/type/rarity.ts";
 import { cards } from "./cards.ts";
@@ -23,6 +24,10 @@ export function getFishIdsByPack(packId: string): FishId[] {
 export function acquireFish({ packId, fishId }: FishId): Fish | undefined {
     const fish = getCards(packId, fishId);
     if (!fish) return undefined;
+    if (!fish.isOwned && fish instanceof SuperFish) {
+        fish.playCount = 0;
+        fish.restoreEvolution(false);
+    }
     fish.level += 1;
     return fish;
 }

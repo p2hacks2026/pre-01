@@ -9,13 +9,25 @@ export type PackCounts = Record<PackRarity, number>;
 
 export interface FishProgress extends FishId {
     level: number;
+    maxHp?: number;
+    maxHunger?: number;
+    hp?: number;
+    hunger?: number;
+    isSick?: boolean;
     playCount?: number;
     isEvolved?: boolean;
+}
+
+export interface AquariumSaveData {
+    id: string;
+    fishIds: FishId[];
+    updatedAt?: number;
+    waterQuality?: number;
 }
 
 export interface RewardState {
     totalCoins: number;
     packsByPackId: Partial<Record<PackId, Partial<PackCounts>>>;
     fishProgress?: FishProgress[];
-    aquariumFishIds?: FishId[];
+    aquariums?: AquariumSaveData[];
 }

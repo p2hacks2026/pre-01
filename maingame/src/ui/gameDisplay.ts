@@ -1,0 +1,94 @@
+import "./rotationPrompt.css";
+
+function detectPlatform(): "apple-mobile" | "android" | "desktop" {
+    const { userAgent, maxTouchPoints } = navigator;
+    if (/\b(iPhone|iPad|iPod)\b/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)) {
+        return "apple-mobile";
+    }
+    return /\bAndroid\b/i.test(userAgent) ? "android" : "desktop";
+}
+
+const platform = detectPlatform();
+const portrait = platform === "desktop" ? undefined : window.matchMedia("(orientation: portrait)");
+const rotationEvents = new EventTarget();
+let rotationPrompt: HTMLDialogElement | undefined;
+let titleScreenActive = false;
+
+function syncRotationPrompt(): void {
+    const prompt = rotationPrompt;
+    if (!portrait || !prompt) return;
+
+    const shouldShow = portrait.matches && !(platform === "android" && titleScreenActive);
+    if (shouldShow === prompt.open) return;
+    if (shouldShow) {
+        prompt.showModal();
+        rotationEvents.dispatchEvent(new Event("show"));
+    } else {
+        prompt.close();
+    }
+}
+
+export function initGameDisplay(prompt: HTMLDialogElement): void {
+    if (!portrait || rotationPrompt) return;
+    rotationPrompt = prompt;
+
+    // Keep the prompt modal, including when a scene handles keys on window.
+    const blockSceneKeys = (event: KeyboardEvent): void => {
+        if (prompt.open) event.stopImmediatePropagation();
+    };
+    prompt.addEventListener("cancel", (event) => event.preventDefault());
+    window.addEventListener("keydown", blockSceneKeys, true);
+    window.addEventListener("keyup", blockSceneKeys, true);
+    portrait.addEventListener("change", syncRotationPrompt);
+    window.addEventListener("resize", syncRotationPrompt);
+    document.addEventListener("fullscreenchange", () => {
+        // Fullscreen can move the document in front of an already open dialog.
+        if (document.fullscreenElement && prompt.open) prompt.close();
+        syncRotationPrompt();
+    });
+    syncRotationPrompt();
+}
+
+export function setTitleScreenActive(active: boolean): void {
+    if (platform !== "android") return;
+    titleScreenActive = active;
+    syncRotationPrompt();
+}
+
+export function isRotationPromptVisible(): boolean {
+    return rotationPrompt?.open ?? false;
+}
+
+export function onRotationPromptShown(listener: () => void): () => void {
+    rotationEvents.addEventListener("show", listener);
+    return () => rotationEvents.removeEventListener("show", listener);
+}
+
+async function requestFullscreen(): Promise<void> {
+    const root = document.documentElement;
+    if (document.fullscreenElement || !document.fullscreenEnabled || typeof root.requestFullscreen !== "function") return;
+    try {
+        await root.requestFullscreen();
+    } catch {
+        // Fullscreen is optional, including when the browser denies the request.
+    }
+}
+
+async function prepareAndroidDisplay(): Promise<void> {
+    await requestFullscreen();
+    const orientation = window.screen.orientation;
+    if (typeof orientation?.lock !== "function") return;
+    try {
+        await orientation.lock("landscape");
+    } catch {
+        // The rotation prompt remains available when locking isn't allowed.
+    }
+}
+
+export function prepareGameDisplay(): Promise<void> | undefined {
+    if (platform === "apple-mobile") return;
+    if (platform === "android") return prepareAndroidDisplay();
+
+    // On desktop, keep the existing fullscreen request and transition timing.
+    void requestFullscreen();
+}

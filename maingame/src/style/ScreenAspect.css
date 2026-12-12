@@ -1,20 +1,33 @@
-body {
+html, body {
     margin: 0;
-    width: 100vw;
-    height: 100dvh;
-
-    display: flex;
-    justify-content: center;
-    align-items: center;
-
-    background: black;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
+    background: #000;
+}
+
+body {
+    --viewport-height: 100vh;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    box-sizing: border-box;
+    height: var(--viewport-height);
+    padding: var(--safe-top) env(safe-area-inset-right, 0px)
+        var(--safe-bottom) env(safe-area-inset-left, 0px);
+}
+
+@supports (height: 100dvh) {
+    body {
+        --viewport-height: 100dvh;
+    }
 }
 
 #app {
-    width: min(100vw, calc(100dvh * 16 / 9));
+    width: min(100%, calc((var(--viewport-height) - var(--safe-top) - var(--safe-bottom)) * 16 / 9));
     aspect-ratio: 16 / 9;
-
     position: relative;
     overflow: hidden;
     background-color: white;
