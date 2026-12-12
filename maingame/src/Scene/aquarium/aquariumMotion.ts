@@ -1,13 +1,15 @@
 import type { FishMovementType } from "../../fishData/class/fish.ts";
 
 export const bottomSwimY = 0.96;
+type SwimmingMovementType = Exclude<FishMovementType, "Stationary">;
+
 // Feeding reaches are measured from the center of the unscaled drawing along the approach direction.
 export const feedingProfiles = {
     Fish: { approachSpeed: 220, minApproach: 1.05, mouthReach: 30, silhouetteReach: 34, biteOffset: 8, stretchX: 0, stretchY: 0, returnTime: 0.32 },
     Jellyfish: { approachSpeed: 43, minApproach: 1.6, mouthReach: 34, silhouetteReach: 34, biteOffset: 0, stretchX: 0.14, stretchY: 0.10, returnTime: 0.65 },
     Squid: { approachSpeed: 95, minApproach: 1.25, mouthReach: 7, silhouetteReach: 16, biteOffset: 0, stretchX: 0, stretchY: 0, returnTime: 0.85 },
     GiantIsopod: { approachSpeed: 30, minApproach: 1.1, mouthReach: 23, silhouetteReach: 27, biteOffset: 3, stretchX: 0, stretchY: 0, returnTime: 0.5 },
-} as const satisfies Record<FishMovementType, object>;
+} as const satisfies Record<SwimmingMovementType, object>;
 
 const swimProfiles = {
     Jellyfish: { speed: 27, response: 1.35, verticalSpeed: 18 },
@@ -15,7 +17,7 @@ const swimProfiles = {
     GiantIsopod: { speed: 23, response: 4, verticalSpeed: 0 },
 };
 
-type IdleSwimmerType = Exclude<FishMovementType, "Fish">;
+type IdleSwimmerType = Exclude<SwimmingMovementType, "Fish">;
 
 interface IdleLeg {
     motion: "drift" | "rise" | "descend" | "jet" | "hover" | "changeDepth" | "search" | "rest" | "backtrack";
@@ -165,7 +167,7 @@ export function swimByType(
     return drift.heading;
 }
 
-export function getBiteTransform(type: FishMovementType, bite: number) {
+export function getBiteTransform(type: SwimmingMovementType, bite: number) {
     const { biteOffset, stretchX, stretchY } = feedingProfiles[type];
     return { offset: biteOffset * bite, scaleX: 1 + stretchX * bite, scaleY: 1 + stretchY * bite };
 }

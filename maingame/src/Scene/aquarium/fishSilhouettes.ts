@@ -97,4 +97,4 @@ export const fishSilhouettes = {
     Jellyfish: drawJellyfish,
     Squid: drawSquid,
     GiantIsopod: drawGiantIsopod,
-} satisfies Record<Exclude<FishMovementType, "Fish">, (context: CanvasRenderingContext2D, color: string) => void>;
+} satisfies Record<Exclude<FishMovementType, "Fish" | "Stationary">, (context: CanvasRenderingContext2D, color: string) => void>;

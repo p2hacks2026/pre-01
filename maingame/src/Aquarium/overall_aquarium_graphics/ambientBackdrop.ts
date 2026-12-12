@@ -1,4 +1,5 @@
 import type { HabitatType } from "../../fishData/type/habitType.ts";
+import { AQUARIUM_FLOOR_DEPTH, createFloorTexture, drawWaveFloor } from "./aquariumFloor.ts";
 import { drawUnderwaterBackdrop, UNDERWATER_PALETTES } from "./underwaterBackdrop.ts";
 
 interface AmbientRipple {
@@ -36,7 +37,7 @@ interface AmbientBackdropController {
 /**
  * Draws the aquarium background, including the river and deep sea from the title screen.
  */
-export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdropController | undefined {
+export function createAmbientBackdrop(canvas: HTMLCanvasElement, { showFloor = false } = {}): AmbientBackdropController | undefined {
     const ctx = canvas.getContext("2d");
     if (!ctx) return undefined;
 
@@ -46,6 +47,7 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
     let lastTime = performance.now();
     let elapsedTotal = 0;
     let habitat: HabitatType = "sea";
+    let floorTexture: HTMLCanvasElement | undefined;
 
     const ripples: AmbientRipple[] = [];
     const bubbles: AmbientBubble[] = Array.from({ length: 22 }, () => ({
@@ -73,6 +75,7 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        floorTexture = undefined;
     };
 
     resize();
@@ -154,14 +157,16 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
 
         // 3. Soft tank floor contour, swaying aquatic plants, and glass sheen
         ctx.save();
-        ctx.fillStyle = "#0b384c";
         ctx.globalAlpha = 0.58;
-        ctx.beginPath();
-        ctx.moveTo(0, height);
-        ctx.quadraticCurveTo(width * 0.48, height * 0.92, width, height * 0.96);
-        ctx.lineTo(width, height);
-        ctx.closePath();
-        ctx.fill();
+        if (!showFloor) {
+            ctx.fillStyle = "#0b384c";
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            ctx.quadraticCurveTo(width * 0.48, height * 0.92, width, height * 0.96);
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+        }
 
         ctx.strokeStyle = "#0d4a5e";
         ctx.lineWidth = Math.max(2.5, width * 0.003);
@@ -281,6 +286,14 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
         }
         ctx.restore();
 
+        if (showFloor) {
+            const top = height * AQUARIUM_FLOOR_DEPTH;
+            if (habitat !== "extra") {
+                floorTexture ??= createFloorTexture(habitat, width, height - top, Math.min(window.devicePixelRatio || 1, 2));
+                ctx.drawImage(floorTexture, 0, top, width, height - top);
+            }
+            drawWaveFloor(ctx, habitat, width, top, height, t);
+        }
         rafId = requestAnimationFrame(renderFrame);
     };
 
@@ -290,6 +303,7 @@ export function createAmbientBackdrop(canvas: HTMLCanvasElement): AmbientBackdro
         setHabitat(nextHabitat): void {
             if (habitat === nextHabitat) return;
             habitat = nextHabitat;
+            floorTexture = undefined;
             ripples.length = 0;
         },
         addRipple(clientX: number, clientY: number): void {
