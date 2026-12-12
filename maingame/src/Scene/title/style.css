@@ -80,8 +80,8 @@
 }
 
 .title-scene .title-brand {
-  width: clamp(270px, 47cqw, 560px);
-  max-width: 78%;
+  width: 47cqw;
+  min-width: 0;
 }
 
 .title-scene .title-logo-heading {
