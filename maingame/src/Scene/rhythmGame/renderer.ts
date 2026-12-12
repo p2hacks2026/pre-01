@@ -1,6 +1,5 @@
 import type { PackRarity } from "../../SaveData/rewards.ts";
 import type { Rarity } from "../../fishData/type/rarity.ts";
-import { CARD_FRAME_URLS } from "../../cards/cardAssets.ts";
 import type { SongAudioTrack, SongInfo } from "../rhythmSelect/songs.ts";
 import type { ChartNote, EnemyKind, TrackSide } from "./chartGenerator.ts";
 import { getHoldNoteLaneAt } from "./chartGenerator.ts";
@@ -32,14 +31,6 @@ const SONG_BG_IMAGES: Record<SongAudioTrack, HTMLImageElement> = {
 
 (Object.entries(SONG_BG_URLS) as [SongAudioTrack, string][]).forEach(([track, url]) => {
     SONG_BG_IMAGES[track].src = url;
-});
-
-// Preload shared card frames for direct-card reel-up animation
-const cardFrameImages: Partial<Record<Rarity, HTMLImageElement>> = {};
-(Object.entries(CARD_FRAME_URLS) as [Rarity, string][]).forEach(([rarity, url]) => {
-    const img = new Image();
-    img.src = url;
-    cardFrameImages[rarity] = img;
 });
 
 export interface ActiveEnemyState {
@@ -1535,27 +1526,38 @@ function drawReeledCard(
     ctx.rotate(tilt);
     ctx.scale(spinX, 1);
 
-    ctx.shadowColor = rarity === "?R" || rarity === "!R" ? "#d946ef" : "#fde047";
-    ctx.shadowBlur = 24;
+    // Lightweight unified "?" mystery card (avoids heavy PNG decoding stutter during 60fps gameplay)
+    const isHigh = rarity === "?R" || rarity === "!R";
+    ctx.shadowColor = isHigh ? "#d946ef" : "#fde047";
+    ctx.shadowBlur = 18;
 
-    const img = cardFrameImages[rarity];
-    if (img && img.complete && img.naturalWidth > 0) {
-        roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 7);
-        ctx.save();
-        ctx.clip();
-        ctx.drawImage(img, -w * 0.5, -h * 0.5, w, h);
-        ctx.restore();
-    } else {
-        roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 7);
-        ctx.fillStyle = "#fbbf24";
-        ctx.fill();
-    }
+    const cardGrad = ctx.createLinearGradient(-w * 0.5, -h * 0.5, w * 0.5, h * 0.5);
+    cardGrad.addColorStop(0, isHigh ? "#4c1d95" : "#1e3a8a");
+    cardGrad.addColorStop(0.5, isHigh ? "#701a75" : "#0f294d");
+    cardGrad.addColorStop(1, "#0b1930");
+    roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 7);
+    ctx.fillStyle = cardGrad;
+    ctx.fill();
 
     ctx.shadowBlur = 0;
+    // Inner golden frame
+    roundRectPath(ctx, -w * 0.42, -h * 0.43, w * 0.84, h * 0.86, 5);
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Outer bright rim
     roundRectPath(ctx, -w * 0.5, -h * 0.5, w, h, 7);
     ctx.strokeStyle = "#fffbeb";
     ctx.lineWidth = 2.4;
     ctx.stroke();
+
+    // Bold "?" emblem in the center
+    ctx.font = `900 ${Math.max(14, Math.round(w * 0.68))}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fef08a";
+    ctx.fillText("?", 0, 1);
 
     ctx.fillStyle = "#fef08a";
     for (let i = 0; i < 4; i++) {

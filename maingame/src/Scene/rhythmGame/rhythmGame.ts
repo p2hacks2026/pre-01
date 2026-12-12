@@ -21,7 +21,6 @@ import {
 } from "../rhythmSelect/songs.ts";
 import type { RhythmPlayResult } from "../rhythmSelect/songs.ts";
 import { getCards, getFishIdsByPack, getFishIdsByRarity } from "../../cards/getCard.ts";
-import type { Fish } from "../../fishData/class/fish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { Rarity } from "../../fishData/type/rarity.ts";
 import { RhythmAudioEngine } from "./audioEngine.ts";
@@ -42,7 +41,7 @@ import type {
     SplashEffect,
     TankSplashAnim,
 } from "./renderer.ts";
-import { formatFishEffects, renderFishCardHtml } from "../../cards/cardAssets.ts";
+import { formatFishEffects } from "../../cards/cardAssets.ts";
 
 // Judgment tightness preset (change 1 line to revert to previous relaxed windows if needed)
 const JUDGMENT_PRESET: "arcade" | "relaxed" = "arcade";
@@ -221,12 +220,12 @@ export const rhythmGameScene: Scene = {
 
         resizeCanvas();
 
-        const showDropToast = (kicker: string, name: string, sub: string, card?: Fish): void => {
+        const showDropToast = (kicker: string, name: string, sub: string, showMysteryCard = false): void => {
             if (toastTimer !== null) {
                 window.clearTimeout(toastTimer);
             }
             dropToastEl.innerHTML = `
-                ${card ? renderFishCardHtml(card) : ""}
+                ${showMysteryCard ? '<div class="rg-mystery-card" aria-hidden="true"><span>?</span></div>' : ""}
                 <div class="rg-drop-toast-text">
                     <div class="rg-drop-toast-kicker">${kicker}</div>
                     <div class="rg-drop-toast-name">${name}</div>
@@ -335,7 +334,7 @@ export const rhythmGameScene: Scene = {
                     `🎣 激レア直接釣獲! [${picked.currentRarity}]`,
                     picked.name,
                     formatFishEffects(picked),
-                    picked
+                    true
                 );
                 return { kind: "card", cardRarity: picked.currentRarity };
             }
