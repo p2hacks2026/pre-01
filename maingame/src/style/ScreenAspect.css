@@ -12,17 +12,23 @@ html {
 }
 
 body {
+    --viewport-width: 100vw;
     --viewport-height: 100vh;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
+    --safe-inline: max(var(--safe-left), var(--safe-right));
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
     box-sizing: border-box;
+    position: relative;
+    left: var(--viewport-left, 0px);
+    top: var(--viewport-top, 0px);
+    width: var(--viewport-width);
     height: var(--viewport-height);
-    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    padding: var(--safe-top) var(--safe-inline) var(--safe-bottom);
 }
 
 @supports (height: 100dvh) {
@@ -33,7 +39,7 @@ body {
 
 #app {
     --game-width: min(
-        calc(100vw - var(--safe-left) - var(--safe-right)),
+        calc(var(--viewport-width) - 2 * var(--safe-inline)),
         calc((var(--viewport-height) - var(--safe-top) - var(--safe-bottom)) * 16 / 9)
     );
     width: var(--game-width);

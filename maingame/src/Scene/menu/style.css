@@ -1427,6 +1427,42 @@
 
 /* ===== Smartphone Landscape Layout Adjustments ===== */
 @container (max-width: 720px) {
+    .menu-ui {
+        padding: clamp(8px, 2cqw, 15px);
+    }
+
+    .menu-bottom-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: clamp(4px, 1.2cqw, 9px);
+    }
+
+    .menu-nav-btn,
+    .menu-hero-pill {
+        gap: clamp(4px, 0.9cqw, 8px);
+        padding: 6px clamp(5px, 1.3cqw, 10px);
+    }
+
+    .menu-right-stack > button {
+        max-width: 100%;
+    }
+
+    .menu-hero-pill {
+        min-width: 0;
+    }
+
+    .menu-nav-title,
+    .menu-nav-sub,
+    .menu-hero-title,
+    .menu-hero-sub {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .menu-nav-chip {
+        flex-shrink: 0;
+    }
+
     .menu-modal {
         width: min(100%, 88cqw);
         max-height: 94%;

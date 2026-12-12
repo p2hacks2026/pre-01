@@ -29,9 +29,27 @@ function syncRotationPrompt(): void {
     }
 }
 
+function fitChromeIosViewport(): void {
+    const viewport = window.visualViewport;
+    if (!viewport || !/\bCriOS\//i.test(navigator.userAgent) || platform === "desktop") return;
+
+    const syncViewport = (): void => {
+        if (viewport.scale !== 1 || viewport.width <= 0 || viewport.height <= 0) return;
+        const style = document.body.style;
+        style.setProperty("--viewport-width", `${viewport.width}px`);
+        style.setProperty("--viewport-height", `${viewport.height}px`);
+        style.setProperty("--viewport-left", `${viewport.pageLeft}px`);
+        style.setProperty("--viewport-top", `${viewport.pageTop}px`);
+    };
+    viewport.addEventListener("resize", syncViewport);
+    viewport.addEventListener("scroll", syncViewport);
+    syncViewport();
+}
+
 export function initGameDisplay(prompt: HTMLDialogElement): void {
     if (!portrait || rotationPrompt) return;
     rotationPrompt = prompt;
+    fitChromeIosViewport();
 
     // Keep the prompt modal, including when a scene handles keys on window.
     const blockSceneKeys = (event: KeyboardEvent): void => {
