@@ -13,10 +13,11 @@ import {
     addFishToAquarium,
     aquariumFishEvents,
     aquariumView,
-    AQUARIUM_TOOL_PRICES,
     evolveFish,
     getFishCareBlockReason,
+    getFishCareCost,
     getFishLevelUpCost,
+    getWaterFilterCost,
     levelUpFish,
     removeFishFromAquarium,
     useAquariumTool,
@@ -140,6 +141,10 @@ export const aquariumScene: Scene = {
         const configHp = config.querySelector<HTMLElement>("[data-config-hp]")!;
         const configSickness = config.querySelector<HTMLElement>("[data-config-sickness]")!;
         const configCare = config.querySelector<HTMLFieldSetElement>("[data-config-care]")!;
+        const configCareButtons = {
+            feed: configCare.querySelector<HTMLButtonElement>('[data-config-care-tool="feed"]')!,
+            medicine: configCare.querySelector<HTMLButtonElement>('[data-config-care-tool="medicine"]')!,
+        };
         const configCareStatus = config.querySelector<HTMLElement>("[data-config-care-status]")!;
         const configCareNote = config.querySelector<HTMLElement>("[data-config-care-note]")!;
         const configBuffs = config.querySelector<HTMLElement>("[data-config-buffs]")!;
@@ -236,11 +241,17 @@ export const aquariumScene: Scene = {
             waterQuality.textContent = formatWaterQuality();
             updateTankLabels();
             const coins = getCoins();
-            medicineMenuWarning.hidden = coins < AQUARIUM_TOOL_PRICES.medicine ||
-                !aquariumView.getFishInAquarium(displayedAquariumId).some((fish) =>
-                    getFishCareBlockReason("medicine", fish) === undefined);
+            medicineMenuWarning.hidden = !aquariumView.getFishInAquarium(displayedAquariumId).some((fish) =>
+                getFishCareBlockReason("medicine", fish) === undefined && coins >= getFishCareCost("medicine", fish));
             toolCoins.textContent = coins.toLocaleString("ja-JP");
             const fish = selectedToolFish?.fish;
+            let cost: number | undefined;
+            if (selectedTool === "filter") {
+                cost = getWaterFilterCost(aquariumView.getWaterQuality(displayedAquariumId) ?? MAX_WATER_QUALITY);
+            } else if (selectedTool && fish) {
+                cost = getFishCareCost(selectedTool, fish);
+            }
+            toolCost.textContent = cost?.toLocaleString("ja-JP") ?? "—";
             toolTargetCondition.textContent = !fish ? "" : selectedTool === "feed"
                 ? `満腹度 ${fish.hunger} / ${fish.maxHunger}`
                 : `HP ${fish.hp} / ${fish.maxHp} ／ ${fish.isSick ? "病気" : "病気なし"}`;
@@ -270,6 +281,10 @@ export const aquariumScene: Scene = {
             configHp.textContent = `${fish.hp} / ${fish.maxHp}`;
             configSickness.textContent = fish.isSick ? "病気" : "病気なし";
             configSickness.classList.toggle("aquarium__config-negative", fish.isSick);
+            for (const tool of ["feed", "medicine"] as const) {
+                const price = configCareButtons[tool].querySelector("[data-config-care-price]")!;
+                price.textContent = `${getFishCareCost(tool, fish).toLocaleString("ja-JP")} コイン`;
+            }
 
             const items = fish.currentBuff.map((buff) => {
                 const { type, baseValue, levelBonus } = buff;
@@ -612,7 +627,6 @@ export const aquariumScene: Scene = {
                 toolPanel.querySelector("[data-aquarium-tool-title]")!.textContent =
                     button.querySelector("[data-aquarium-tool-label]")!.textContent;
                 toolPanel.querySelector("[data-aquarium-tool-description]")!.textContent = toolDescriptions[tool];
-                toolCost.textContent = AQUARIUM_TOOL_PRICES[tool].toLocaleString("ja-JP");
                 toolInventory.hidden = tool === "filter";
                 showPanel(toolPanel);
             }, { signal });
@@ -664,9 +678,7 @@ export const aquariumScene: Scene = {
             }
         }, { signal });
         for (const tool of ["feed", "medicine"] as const) {
-            const button = configCare.querySelector<HTMLButtonElement>(`[data-config-care-tool="${tool}"]`)!;
-            button.querySelector("[data-config-care-price]")!.textContent = `${AQUARIUM_TOOL_PRICES[tool].toLocaleString("ja-JP")} コイン`;
-            button.addEventListener("click", () => {
+            configCareButtons[tool].addEventListener("click", () => {
                 const card = fishCards[configIndex];
                 if (!config.open || !card) return;
 
@@ -745,6 +757,7 @@ export const aquariumScene: Scene = {
             }
             updateControls();
             updateTank(animateEntry);
+            updateCareDisplay();
         }, { signal });
 
         updateControls();
