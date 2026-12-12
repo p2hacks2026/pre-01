@@ -63,11 +63,12 @@
 
             <div class="menu-top-controls">
                 <div class="menu-status-row">
-                    <div class="menu-pill">
+                    <button type="button" class="menu-pill menu-pill--btn menu-pill--tank" data-menu-tank-switch title="クリックで表示する水槽を切り替え" aria-label="表示する水槽を切り替え">
                         <span class="menu-pill-dot menu-pill-dot--sky" aria-hidden="true"></span>
                         <span data-menu-tank-name></span>
                         <strong class="menu-num" data-menu-top-tank aria-label="表示中の水槽の飼育数"></strong>
-                    </div>
+                        <span class="menu-tank-switch-icon" aria-hidden="true">⇄</span>
+                    </button>
 
                     <div class="menu-pill" data-menu-water-pill>
                         <span class="menu-pill-dot menu-pill-dot--water" aria-hidden="true"></span>
@@ -105,7 +106,7 @@
         </header>
 
         <div class="menu-empty-hint" data-menu-empty-tank hidden>
-            <p class="menu-empty-hint-text">水槽にまだ魚がいません</p>
+            <p class="menu-empty-hint-text" data-menu-empty-text>水槽にまだ魚がいません</p>
             <button type="button" class="menu-empty-hint-btn" data-menu-empty-action>
                 <span class="menu-pill-dot menu-pill-dot--gold" aria-hidden="true"></span>
                 <span>アクアリウムで魚を入れる</span>
@@ -127,7 +128,7 @@
                         <span class="menu-nav-title">アクアリウム</span>
                         <span class="menu-nav-sub">AQUARIUM</span>
                     </span>
-                    <span class="menu-nav-chip" data-menu-nav-tank title="飼育中の魚">0/5</span>
+                    <span class="menu-nav-chip" data-menu-nav-tank title="全水槽の飼育数">0/20</span>
                 </button>
 
                 <button type="button" class="menu-nav-btn menu-nav-btn--encyclopedia" data-menu-open-encyclopedia>
@@ -142,7 +143,7 @@
                         <span class="menu-nav-title">図鑑</span>
                         <span class="menu-nav-sub">ENCYCLOPEDIA</span>
                     </span>
-                    <span class="menu-nav-chip menu-nav-chip--gold" data-menu-ency-count title="図鑑登録数">0/5!</span>
+                    <span class="menu-nav-chip menu-nav-chip--gold" data-menu-ency-count title="図鑑登録数">0/115</span>
                 </button>
 
                 <div class="menu-right-stack">
@@ -183,7 +184,7 @@
                 </div>
             </div>
 
-            <p class="menu-hint">泳いでいる魚をタップすると詳細を表示・水中タップで波紋が広がります</p>
+            <p class="menu-hint">泳いでいる魚をタップすると詳細を表示・水中タップで波紋が広がり魚が集まります</p>
         </div>
     </div>
 
@@ -258,7 +259,23 @@
                             <button type="button" class="menu-step-btn" data-menu-speed-down aria-label="ノーツ速度を下げる">
                                 −
                             </button>
-                            <span class="menu-step-value" data-menu-speed-value>1.5x</span>
+                            <button
+                                type="button"
+                                class="menu-step-value"
+                                data-menu-speed-value
+                                title="クリックして数値を直接入力 (1.0〜4.5)"
+                                aria-label="ノーツ速度を直接入力"
+                            >
+                                1.5x
+                            </button>
+                            <input
+                                type="text"
+                                inputmode="decimal"
+                                class="menu-step-input"
+                                data-menu-speed-input
+                                aria-label="ノーツ速度の数値入力"
+                                hidden
+                            />
                             <button type="button" class="menu-step-btn" data-menu-speed-up aria-label="ノーツ速度を上げる">
                                 ＋
                             </button>
