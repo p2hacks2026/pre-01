@@ -41,6 +41,11 @@
     display: none;
 }
 
+.menu-scene button,
+.menu-scene input {
+    touch-action: manipulation;
+}
+
 /* ===== Live Underwater Canvases & Vignette ===== */
 .menu-ambient-canvas {
     position: absolute;
@@ -398,6 +403,16 @@
     border-color: rgba(253, 230, 138, 0.68);
     background: rgba(8, 28, 52, 0.58);
     transform: translateY(-1px);
+}
+
+.menu-tank-switch-icon {
+    font-size: clamp(9.5px, 1.05cqw, 12.5px);
+    color: rgba(186, 230, 253, 0.8);
+    margin-left: 0.1em;
+}
+
+.menu-pill--tank:hover .menu-tank-switch-icon {
+    color: #fde68a;
 }
 
 .menu-pill-dot {
@@ -1015,18 +1030,49 @@
     transition: border-color 160ms ease, background-color 160ms ease;
 }
 
-.menu-step-btn:hover {
+.menu-step-btn:hover:not(:disabled) {
     border-color: rgba(253, 230, 138, 0.72);
     background: rgba(14, 44, 74, 0.9);
 }
 
+.menu-step-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 .menu-step-value {
     min-width: 3.4em;
+    padding: 0.18em 0.45em;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
     text-align: center;
+    font-family: inherit;
     font-size: clamp(12px, 1.3cqw, 15.5px);
     font-weight: 600;
     color: #fde68a;
     font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.menu-step-value:hover {
+    border-color: rgba(253, 230, 138, 0.55);
+    background: rgba(8, 28, 50, 0.65);
+}
+
+.menu-step-input {
+    width: 3.8em;
+    padding: 0.18em 0.35em;
+    border-radius: 8px;
+    border: 1px solid rgba(253, 230, 138, 0.85);
+    background: rgba(4, 18, 34, 0.92);
+    color: #fefce8;
+    font-family: inherit;
+    font-size: clamp(12px, 1.3cqw, 15.5px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
 }
 
 .menu-data-summary {
@@ -1151,6 +1197,63 @@
     gap: 0.9cqw;
 }
 
+.menu-ency-filters {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(5px, 0.65cqw, 8px);
+}
+
+.menu-ency-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: clamp(4px, 0.5cqw, 7px);
+}
+
+.menu-ency-chip {
+    padding: 0.28em 0.78em;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(4, 18, 34, 0.58);
+    color: rgba(224, 242, 254, 0.86);
+    font-family: inherit;
+    font-size: clamp(9px, 1cqw, 12px);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.menu-ency-chip:hover {
+    border-color: rgba(253, 230, 138, 0.62);
+    background: rgba(10, 34, 58, 0.82);
+}
+
+.menu-ency-chip[aria-pressed="true"] {
+    border-color: rgba(125, 211, 252, 0.85);
+    background: rgba(14, 62, 102, 0.85);
+    color: #f8fafc;
+}
+
+.menu-ency-chip--accent[aria-pressed="true"] {
+    border-color: rgba(253, 230, 138, 0.88);
+    background: rgba(120, 86, 16, 0.55);
+    color: #fef08a;
+}
+
+.menu-ency-empty {
+    margin: 0.6cqw 0;
+    font-size: clamp(10px, 1.1cqw, 13px);
+    color: rgba(186, 230, 253, 0.72);
+    text-align: center;
+}
+
+.menu-detail-nav {
+    display: flex;
+    justify-content: flex-start;
+}
+
 .menu-ency-slot {
     display: flex;
     flex-direction: column;
@@ -1174,6 +1277,20 @@
 .menu-ency-slot--owned:hover {
     transform: translateY(-2px);
     border-color: #fde68a;
+}
+
+.menu-ency-slot--evolved {
+    border-color: rgba(244, 114, 182, 0.52);
+    background: rgba(36, 12, 34, 0.58);
+}
+
+.menu-ency-slot--evolved-locked {
+    border-color: rgba(244, 114, 182, 0.25);
+}
+
+.menu-ency-locked--evolved {
+    border-color: rgba(244, 114, 182, 0.35);
+    color: rgba(249, 168, 212, 0.72);
 }
 
 .menu-ency-card {
@@ -1306,4 +1423,16 @@
 .menu-scene select:focus-visible {
     outline: 2px solid #fde68a;
     outline-offset: 2px;
+}
+
+/* ===== Smartphone Landscape Layout Adjustments ===== */
+@container (max-width: 720px) {
+    .menu-modal {
+        width: min(100%, 88cqw);
+        max-height: 94%;
+    }
+
+    .menu-buff-panel-body {
+        max-height: clamp(64px, 14cqw, 110px);
+    }
 }
