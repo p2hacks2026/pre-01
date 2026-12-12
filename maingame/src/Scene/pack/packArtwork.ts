@@ -1,7 +1,9 @@
 import { renderFishCardHtml } from "../../cards/cardAssets.ts";
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
-import { CARDS_PER_PACK, PACK_EDGE_DEPTH_RATIO, PACK_EDGE_TEETH, getPackCoverUrl } from "./packCatalog.ts";
-import type { DrawnCard, PackMeta } from "./packCatalog.ts";
+import { getPackCoverUrl } from "../../cards/packCatalog.ts";
+import type { PackMeta } from "../../cards/packCatalog.ts";
+import { CARDS_PER_PACK, PACK_EDGE_DEPTH_RATIO, PACK_EDGE_TEETH } from "./packOpening.ts";
+import type { DrawnCard } from "./packOpening.ts";
 
 let svgUid = 0;
 

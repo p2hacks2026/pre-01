@@ -1,3 +1,5 @@
+import { getPackCoverUrl } from "../../cards/packCatalog.ts";
+import type { PackMeta } from "../../cards/packCatalog.ts";
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import {
     CARDS_PER_PACK,
@@ -5,9 +7,8 @@ import {
     PACK_EDGE_TEETH,
     TEN_PULL_CARD_COUNT,
     TEN_PULL_PACK_COUNT,
-    getPackCoverUrl,
-} from "./packCatalog.ts";
-import type { OpenMode, PackMeta } from "./packCatalog.ts";
+} from "./packOpening.ts";
+import type { OpenMode } from "./packOpening.ts";
 
 export interface Pack3dCameraState {
     zoom: number;

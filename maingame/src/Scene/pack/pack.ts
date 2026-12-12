@@ -3,6 +3,7 @@ import { getCoins } from "../../coin/coin.ts";
 import { formatFishEffects } from "../../cards/cardAssets.ts";
 import { attachCardTilt } from "../../cards/cardTilt.ts";
 import { getCards, getFishIdsByPack } from "../../cards/getCard.ts";
+import { PACK_DEFS } from "../../cards/packCatalog.ts";
 import { HABITAT_LABELS } from "../../fishData/fishLabels.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import { PACK_RARITIES } from "../../SaveData/rewards.ts";
@@ -23,7 +24,6 @@ import { createPackAudio } from "./packAudio.ts";
 import {
     CARDS_PER_PACK,
     GRADE_META,
-    PACK_DEFS,
     RARITY_COLOR,
     RARITY_RANK,
     TEN_PULL_CARD_COUNT,
@@ -31,8 +31,8 @@ import {
     getPackCounts,
     getPackTotal,
     rollPackFishIds,
-} from "./packCatalog.ts";
-import type { DrawnCard, OpenMode, OpeningSession, ResultFilter } from "./packCatalog.ts";
+} from "./packOpening.ts";
+import type { DrawnCard, OpenMode, OpeningSession, ResultFilter } from "./packOpening.ts";
 import { createPack3dRenderer } from "./pack3d.ts";
 import type { Pack3dCameraState, Pack3dController } from "./pack3d.ts";
 import {

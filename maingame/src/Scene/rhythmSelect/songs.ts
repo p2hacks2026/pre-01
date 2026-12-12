@@ -1,3 +1,4 @@
+import { PACK_META } from "../../cards/packCatalog.ts";
 import type { PackCounts, PackId } from "../../SaveData/rewards.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { HabitatType } from "../../fishData/type/habitType.ts";
@@ -88,7 +89,7 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
     expert: "Expert",
 };
 
-export const SONGS: SongInfo[] = [
+const SONG_DEFS: Omit<SongInfo, "packName" | "packHabitat">[] = [
     {
         id: "seijaku-no-soko-e",
         packId: "pack01",
@@ -98,8 +99,6 @@ export const SONGS: SongInfo[] = [
         bpm: 120,
         durationSec: 147,
         previewStartSec: 48.0,
-        packName: "通常海パック",
-        packHabitat: "sea",
         enemyThreat: "低",
         levels: { easy: 3, normal: 6, hard: 9, expert: 16 },
         theme: {
@@ -136,8 +135,6 @@ export const SONGS: SongInfo[] = [
         bpm: 183,
         durationSec: 90,
         previewStartSec: 40.0,
-        packName: "清流・川パック",
-        packHabitat: "river",
         enemyThreat: "低",
         levels: { easy: 4, normal: 7, hard: 11, expert: 18 },
         theme: {
@@ -174,8 +171,6 @@ export const SONGS: SongInfo[] = [
         bpm: 128,
         durationSec: 121,
         previewStartSec: 32.0,
-        packName: "深海パック",
-        packHabitat: "deepSea",
         enemyThreat: "中",
         levels: { easy: 4, normal: 7, hard: 10, expert: 17 },
         theme: {
@@ -212,8 +207,6 @@ export const SONGS: SongInfo[] = [
         bpm: 174,
         durationSec: 93,
         previewStartSec: 22.0,
-        packName: "サンゴ礁パック",
-        packHabitat: "sea",
         enemyThreat: "高",
         levels: { easy: 5, normal: 8, hard: 12, expert: 18 },
         theme: {
@@ -250,8 +243,6 @@ export const SONGS: SongInfo[] = [
         bpm: 128,
         durationSec: 87,
         previewStartSec: 30.0,
-        packName: "SymBol",
-        packHabitat: "extra",
         enemyThreat: "極高",
         levels: { easy: 6, normal: 9, hard: 12, expert: 20 },
         theme: {
@@ -280,6 +271,11 @@ export const SONGS: SongInfo[] = [
         },
     },
 ];
+
+export const SONGS: SongInfo[] = SONG_DEFS.map((song) => {
+    const pack = PACK_META[song.packId];
+    return { ...song, packName: pack.packName, packHabitat: pack.habitat };
+});
 
 // Shared in-memory session state across the 3 rhythm scenes
 interface RhythmSessionState {
