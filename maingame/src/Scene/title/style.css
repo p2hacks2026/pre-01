@@ -20,15 +20,6 @@
   }
 }
 
-@keyframes titleBangGlow {
-  0%, 100% {
-    filter: drop-shadow(0 0 6px rgba(253, 224, 71, 0.56));
-  }
-  50% {
-    filter: drop-shadow(0 0 13px rgba(254, 240, 138, 0.86));
-  }
-}
-
 .title-scene {
   position: absolute;
   inset: 0;
@@ -98,16 +89,10 @@
   line-height: 0;
 }
 
-.title-scene .title-logo-svg {
+.title-scene .title-logo-image {
   display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
-  opacity: 1;
-}
-
-.title-scene .title-bang-hero {
-  animation: titleBangGlow 3.2s ease-in-out infinite;
 }
 
 /* Top-Right Settings Button */
