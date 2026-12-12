@@ -26,13 +26,8 @@ export const aquariumView = Object.freeze({
 
 const coinsPerFishLevel = 100;
 const filterWaterQualityPoints = 30;
-export const AQUARIUM_TOOL_PRICES = {
-    feed: 10, // 餌やり1回に必要なコイン数
-    medicine: 100,
-    filter: 100,
-} as const;
-export type AquariumTool = keyof typeof AQUARIUM_TOOL_PRICES;
-export type FishCareTool = Exclude<AquariumTool, "filter">;
+export type FishCareTool = "feed" | "medicine";
+export type AquariumTool = FishCareTool | "filter";
 export const aquariumFishEvents = new EventTarget();
 
 type FishLevelUpResult = "leveled-up" | "not-owned" | "insufficient-coins" | "level-limit";
@@ -181,6 +176,22 @@ export function setAquariumWaterQuality(quality: number, aquariumId: string = IN
     return aquariumManager.getWaterQuality(aquariumId);
 }
 
+export function getFishCareCost(tool: FishCareTool, fish: Fish): number {
+    if (tool === "feed") {
+        const missingFullness = (fish.maxHunger - fish.hunger) / fish.maxHunger;
+        return Math.round(10 + (2500 - 10) * missingFullness);
+    }
+
+    const missingHealth = (fish.maxHp - Math.max(1, fish.hp)) / Math.max(1, fish.maxHp - 1);
+    const recoveryCost = Math.round(10 + (2000 - 10) * missingHealth);
+    return recoveryCost + (fish.isSick ? 100 : 0);
+}
+
+export function getWaterFilterCost(waterQuality: number): number {
+    const missingQuality = (MAX_WATER_QUALITY - waterQuality) / MAX_WATER_QUALITY;
+    return Math.round(100 + (5000 - 100) * missingQuality);
+}
+
 export function getFishCareBlockReason(tool: FishCareTool, fish: Fish):
     "fish-sick" | "fish-already-full" | "fish-already-healthy" | undefined {
     if (tool === "feed") {
@@ -200,7 +211,7 @@ export function useAquariumTool(tool: AquariumTool, target?: FishId, aquariumId:
 
     if (tool === "filter") {
         if (waterQuality === MAX_WATER_QUALITY) return "water-already-clean";
-        if (!consumeCoins(AQUARIUM_TOOL_PRICES.filter)) return "insufficient-coins";
+        if (!consumeCoins(getWaterFilterCost(waterQuality))) return "insufficient-coins";
         aquariumManager.improveWaterQuality(aquariumId, filterWaterQualityPoints);
     } else {
         const fish = target && aquariumManager.getStockedFish(aquariumId, target);
@@ -208,7 +219,7 @@ export function useAquariumTool(tool: AquariumTool, target?: FishId, aquariumId:
 
         const reason = getFishCareBlockReason(tool, fish);
         if (reason) return reason;
-        if (!consumeCoins(AQUARIUM_TOOL_PRICES[tool])) return "insufficient-coins";
+        if (!consumeCoins(getFishCareCost(tool, fish))) return "insufficient-coins";
 
         if (tool === "feed") {
             fish.hunger = fish.maxHunger;
