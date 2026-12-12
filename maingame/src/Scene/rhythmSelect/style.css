@@ -1166,14 +1166,14 @@
 }
 
 .rs-speed-input {
-    width: 3.6em;
-    padding: 0.12em 0.28em;
+    width: 3.3em;
+    padding: 0.1em 0.24em;
     border-radius: 6px;
     border: 1.5px solid var(--aq-gold);
     background: rgba(8, 24, 40, 0.96);
     color: #ffffff;
     font-family: inherit;
-    font-size: clamp(13px, 1.4vw, 16.5px);
+    font-size: clamp(16px, 1.4vw, 16.5px);
     font-weight: 800;
     text-align: center;
     outline: none;
@@ -1474,6 +1474,11 @@
     .rs-info-value,
     .rs-speed-val {
         font-size: clamp(9px, 1.55cqw, 14px);
+    }
+
+    .rs-speed-input {
+        width: 2.9em;
+        padding: 0.06em 0.18em;
     }
 
     .rs-step-btn {

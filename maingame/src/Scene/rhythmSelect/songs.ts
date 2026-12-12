@@ -318,7 +318,7 @@ interface TankStaminaRecord {
 }
 
 export function getTankRegenRatePerSec(regenBuff: number): number {
-    return Math.max(0.1, BASE_TANK_REGEN_PER_SEC + Math.max(0, regenBuff) * 3.0);
+    return Math.max(0.1, BASE_TANK_REGEN_PER_SEC + regenBuff * 3.0);
 }
 
 /**

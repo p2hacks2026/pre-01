@@ -133,6 +133,33 @@ export const packScene: Scene = {
         }
 
         // ================= VIEW 1: PACK SERIES SELECT =================
+        function selectPackSeries(nextIdx: number, playSfx = false): void {
+            const normalized = ((nextIdx % PACK_DEFS.length) + PACK_DEFS.length) % PACK_DEFS.length;
+            if (normalized === selectedIdx) return;
+            if (playSfx) audio.playClick();
+            selectedIdx = normalized;
+            selectedGrade = "normal";
+            renderAllSelect();
+        }
+
+        function buildOpenPlan(counts: PackCounts, mode: OpenMode): { grade: PackRarity; take: number }[] | null {
+            if (mode === "single") {
+                return counts[selectedGrade] >= 1 ? [{ grade: selectedGrade, take: 1 }] : null;
+            }
+            const order: PackRarity[] = [selectedGrade, ...PACK_RARITIES.filter((g) => g !== selectedGrade)];
+            const plan: { grade: PackRarity; take: number }[] = [];
+            let needed = TEN_PULL_PACK_COUNT;
+            for (const grade of order) {
+                const take = Math.min(needed, counts[grade]);
+                if (take > 0) {
+                    plan.push({ grade, take });
+                    needed -= take;
+                }
+                if (needed <= 0) break;
+            }
+            return needed <= 0 ? plan : null;
+        }
+
         function renderAllSelect(): void {
             coinsEl.textContent = getCoins().toLocaleString();
             totalPacksEl.textContent = getTotalUnopenedPacks().toLocaleString();
@@ -168,12 +195,7 @@ export const packScene: Scene = {
 
             carouselTrackEl.querySelectorAll<HTMLElement>(".pk-pack-slot").forEach((slot) => {
                 slot.addEventListener("click", () => {
-                    const idx = Number(slot.dataset.idx);
-                    if (idx !== selectedIdx) {
-                        audio.playClick();
-                        selectedIdx = idx;
-                        renderAllSelect();
-                    }
+                    selectPackSeries(Number(slot.dataset.idx), true);
                 });
             });
 
@@ -182,9 +204,7 @@ export const packScene: Scene = {
             ).join("");
             carouselDotsEl.querySelectorAll<HTMLButtonElement>(".pk-cdot").forEach((dot) => {
                 dot.addEventListener("click", () => {
-                    audio.playClick();
-                    selectedIdx = Number(dot.dataset.idx);
-                    renderAllSelect();
+                    selectPackSeries(Number(dot.dataset.idx), true);
                 });
             });
 
@@ -240,8 +260,8 @@ export const packScene: Scene = {
             if (getFishIdsByPack(pack.packId).length === 0) return;
             const counts = getPackCounts(pack.packId);
             const totalSeriesQty = getPackTotal(pack.packId);
-            if (mode === "single" && counts[selectedGrade] < 1) return;
-            if (mode === "ten" && totalSeriesQty < 10) return;
+            const plan = buildOpenPlan(counts, mode);
+            if (!plan) return;
 
             pendingConfirm = { mode };
             q("#pkConfirmPackName").textContent = pack.packName;
@@ -251,13 +271,16 @@ export const packScene: Scene = {
                 q("#pkConfirmCards").textContent = `${CARDS_PER_PACK}枚`;
                 confirmOkBtn.classList.remove("is-ten");
             } else {
-                const sameGrade = counts[selectedGrade] >= TEN_PULL_PACK_COUNT;
-                q("#pkConfirmCost").textContent = sameGrade
-                    ? `${GRADE_META[selectedGrade].full} ×${TEN_PULL_PACK_COUNT}`
-                    : `${pack.packName} 計${TEN_PULL_PACK_COUNT}パック`;
-                q("#pkConfirmRemain").textContent = sameGrade
-                    ? `${counts[selectedGrade]} → ${counts[selectedGrade] - TEN_PULL_PACK_COUNT} パック`
-                    : `${totalSeriesQty} → ${totalSeriesQty - TEN_PULL_PACK_COUNT} パック`;
+                if (plan.length === 1) {
+                    const only = plan[0];
+                    q("#pkConfirmCost").textContent = `${GRADE_META[only.grade].full} ×${only.take}`;
+                    q("#pkConfirmRemain").textContent = `${counts[only.grade]} → ${counts[only.grade] - only.take} パック`;
+                } else {
+                    q("#pkConfirmCost").textContent = plan
+                        .map((step) => `${GRADE_META[step.grade].label} ×${step.take}`)
+                        .join(" ＋ ");
+                    q("#pkConfirmRemain").textContent = `シリーズ計 ${totalSeriesQty} → ${totalSeriesQty - TEN_PULL_PACK_COUNT} パック`;
+                }
                 q("#pkConfirmCards").textContent = `${TEN_PULL_CARD_COUNT}枚（10連）`;
                 confirmOkBtn.classList.add("is-ten");
             }
@@ -292,24 +315,8 @@ export const packScene: Scene = {
             if (getFishIdsByPack(pack.packId).length === 0) return;
 
             const counts = getPackCounts(pack.packId);
-            const plan: { grade: PackRarity; take: number }[] = [];
-
-            if (mode === "single") {
-                if (counts[selectedGrade] < 1) return;
-                plan.push({ grade: selectedGrade, take: 1 });
-            } else {
-                const order: PackRarity[] = [selectedGrade, ...PACK_RARITIES.filter((g) => g !== selectedGrade)];
-                let needed = 10;
-                for (const grade of order) {
-                    const take = Math.min(needed, counts[grade]);
-                    if (take > 0) {
-                        plan.push({ grade, take });
-                        needed -= take;
-                    }
-                    if (needed <= 0) break;
-                }
-                if (needed > 0) return;
-            }
+            const plan = buildOpenPlan(counts, mode);
+            if (!plan) return;
 
             isConsuming = true;
             try {
@@ -371,6 +378,8 @@ export const packScene: Scene = {
         let ringAngle = 0;
         let ringVel = 0;
         let ringDragging = false;
+        let ringPointerId: number | null = null;
+        let ringCaptured = false;
         let ringLastX = 0;
         let ringDragMoved = 0;
         let ringLastFrontIdx = 0;
@@ -431,6 +440,8 @@ export const packScene: Scene = {
             ringAngle = 0;
             ringVel = 0.045;
             ringDragging = false;
+            ringPointerId = null;
+            ringCaptured = false;
             const ringBentIdx = Math.floor(Math.random() * RING_COUNT);
 
             q("#pkRingHintPill").textContent = s.mode === "ten"
@@ -479,21 +490,42 @@ export const packScene: Scene = {
         ringViewEl.addEventListener("pointerdown", (e) => {
             if ((e.target as HTMLElement | null)?.closest("button")) return;
             ringDragging = true;
+            ringPointerId = e.pointerId;
+            ringCaptured = false;
             ringLastX = e.clientX;
             ringDragMoved = 0;
             ringVel = 0;
         });
 
         ringViewEl.addEventListener("pointermove", (e) => {
-            if (!ringDragging) return;
+            if (!ringDragging || (ringPointerId !== null && e.pointerId !== ringPointerId)) return;
             const dx = e.clientX - ringLastX;
             ringLastX = e.clientX;
             ringDragMoved += Math.abs(dx);
+            if (ringDragMoved > 6 && !ringCaptured) {
+                try {
+                    ringViewEl.setPointerCapture(e.pointerId);
+                    ringCaptured = true;
+                } catch {
+                    // Ignore if pointer capture is unavailable
+                }
+            }
             ringAngle += dx * 0.0052;
             ringVel = dx * 0.0042;
         });
 
-        ringViewEl.addEventListener("pointerup", () => { ringDragging = false; });
+        const endRingDrag = (e: PointerEvent): void => {
+            if (ringPointerId !== null && e.pointerId !== ringPointerId) return;
+            ringDragging = false;
+            ringPointerId = null;
+            ringCaptured = false;
+        };
+        ringViewEl.addEventListener("pointerup", endRingDrag);
+        ringViewEl.addEventListener("pointercancel", endRingDrag);
+        ringViewEl.addEventListener("lostpointercapture", endRingDrag);
+        ringViewEl.addEventListener("pointerleave", (e) => {
+            if (!ringCaptured) endRingDrag(e);
+        });
         q("#pkRingChooseBtn").addEventListener("click", selectPackFromRing);
         q("#pkRingSkipBtn").addEventListener("click", () => {
             cancelAnimationFrame(ringRafId);
@@ -1238,6 +1270,19 @@ export const packScene: Scene = {
             else activeCardHolderEl.style.transform = "";
         });
 
+        const cancelStackDrag = (): void => {
+            if (!dragStart) return;
+            dragStart = null;
+            dragDx = 0;
+            dragDy = 0;
+            activeCardHolderEl.classList.remove("is-dragging");
+            if (!isAnimatingNext) {
+                activeCardHolderEl.style.transform = "";
+            }
+        };
+        stackDeckEl.addEventListener("pointercancel", cancelStackDrag);
+        stackDeckEl.addEventListener("lostpointercapture", cancelStackDrag);
+
         q("#pkRevealSkipBtn").addEventListener("click", () => {
             audio.playClick();
             showResultSummary();
@@ -1414,14 +1459,10 @@ export const packScene: Scene = {
 
         // ================= NAVIGATION & CONTROLS =================
         q("#pkPrevPackBtn").addEventListener("click", () => {
-            audio.playClick();
-            selectedIdx = (selectedIdx - 1 + PACK_DEFS.length) % PACK_DEFS.length;
-            renderAllSelect();
+            selectPackSeries(selectedIdx - 1, true);
         });
         q("#pkNextPackBtn").addEventListener("click", () => {
-            audio.playClick();
-            selectedIdx = (selectedIdx + 1) % PACK_DEFS.length;
-            renderAllSelect();
+            selectPackSeries(selectedIdx + 1, true);
         });
         openOneBtn.addEventListener("click", () => { audio.ensure(); audio.playClick(); openConfirmModal("single"); });
         openTenBtn.addEventListener("click", () => { audio.ensure(); audio.playClick(); openConfirmModal("ten"); });
@@ -1440,11 +1481,9 @@ export const packScene: Scene = {
         const onKeyDown = (e: KeyboardEvent): void => {
             if (!q("#pkSelectView").classList.contains("is-active") || confirmModal.classList.contains("is-open")) return;
             if (e.key === "ArrowLeft") {
-                selectedIdx = (selectedIdx - 1 + PACK_DEFS.length) % PACK_DEFS.length;
-                renderAllSelect();
+                selectPackSeries(selectedIdx - 1);
             } else if (e.key === "ArrowRight") {
-                selectedIdx = (selectedIdx + 1) % PACK_DEFS.length;
-                renderAllSelect();
+                selectPackSeries(selectedIdx + 1);
             }
         };
         window.addEventListener("keydown", onKeyDown);
