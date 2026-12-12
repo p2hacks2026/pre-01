@@ -1,6 +1,7 @@
-# P2HACKS2025 アピールシート
+<img width="1024" height="1024" alt="Rfish_icon_navy_1024" src="https://github.com/user-attachments/assets/d2658b09-ff90-4198-bed7-4a54c99fa3f9" /># P2HACKS2025 アピールシート
 
-## プロダクト名
+## Rf!sh (アールフィッシュ）
+
 ここにはプロダクト名を書きます。ロゴなどがあれば、それを貼ってもよいです。読み仮名もあると親切です。
 
 ## コンセプト
