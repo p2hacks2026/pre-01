@@ -119,10 +119,16 @@ export const aquariumScene: Scene = {
         const inventory = fishPanel.querySelector<HTMLElement>("[data-aquarium-inventory]")!;
         const keptFilter = fishPanel.querySelector<HTMLButtonElement>("#aquarium-kept-filter")!;
         const storedFilter = fishPanel.querySelector<HTMLButtonElement>("#aquarium-stored-filter")!;
+        const rarityButtons = Array.from(fishPanel.querySelectorAll<HTMLButtonElement>("[data-aquarium-rarity-filters] button"));
+        const selectedRarities = new Set<string>();
         const keptGroup = inventory.querySelector<HTMLElement>("#aquarium-kept-group")!;
         const storedGroup = inventory.querySelector<HTMLElement>("#aquarium-stored-group")!;
         const keptFish = keptGroup.querySelector("ul")!;
         const storedFish = storedGroup.querySelector("ul")!;
+        const keptEmpty = keptGroup.querySelector("p")!;
+        const storedEmpty = storedGroup.querySelector("p")!;
+        const keptEmptyMessage = keptEmpty.textContent;
+        const storedEmptyMessage = storedEmpty.textContent;
         const template = container.querySelector<HTMLTemplateElement>("[data-aquarium-card]")!;
         const action = container.querySelector<HTMLButtonElement>("[data-aquarium-action]")!;
         const details = container.querySelector<HTMLButtonElement>("[data-aquarium-details]")!;
@@ -173,6 +179,7 @@ export const aquariumScene: Scene = {
         const fishCards: FishCard[] = [];
         let selected: FishCard | undefined;
         let configIndex = -1;
+        let configFromInventory = false;
         let menuTrigger: HTMLButtonElement | undefined;
         let selectedTool: AquariumTool | undefined;
         let selectedToolFish: FishCard | undefined;
@@ -300,11 +307,16 @@ export const aquariumScene: Scene = {
             }
         }
 
+        function matchesRarity(fish: Fish): boolean {
+            return selectedRarities.size === 0 || selectedRarities.has(fish.currentRarity);
+        }
+
         function getConfigFishGroup(isPlaced: boolean): FishCard[] {
             const aquariumId = isPlaced ? displayedAquariumId : undefined;
             const habitat = aquariumView.getAquariumInfo(displayedAquariumId)?.habitat;
             return fishCards.filter((card) => card.fish.habitat === habitat &&
-                aquariumView.getFishAquarium(card.id) === aquariumId);
+                aquariumView.getFishAquarium(card.id) === aquariumId &&
+                (!configFromInventory || matchesRarity(card.fish)));
         }
 
         function updateConfigLevelUp(card: FishCard | undefined): void {
@@ -388,9 +400,10 @@ export const aquariumScene: Scene = {
             if (!card) return;
 
             const group = getConfigFishGroup(isInDisplayedAquarium(card.id));
-            if (group.length < 2) return;
+            const position = group.indexOf(card);
+            if (position < 0 || group.length < 2) return;
 
-            const next = group[(group.indexOf(card) + offset + group.length) % group.length];
+            const next = group[(position + offset + group.length) % group.length];
             openConfig(next.fish);
         }
 
@@ -403,6 +416,7 @@ export const aquariumScene: Scene = {
             const focusTargetRemoved = selectedTargetRemoved &&
                 (document.activeElement === useTool || document.activeElement === selectedToolFish?.button);
             if (selectedTargetRemoved) selectedToolFish = undefined;
+            if (selected && !matchesRarity(selected.fish)) selected = undefined;
             if (careTool) keptGroup.hidden = toolTargets.length === 0;
             noToolTargets.hidden = !careTool || toolTargets.length > 0;
             for (const [index, card] of fishCards.entries()) {
@@ -414,7 +428,7 @@ export const aquariumScene: Scene = {
                 }
                 const isKept = aquariumId === displayedAquariumId;
                 const isToolTarget = toolTargets.includes(card);
-                card.row.hidden = careTool !== undefined && isKept && !isToolTarget;
+                card.row.hidden = careTool && isKept ? !isToolTarget : !matchesRarity(card.fish);
                 card.button.setAttribute("aria-pressed", String((isToolTarget ? selectedToolFish : selected) === card));
                 card.targetId.hidden = !isToolTarget || !toolTargets.some((other) => other !== card && other.fish.name === card.fish.name);
                 const list = isKept ? keptFish : storedFish;
@@ -570,6 +584,19 @@ export const aquariumScene: Scene = {
         }, { signal });
         keptFilter.addEventListener("click", () => showFishGroup(true), { signal });
         storedFilter.addEventListener("click", () => showFishGroup(false), { signal });
+        for (const button of rarityButtons) {
+            button.addEventListener("click", () => {
+                const pressed = !selectedRarities.delete(button.value);
+                if (pressed) selectedRarities.add(button.value);
+                button.setAttribute("aria-pressed", String(pressed));
+                const emptyMessage = "選択したレアリティの魚はいません";
+                keptEmpty.textContent = selectedRarities.size ? emptyMessage : keptEmptyMessage;
+                storedEmpty.textContent = selectedRarities.size ? emptyMessage : storedEmptyMessage;
+                inventory.scrollTop = 0;
+                status.textContent = "";
+                updateControls();
+            }, { signal });
+        }
         aquariumFishEvents.addEventListener("care-updated", () => {
             if (keptGroup.parentElement === toolInventory) updateControls();
             updateCareDisplay();
@@ -615,6 +642,7 @@ export const aquariumScene: Scene = {
             const y = event.clientY - bounds.top;
             const fish = renderer?.getFishAt(x, y);
             if (fish) {
+                configFromInventory = false;
                 openConfig(fish);
                 return;
             }
@@ -623,10 +651,17 @@ export const aquariumScene: Scene = {
             renderer?.attractFish(x, y);
         }, { signal });
         details.addEventListener("click", () => {
-            if (selected) openConfig(selected.fish);
+            if (!selected) return;
+
+            configFromInventory = true;
+            openConfig(selected.fish);
         }, { signal });
         config.addEventListener("close", () => {
             if (activeCareNotice === configCareStatus) clearCareNotice();
+            if (configFromInventory && details.disabled) {
+                const activeFilter = rarityButtons.find((button) => selectedRarities.has(button.value));
+                (activeFilter ?? rarityButtons[0]).focus();
+            }
         }, { signal });
         for (const tool of ["feed", "medicine"] as const) {
             const button = configCare.querySelector<HTMLButtonElement>(`[data-config-care-tool="${tool}"]`)!;
@@ -670,6 +705,7 @@ export const aquariumScene: Scene = {
             openConfig(card.fish, configIndex);
             if (evolved) {
                 updateFishCard(card);
+                updateControls();
                 evolutionComplete.focus();
             }
         }, { signal });
