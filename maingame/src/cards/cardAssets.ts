@@ -1,5 +1,6 @@
 import "./cardAssets.css";
-import { cards, packNames } from "./cards.ts";
+import { cards } from "./cards.ts";
+import { PACK_DEFS } from "./packCatalog.ts";
 import type { Fish } from "../fishData/class/fish.ts";
 import { SuperFish } from "../fishData/class/superFish.ts";
 import { BUFF_LABELS, HABITAT_LABELS } from "../fishData/fishLabels.ts";
@@ -26,11 +27,12 @@ const cardImageUrls = import.meta.glob<string>([
 
 const cardDisplay = new Map<Fish, { packName?: string; baseImage?: string; evolvedImage?: string }>();
 for (const [packId, pack] of Object.entries(cards)) {
+    const packName = PACK_DEFS.find((entry) => entry.packId === packId)?.packName;
     for (const [fishId, fish] of Object.entries(pack ?? {})) {
         if (!fish) continue;
         const folder = `../image/${packId}/${fishId}`;
         cardDisplay.set(fish, {
-            packName: packNames[packId],
+            packName,
             baseImage: cardImageUrls[`${folder}/card_image.png`],
             evolvedImage: cardImageUrls[`${folder}/evolve/card_image.png`],
         });
