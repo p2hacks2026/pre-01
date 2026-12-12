@@ -1,6 +1,7 @@
 import { SceneChanger } from "./SceneChanger/SceneChanger.ts";
 import { titleScene } from "./Scene/title/title.ts";
 import { aquariumScene } from "./Scene/aquarium/aquarium.ts";
+import { getFishSprite } from "./Scene/aquarium/fishSprites.ts";
 import { menuScene } from "./Scene/menu/menu.ts";
 import { packScene } from "./Scene/pack/pack.ts";
 import { rhythmGameScene } from "./Scene/rhythmGame/rhythmGame.ts";
@@ -8,6 +9,7 @@ import { rhythmResultScene } from "./Scene/rhythmResult/rhythmResult.ts";
 import { rhythmSelectScene } from "./Scene/rhythmSelect/rhythmSelect.ts";
 import { cards, DEBUG_SICK_FISH_ID } from "./cards/cards.ts";
 import { getCards } from "./cards/getCard.ts";
+import { getPackCoverUrl, PACK_DEFS } from "./cards/packCatalog.ts";
 import {
     addFishToAquarium,
     aquariumView,
@@ -35,6 +37,19 @@ changer.registar("rhythmSelectScene",rhythmSelectScene);
 changer.changeScene("titleScene");
 const rotationPrompt = document.querySelector<HTMLDialogElement>("#rotation-prompt")!;
 initGameDisplay(rotationPrompt);
+
+window.requestAnimationFrame(() => {
+    const imageUrls = new Set([
+        ...aquariumView.getAllStockedFish().map((fish) => getFishSprite(fish)?.src),
+        ...PACK_DEFS.map(({ packId }) => getPackCoverUrl(packId)),
+    ]);
+    for (const url of imageUrls) {
+        if (!url) continue;
+        const image = new Image();
+        image.fetchPriority = "low";
+        image.src = url;
+    }
+});
 
 //以下はdebug時のみ使用
 if (import.meta.env.DEV) {
