@@ -52,6 +52,7 @@ const MIN_NOTE_SPEED = 1.0;
 const MAX_NOTE_SPEED = 4.5;
 const HP_RING_CIRCUMFERENCE = 2 * Math.PI * 23;
 const HP_REFRESH_INTERVAL_MS = 250;
+const ENCYCLOPEDIA_TOTAL_LABEL = "5!";
 
 const waterQualityFormat = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 });
 
@@ -307,7 +308,6 @@ export const menuScene: Scene = {
         const renderHeaderStats = (): void => {
             const totalCoins = getCoins();
             const totalPacks = getTotalUnopenedPacks();
-            const totalEncyCount = getAllEncyclopediaEntries().length;
             const discoveredCount = countDiscoveredCards();
             const aquariums = aquariumView.getAquariums();
             const stockedCount = aquariums.reduce((total, tank) => total + tank.count, 0);
@@ -323,11 +323,11 @@ export const menuScene: Scene = {
             tankNameEl.textContent = tankLabel;
             topTankEl.textContent = `${tank.count} / ${tank.capacity}`;
             tankSwitchBtn.setAttribute("aria-label", `${tankLabel}（${tank.count}/${tank.capacity}）・クリックで水槽を切り替え`);
-            encyCountBadge.textContent = `${discoveredCount}/${totalEncyCount}`;
+            encyCountBadge.textContent = `${discoveredCount}/${ENCYCLOPEDIA_TOTAL_LABEL}`;
             dataSummaryEl.textContent =
                 `コイン: ${totalCoins.toLocaleString("ja-JP")} ! / ` +
                 `未開封パック: ${totalPacks.toLocaleString("ja-JP")} / ` +
-                `図鑑登録: ${discoveredCount} / ${totalEncyCount} 種 / ` +
+                `図鑑登録: ${discoveredCount} / ${ENCYCLOPEDIA_TOTAL_LABEL} 種 / ` +
                 `飼育中: ${stockedCount} 匹 / ` +
                 `${tankLabel}の水質: ${waterQualityFormat.format(waterQuality)} / ${MAX_WATER_QUALITY}`;
             updateCareAlert();
@@ -619,8 +619,8 @@ export const menuScene: Scene = {
 
                 const isFiltered = encyOwnedOnly || encyPackFilter !== "all" || encyRarityFilter !== "all";
                 lead.textContent = isFiltered
-                    ? `発見済みカード: ${discoveredCount} / ${allEntries.length} 種（表示中 ${filtered.length} 種）`
-                    : `発見済みカード: ${discoveredCount} / ${allEntries.length} 種`;
+                    ? `発見済みカード: ${discoveredCount} / ${ENCYCLOPEDIA_TOTAL_LABEL} 種（表示中 ${filtered.length} 種）`
+                    : `発見済みカード: ${discoveredCount} / ${ENCYCLOPEDIA_TOTAL_LABEL} 種`;
 
                 grid.replaceChildren();
                 emptyFilterMsg.hidden = filtered.length > 0;
