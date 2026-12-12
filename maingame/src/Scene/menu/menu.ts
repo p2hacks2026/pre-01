@@ -68,22 +68,50 @@ const BUFF_TYPES: readonly BuffType[] = [
 
 const RARITY_FILTERS: readonly Rarity[] = ["C", "R", "SR", "?R", "!R"];
 
-interface RegisteredFishEntry {
+type EncyclopediaForm = "base" | "evolved";
+
+interface EncyclopediaEntry {
     id: FishId;
     packId: PackId;
     fish: Fish;
+    form: EncyclopediaForm;
+    rarity: Rarity;
 }
 
 let dispose: (() => void) | undefined;
 
-function getAllRegisteredFish(): RegisteredFishEntry[] {
-    const list: RegisteredFishEntry[] = [];
+function getAllEncyclopediaEntries(): EncyclopediaEntry[] {
+    const list: EncyclopediaEntry[] = [];
     for (const packId of PACK_IDS) {
         for (const [fishId, fish] of Object.entries(cards[packId] ?? {})) {
-            if (fish) list.push({ id: { packId, fishId }, packId, fish });
+            if (!fish) continue;
+            const id: FishId = { packId, fishId };
+            list.push({ id, packId, fish, form: "base", rarity: fish.rarity });
+            if (fish instanceof SuperFish) {
+                list.push({ id, packId, fish, form: "evolved", rarity: "!R" });
+            }
         }
     }
     return list;
+}
+
+function isEncyclopediaEntryDiscovered(entry: EncyclopediaEntry): boolean {
+    if (entry.form === "evolved") {
+        return entry.fish instanceof SuperFish && entry.fish.isEvolved;
+    }
+    return entry.fish.isOwned;
+}
+
+function withEncyclopediaForm<T>(fish: Fish, form: EncyclopediaForm, fn: () => T): T {
+    if (fish instanceof SuperFish && form === "base" && fish.isEvolved) {
+        fish.restoreEvolution(false);
+        try {
+            return fn();
+        } finally {
+            fish.restoreEvolution(true);
+        }
+    }
+    return fn();
 }
 
 function findFishRecord(target: Fish): { id: FishId; packName?: string } | undefined {
@@ -98,8 +126,8 @@ function findFishRecord(target: Fish): { id: FishId; packName?: string } | undef
     return undefined;
 }
 
-function countOwnedCards(): number {
-    return getAllRegisteredFish().filter(({ fish }) => fish.isOwned).length;
+function countDiscoveredCards(): number {
+    return getAllEncyclopediaEntries().filter(isEncyclopediaEntryDiscovered).length;
 }
 
 function isFishWeakened(fish: Fish): boolean {
@@ -188,6 +216,7 @@ export const menuScene: Scene = {
         let lastInfoTrigger: HTMLElement | null = null;
         let activeInfoKind: "encyclopedia" | "detail" | null = null;
         let activeDetailFish: Fish | null = null;
+        let activeDetailForm: EncyclopediaForm = "base";
         let detailFromEncyclopedia = false;
         let encyPackFilter: PackId | "all" = "all";
         let encyRarityFilter: Rarity | "all" = "all";
@@ -278,8 +307,8 @@ export const menuScene: Scene = {
         const renderHeaderStats = (): void => {
             const totalCoins = getCoins();
             const totalPacks = getTotalUnopenedPacks();
-            const allFishCount = getAllRegisteredFish().length;
-            const ownedCount = countOwnedCards();
+            const totalEncyCount = getAllEncyclopediaEntries().length;
+            const discoveredCount = countDiscoveredCards();
             const aquariums = aquariumView.getAquariums();
             const stockedCount = aquariums.reduce((total, tank) => total + tank.count, 0);
             const capacity = aquariums.reduce((total, tank) => total + tank.capacity, 0);
@@ -294,11 +323,11 @@ export const menuScene: Scene = {
             tankNameEl.textContent = tankLabel;
             topTankEl.textContent = `${tank.count} / ${tank.capacity}`;
             tankSwitchBtn.setAttribute("aria-label", `${tankLabel}（${tank.count}/${tank.capacity}）・クリックで水槽を切り替え`);
-            encyCountBadge.textContent = `${ownedCount}/${allFishCount}`;
+            encyCountBadge.textContent = `${discoveredCount}/${totalEncyCount}`;
             dataSummaryEl.textContent =
                 `コイン: ${totalCoins.toLocaleString("ja-JP")} ! / ` +
                 `未開封パック: ${totalPacks.toLocaleString("ja-JP")} / ` +
-                `所持カード: ${ownedCount} / ${allFishCount} 種 / ` +
+                `図鑑登録: ${discoveredCount} / ${totalEncyCount} 種 / ` +
                 `飼育中: ${stockedCount} 匹 / ` +
                 `${tankLabel}の水質: ${waterQualityFormat.format(waterQuality)} / ${MAX_WATER_QUALITY}`;
             updateCareAlert();
@@ -415,9 +444,16 @@ export const menuScene: Scene = {
             lastInfoTrigger = null;
         };
 
-        const openFishDetail = (fish: Fish, trigger: HTMLElement | null, fromEncyclopedia = false): void => {
+        const openFishDetail = (
+            fish: Fish,
+            trigger: HTMLElement | null,
+            fromEncyclopedia = false,
+            displayForm: EncyclopediaForm = fish instanceof SuperFish && fish.isEvolved ? "evolved" : "base",
+        ): void => {
             activeDetailFish = fish;
+            activeDetailForm = displayForm;
             detailFromEncyclopedia = fromEncyclopedia;
+            const isViewingPreEvolution = fish instanceof SuperFish && fish.isEvolved && displayForm === "base";
             openInfoModal(fish.name, trigger, "detail", (body) => {
                 if (fromEncyclopedia) {
                     const backRow = document.createElement("div");
@@ -442,10 +478,13 @@ export const menuScene: Scene = {
                 const detail = document.createElement("div");
                 detail.className = "menu-fish-detail";
 
+                const cardHtml = withEncyclopediaForm(fish, displayForm, () =>
+                    renderFishCardHtml(fish, "menu-detail-card"),
+                );
                 const cardWrap = document.createElement("div");
                 cardWrap.innerHTML = `
                     <div class="card-tilt menu-detail-tilt">
-                        ${renderFishCardHtml(fish, "menu-detail-card")}
+                        ${cardHtml}
                         <div class="card-tilt__shine"></div>
                     </div>
                 `;
@@ -478,25 +517,42 @@ export const menuScene: Scene = {
                         ? "飼育中"
                         : "未配置";
 
+                const { displayRarity, effectiveEffects, hasNegativeBuff } = withEncyclopediaForm(fish, displayForm, () => {
+                    const values = fish.currentBuff.map((buff) => ({
+                        label: BUFF_LABELS[buff.type],
+                        value: getFishBuffValue(fish, buff),
+                    }));
+                    return {
+                        displayRarity: fish.currentRarity,
+                        effectiveEffects: values
+                            .map(({ label, value }) => `${label} ${formatFishBuffValue(value)}`)
+                            .join("\n"),
+                        hasNegativeBuff: values.some(({ value }) => value < 0),
+                    };
+                });
+
                 if (record?.packName) {
                     addRow("収録パック", record.packName);
                 }
-                addRow("レアリティ", fish.currentRarity);
+                addRow("レアリティ", displayRarity);
                 addRow("レベル", `Lv.${fish.level}`);
                 addRow("生息環境", HABITAT_LABELS[fish.habitat]);
                 addRow("飼育状態", stockingLabel);
-                const effectiveEffects = fish.currentBuff
-                    .map((buff) => `${BUFF_LABELS[buff.type]} ${formatFishBuffValue(getFishBuffValue(fish, buff))}`)
-                    .join("\n");
                 addRow("HP", `${fish.hp} / ${fish.maxHp}`, fish.hp <= fish.maxHp * LOW_VITAL_RATIO);
                 addRow("満腹度", `${fish.hunger} / ${fish.maxHunger}`, fish.hunger <= fish.maxHunger * LOW_VITAL_RATIO);
                 addRow("体調", fish.isSick ? `病気（各効果の基礎値 ${formatFishBuffValue(-SICKNESS_BUFF_PENALTY)}）` : "元気", fish.isSick);
-                addRow("現在効果", effectiveEffects || "なし", fish.isSick);
+                addRow(
+                    isViewingPreEvolution ? "進化前効果" : "現在効果",
+                    effectiveEffects || "なし",
+                    fish.isSick || hasNegativeBuff,
+                );
 
                 if (fish instanceof SuperFish) {
                     const { requiredLevel, requiredPlayCount } = fish.evolution;
                     const evolutionText = fish.isEvolved
-                        ? "!R 進化済み"
+                        ? isViewingPreEvolution
+                            ? "!R 進化済み（現在は !R 効果が発動）"
+                            : "!R 進化済み"
                         : fish.canEvolve
                             ? "進化可能！（アクアリウムで進化）"
                             : `Lv.${fish.level}/${requiredLevel} ・ 音ゲー ${fish.playCount}/${requiredPlayCount}回`;
@@ -510,8 +566,8 @@ export const menuScene: Scene = {
         };
 
         const buildEncyclopedia = (body: HTMLElement): void => {
-            const allEntries = getAllRegisteredFish();
-            const ownedCount = allEntries.filter(({ fish }) => fish.isOwned).length;
+            const allEntries = getAllEncyclopediaEntries();
+            const discoveredCount = allEntries.filter(isEncyclopediaEntryDiscovered).length;
             const activeBuffs = aquariumView.computeActiveFishBuffs();
 
             const lead = document.createElement("p");
@@ -554,55 +610,68 @@ export const menuScene: Scene = {
             emptyFilterMsg.textContent = "条件に一致するカードがありません。";
 
             const renderFilteredGrid = (): void => {
-                const filtered = allEntries.filter(({ packId, fish }) => {
-                    if (encyOwnedOnly && !fish.isOwned) return false;
-                    if (encyPackFilter !== "all" && packId !== encyPackFilter) return false;
-                    if (encyRarityFilter !== "all") {
-                        const targetRarity = fish.isOwned ? fish.currentRarity : fish.rarity;
-                        if (targetRarity !== encyRarityFilter) return false;
-                    }
+                const filtered = allEntries.filter((entry) => {
+                    if (encyOwnedOnly && !isEncyclopediaEntryDiscovered(entry)) return false;
+                    if (encyPackFilter !== "all" && entry.packId !== encyPackFilter) return false;
+                    if (encyRarityFilter !== "all" && entry.rarity !== encyRarityFilter) return false;
                     return true;
                 });
 
                 const isFiltered = encyOwnedOnly || encyPackFilter !== "all" || encyRarityFilter !== "all";
                 lead.textContent = isFiltered
-                    ? `発見済みカード: ${ownedCount} / ${allEntries.length} 種（表示中 ${filtered.length} 種）`
-                    : `発見済みカード: ${ownedCount} / ${allEntries.length} 種`;
+                    ? `発見済みカード: ${discoveredCount} / ${allEntries.length} 種（表示中 ${filtered.length} 種）`
+                    : `発見済みカード: ${discoveredCount} / ${allEntries.length} 種`;
 
                 grid.replaceChildren();
                 emptyFilterMsg.hidden = filtered.length > 0;
 
-                for (const { fish } of filtered) {
-                    if (fish.isOwned) {
+                for (const entry of filtered) {
+                    const { fish, form, rarity } = entry;
+                    const discovered = isEncyclopediaEntryDiscovered(entry);
+
+                    if (discovered) {
                         const slot = document.createElement("button");
                         slot.type = "button";
-                        slot.className = "menu-ency-slot menu-ency-slot--owned";
-                        slot.innerHTML = renderFishCardHtml(fish, "menu-ency-card");
+                        slot.className = form === "evolved"
+                            ? "menu-ency-slot menu-ency-slot--owned menu-ency-slot--evolved"
+                            : "menu-ency-slot menu-ency-slot--owned";
+                        slot.innerHTML = withEncyclopediaForm(fish, form, () =>
+                            renderFishCardHtml(fish, "menu-ency-card"),
+                        );
                         const meta = document.createElement("span");
                         meta.className = "menu-ency-meta";
                         meta.textContent =
-                            fish instanceof SuperFish && fish.canEvolve
+                            form === "base" && fish instanceof SuperFish && fish.canEvolve
                                 ? `Lv.${fish.level} ・ 進化可能!`
-                                : `Lv.${fish.level} ・ ${fish.currentRarity}`;
+                                : `Lv.${fish.level} ・ ${rarity}`;
                         slot.append(meta);
-                        slot.addEventListener("click", () => openFishDetail(fish, encyclopediaBtn, true), { signal });
+                        slot.addEventListener("click", () => openFishDetail(fish, encyclopediaBtn, true, form), { signal });
                         grid.append(slot);
                     } else {
                         const slot = document.createElement("div");
-                        slot.className = "menu-ency-slot";
+                        slot.className = form === "evolved"
+                            ? "menu-ency-slot menu-ency-slot--evolved-locked"
+                            : "menu-ency-slot";
 
                         const locked = document.createElement("div");
-                        locked.className = "menu-ency-locked";
-                        locked.textContent = "？";
+                        locked.className = form === "evolved"
+                            ? "menu-ency-locked menu-ency-locked--evolved"
+                            : "menu-ency-locked";
+                        locked.textContent = form === "evolved" ? "！" : "？";
 
-                        const rarity = document.createElement("span");
-                        rarity.className = "menu-ency-locked-rarity";
-                        rarity.textContent = `${HABITAT_LABELS[fish.habitat]} ・ ${fish.rarity}`;
-                        locked.append(rarity);
+                        const rarityEl = document.createElement("span");
+                        rarityEl.className = "menu-ency-locked-rarity";
+                        rarityEl.textContent = `${HABITAT_LABELS[fish.habitat]} ・ ${rarity}`;
+                        locked.append(rarityEl);
 
                         const meta = document.createElement("span");
                         meta.className = "menu-ency-meta";
-                        meta.textContent = "未所持";
+                        meta.textContent =
+                            form === "evolved"
+                                ? fish instanceof SuperFish && fish.canEvolve
+                                    ? "進化可能!"
+                                    : "未進化"
+                                : "未所持";
 
                         slot.append(locked, meta);
                         grid.append(slot);
@@ -786,7 +855,7 @@ export const menuScene: Scene = {
                 updateTankHpUi();
                 if (!infoModal.hidden) {
                     if (activeInfoKind === "detail" && activeDetailFish?.isOwned) {
-                        openFishDetail(activeDetailFish, lastInfoTrigger, detailFromEncyclopedia);
+                        openFishDetail(activeDetailFish, lastInfoTrigger, detailFromEncyclopedia, activeDetailForm);
                     } else if (activeInfoKind === "encyclopedia") {
                         openInfoModal("図鑑", lastInfoTrigger, "encyclopedia", buildEncyclopedia);
                     }
