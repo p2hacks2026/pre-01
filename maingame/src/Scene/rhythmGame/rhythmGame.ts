@@ -274,7 +274,7 @@ export const rhythmGameScene: Scene = {
         const rollCatchReward = (quality: "perfect" | "great" | "good"): CatchOutcome => {
             const mult = computeComboMultiplier(combo);
             const coinAmountMult = Math.max(0.25, 1 + fishBuffs.coinAmount);
-            const coinWeight = Math.max(0.1, 0.80 + fishBuffs.coinChance);
+            const coinWeight = Math.max(0.05, 0.20 + fishBuffs.coinChance * 0.25);
             const packWeight = Math.max(0.05 / 16, (0.15 + fishBuffs.packChance) / 16);
             const directWeight = 0.05 / 16;
             const directStart = coinWeight + packWeight;
@@ -282,8 +282,8 @@ export const rhythmGameScene: Scene = {
             const r = Math.random() * totalWeight;
 
             const addCoinReward = (): void => {
-                const base = quality === "perfect" ? 18 : quality === "great" ? 12 : 7;
-                coinsEarned += Math.round(base * mult * coinAmountMult);
+                const base = quality === "perfect" ? 5.4 : quality === "great" ? 3.6 : 2.1;
+                coinsEarned += Math.max(1, Math.round(base * mult * coinAmountMult));
             };
             if (r < coinWeight) {
                 addCoinReward();
@@ -548,7 +548,8 @@ export const rhythmGameScene: Scene = {
                     enemy.defeated = true;
                     enemiesDefeated++;
                     const raidSpec = raids.find((r) => r.id === enemy.id);
-                    const bonus = raidSpec ? raidSpec.bonusCoins : 300;
+                    const rawBonus = raidSpec ? raidSpec.bonusCoins : 300;
+                    const bonus = Math.max(15, Math.round((rawBonus * 1.5) / 20));
                     coinsEarned += bonus;
                     packsEarned.normal += 1;
                     score += 1500;
