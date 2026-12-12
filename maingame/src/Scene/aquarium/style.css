@@ -484,15 +484,20 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
-.aquarium__inventory-filters {
+.aquarium__inventory-filters,
+.aquarium__rarity-filters {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
 }
 
-.aquarium .aquarium__inventory-filters button {
+.aquarium__inventory-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.aquarium__rarity-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+.aquarium :is(.aquarium__inventory-filters, .aquarium__rarity-filters) button {
     min-height: clamp(24px, 3.5cqw, 40px);
 }
+
+.aquarium .aquarium__rarity-filters button { padding-inline: 0.25em; }
 
 .aquarium__inventory {
     flex: 1;
@@ -524,8 +529,8 @@
     list-style: none;
 }
 
-.aquarium__fish-list:empty,
-.aquarium__fish-list:not(:empty) + p { display: none; }
+.aquarium__fish-list:not(:has(> li:not([hidden]))),
+.aquarium__fish-list:has(> li:not([hidden])) + p { display: none; }
 
 .aquarium__fish-row {
     --preview-width: clamp(24px, 5.5cqw, 44px);
@@ -564,6 +569,24 @@
 .aquarium .aquarium__config-tabs [aria-selected="true"] {
     border-color: var(--aquarium-sky);
     background: #0c3955;
+}
+
+/* Match the accents of the illustrated card frames. */
+.aquarium__rarity-filters [value="C"] { --rarity-accent: #c5d0df; }
+.aquarium__rarity-filters [value="R"] { --rarity-accent: #65d5f4; }
+.aquarium__rarity-filters [value="SR"] { --rarity-accent: #f6c450; }
+.aquarium__rarity-filters [value="?R"] { --rarity-accent: #e392be; }
+.aquarium__rarity-filters [value="!R"] {
+    --rarity-accent: #ffe28a;
+    --rarity-fill: #0b5372;
+    --rarity-ink: var(--rarity-accent);
+}
+
+.aquarium .aquarium__rarity-filters button[aria-pressed="true"] {
+    border-color: var(--rarity-accent);
+    background: var(--rarity-fill, var(--rarity-accent));
+    color: var(--rarity-ink, #08182b);
+    font-weight: 800;
 }
 
 .aquarium__controls {

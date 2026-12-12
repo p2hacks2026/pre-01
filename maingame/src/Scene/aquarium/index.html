@@ -68,6 +68,13 @@
                 <button type="button" id="aquarium-kept-filter" aria-controls="aquarium-kept-group" aria-pressed="true">飼育中</button>
                 <button type="button" id="aquarium-stored-filter" aria-controls="aquarium-stored-group" aria-pressed="false">未飼育</button>
             </div>
+            <div class="aquarium__rarity-filters" data-aquarium-rarity-filters role="group" aria-label="レアリティ">
+                <button type="button" value="C" aria-pressed="false">C</button>
+                <button type="button" value="R" aria-pressed="false">R</button>
+                <button type="button" value="SR" aria-pressed="false">SR</button>
+                <button type="button" value="?R" aria-pressed="false">?R</button>
+                <button type="button" value="!R" aria-pressed="false">!R</button>
+            </div>
             <div class="aquarium__inventory" data-aquarium-inventory>
                 <section id="aquarium-kept-group" class="aquarium__fish-group" aria-labelledby="aquarium-kept-filter">
                     <ul class="aquarium__fish-list" data-aquarium-kept-fish></ul>
