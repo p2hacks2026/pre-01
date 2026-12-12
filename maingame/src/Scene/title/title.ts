@@ -8,6 +8,7 @@ import {
 } from "./bgmPlayer.ts";
 import { drawUnderwaterBackdrop, UNDERWATER_PALETTES } from "../../Aquarium/overall_aquarium_graphics/underwaterBackdrop.ts";
 import html from "./index.html?raw";
+import titleLogoUrl from "./image/logo.png";
 import "./style.css";
 
 type StageKey = Extract<BgmStageKey, "ocean" | "deep">;
@@ -116,6 +117,9 @@ export const titleScene: Scene = {
 
         setTitleScreenActive(true);
         container.innerHTML = html;
+
+        const titleLogo = container.querySelector<HTMLImageElement>("#rfish-logo");
+        if (titleLogo) titleLogo.src = titleLogoUrl;
 
         const viewport = container.querySelector<HTMLElement>("#title-viewport");
         const canvas = container.querySelector<HTMLCanvasElement>("#scene-canvas");
