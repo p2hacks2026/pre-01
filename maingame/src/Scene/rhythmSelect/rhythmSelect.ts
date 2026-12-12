@@ -47,7 +47,9 @@ export const rhythmSelectScene: Scene = {
         const lvHardEl = container.querySelector<HTMLElement>("#rsLvHard")!;
         const lvExpertEl = container.querySelector<HTMLElement>("#rsLvExpert")!;
         const bestScoreEl = container.querySelector<HTMLElement>("#rsBestScore")!;
-        const speedValEl = container.querySelector<HTMLElement>("#rsSpeedVal")!;
+        const speedValEl = container.querySelector<HTMLButtonElement>("#rsSpeedVal")!;
+        const speedInputEl = container.querySelector<HTMLInputElement>("#rsSpeedInput");
+        const speedPreviewEl = container.querySelector<HTMLElement>("#rsSpeedPreview");
         const totalCoinsEl = container.querySelector<HTMLElement>("#rsTotalCoins")!;
         const totalPacksEl = container.querySelector<HTMLElement>("#rsTotalPacks")!;
         const settingsModalEl = container.querySelector<HTMLElement>("#rsSettingsModal")!;
@@ -134,7 +136,12 @@ export const rhythmSelectScene: Scene = {
                 ? `${best.bestScore.toLocaleString()} (${best.bestRank}${best.fullCombo ? " / FC" : ""})`
                 : "未プレイ";
 
-            speedValEl.textContent = `${getNoteSpeed().toFixed(1)}x`;
+            const noteSpeed = getNoteSpeed();
+            speedValEl.textContent = `${noteSpeed.toFixed(1)}x`;
+            if (speedPreviewEl) {
+                const approachSec = 2.0 / noteSpeed;
+                speedPreviewEl.style.setProperty("--speed-dur", `${approachSec.toFixed(3)}s`);
+            }
         };
 
         const renderSongList = (): void => {
@@ -197,6 +204,47 @@ export const rhythmSelectScene: Scene = {
             setNoteSpeed(getNoteSpeed() + 0.2);
             renderDetail();
         });
+
+        if (speedInputEl) {
+            const openSpeedInput = (): void => {
+                previewAudio?.playUiClick();
+                speedInputEl.value = getNoteSpeed().toFixed(1);
+                speedValEl.classList.add("is-hidden");
+                speedInputEl.classList.remove("is-hidden");
+                speedInputEl.focus();
+                speedInputEl.select();
+            };
+
+            const commitSpeedInput = (apply: boolean): void => {
+                if (speedInputEl.classList.contains("is-hidden")) return;
+                if (apply) {
+                    const normalized = speedInputEl.value
+                        .trim()
+                        .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+                        .replace(/[．。]/g, ".")
+                        .replace(/x$/i, "");
+                    const parsed = Number.parseFloat(normalized);
+                    if (Number.isFinite(parsed)) {
+                        setNoteSpeed(parsed);
+                    }
+                }
+                speedInputEl.classList.add("is-hidden");
+                speedValEl.classList.remove("is-hidden");
+                renderDetail();
+            };
+
+            speedValEl.addEventListener("click", openSpeedInput);
+            speedInputEl.addEventListener("blur", () => commitSpeedInput(true));
+            speedInputEl.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitSpeedInput(true);
+                } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    commitSpeedInput(false);
+                }
+            });
+        }
 
         muteBtn.addEventListener("click", () => {
             setSoundMuted(!isSoundMuted());

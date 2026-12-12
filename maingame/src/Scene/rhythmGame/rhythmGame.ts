@@ -270,13 +270,13 @@ export const rhythmGameScene: Scene = {
             | { kind: "pack"; packRarity: PackRarity }
             | { kind: "card"; cardRarity: Rarity };
 
-        // Reward lottery on successful catch (PDF: 80% Coin, 15% Pack, 5% Direct Card + Fish Buffs!)
+        // Reward lottery on successful catch (Pack & Direct Card rates scaled to 1/16 of original!)
         const rollCatchReward = (quality: "perfect" | "great" | "good"): CatchOutcome => {
             const mult = computeComboMultiplier(combo);
             const coinAmountMult = Math.max(0.25, 1 + fishBuffs.coinAmount);
             const coinWeight = Math.max(0.1, 0.80 + fishBuffs.coinChance);
-            const packWeight = Math.max(0.05, 0.15 + fishBuffs.packChance);
-            const directWeight = 0.05;
+            const packWeight = Math.max(0.05 / 16, (0.15 + fishBuffs.packChance) / 16);
+            const directWeight = 0.05 / 16;
             const directStart = coinWeight + packWeight;
             const totalWeight = Math.max(1.0, directStart + directWeight);
             const r = Math.random() * totalWeight;
