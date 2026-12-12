@@ -8,7 +8,8 @@ import {
 } from "./bgmPlayer.ts";
 import { drawUnderwaterBackdrop, UNDERWATER_PALETTES } from "../../Aquarium/overall_aquarium_graphics/underwaterBackdrop.ts";
 import html from "./index.html?raw";
-import titleLogoUrl from "./image/logo.png";
+import dayLogoUrl from "./image/logo.png";
+import nightLogoUrl from "./image/logo-night.png";
 import "./style.css";
 
 type StageKey = Extract<BgmStageKey, "ocean" | "deep">;
@@ -118,8 +119,12 @@ export const titleScene: Scene = {
         setTitleScreenActive(true);
         container.innerHTML = html;
 
+        let stage = getStageByTimeOfDay();
         const titleLogo = container.querySelector<HTMLImageElement>("#rfish-logo");
-        if (titleLogo) titleLogo.src = titleLogoUrl;
+        const syncTitleLogo = (): void => {
+            if (titleLogo) titleLogo.src = stage === "ocean" ? dayLogoUrl : nightLogoUrl;
+        };
+        syncTitleLogo();
 
         const viewport = container.querySelector<HTMLElement>("#title-viewport");
         const canvas = container.querySelector<HTMLCanvasElement>("#scene-canvas");
@@ -148,7 +153,6 @@ export const titleScene: Scene = {
         const initialMuted = isSoundMuted();
         const initialVolume = getMasterVolume();
         const audible = !initialMuted && initialVolume > 0;
-        let stage: StageKey = getStageByTimeOfDay();
         let fishType: FishType = loadSavedFishType();
         let masterVolume = initialVolume;
         let bgmOn = audible ? preferredBgmOn : false;
@@ -213,6 +217,7 @@ export const titleScene: Scene = {
             const nextStage = getStageByTimeOfDay();
             if (nextStage !== stage) {
                 stage = nextStage;
+                syncTitleLogo();
                 bgmPlayer.setStage(stage);
             }
         }, 30_000);
