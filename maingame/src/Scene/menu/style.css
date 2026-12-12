@@ -1062,14 +1062,14 @@
 }
 
 .menu-step-input {
-    width: 3.8em;
-    padding: 0.18em 0.35em;
+    width: 3.4em;
+    padding: 0.12em 0.28em;
     border-radius: 8px;
     border: 1px solid rgba(253, 230, 138, 0.85);
     background: rgba(4, 18, 34, 0.92);
     color: #fefce8;
     font-family: inherit;
-    font-size: clamp(12px, 1.3cqw, 15.5px);
+    font-size: 16px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;

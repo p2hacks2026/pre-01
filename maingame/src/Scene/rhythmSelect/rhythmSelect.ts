@@ -144,6 +144,12 @@ export const rhythmSelectScene: Scene = {
             }
         };
 
+        let previewPlaying = false;
+        const resetPreviewButton = (): void => {
+            previewPlaying = false;
+            previewBtn.textContent = "♪ 試聴する";
+        };
+
         const renderSongList = (): void => {
             const selected = getSelectedSong();
             const diff = getSelectedDifficulty();
@@ -171,8 +177,7 @@ export const rhythmSelectScene: Scene = {
                     previewAudio?.playUiClick();
                     if (previewPlaying) {
                         previewAudio?.stop();
-                        previewPlaying = false;
-                        previewBtn.textContent = "♪ 試聴する";
+                        resetPreviewButton();
                     }
                     setSelectedSongId(song.id);
                     renderSongList();
@@ -274,17 +279,15 @@ export const rhythmSelectScene: Scene = {
             changeScene("packScene");
         });
 
-        let previewPlaying = false;
         previewBtn.addEventListener("click", () => {
             if (!previewAudio) return;
             if (previewPlaying) {
                 previewAudio.stop();
-                previewPlaying = false;
-                previewBtn.textContent = "♪ 試聴する";
+                resetPreviewButton();
             } else {
                 previewPlaying = true;
                 previewBtn.textContent = "■ 停止";
-                void previewAudio.playPreview(getSelectedSong());
+                void previewAudio.playPreview(getSelectedSong(), resetPreviewButton);
             }
         });
 

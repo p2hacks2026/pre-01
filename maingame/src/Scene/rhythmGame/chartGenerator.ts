@@ -20,6 +20,7 @@ export interface ChartNote {
     holdBroken?: boolean;
     holdTicksAwarded?: number;
     holdLostSince?: number;
+    headJudgment?: "perfect" | "great" | "good";
 }
 
 /**

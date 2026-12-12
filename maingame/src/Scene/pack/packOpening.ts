@@ -92,16 +92,17 @@ function pickFishIdFromPack(packId: PackId, rarity: Rarity): FishId | undefined 
 export function rollPackFishIds(packId: PackId, grade: PackRarity): FishId[] {
     const godChance = grade === "normal" ? 0.008 : 0.02;
     const pickedIds: FishId[] = [];
+    const guaranteedSlot = CARDS_PER_PACK - 1;
 
     if (Math.random() < godChance) {
         for (let slot = 0; slot < CARDS_PER_PACK; slot++) {
-            const id = pickFishIdFromPack(packId, Math.random() < 0.35 ? "?R" : "SR");
+            const guaranteedMystery = grade === "?R" && slot === guaranteedSlot;
+            const id = pickFishIdFromPack(packId, guaranteedMystery || Math.random() < 0.35 ? "?R" : "SR");
             if (id) pickedIds.push(id);
         }
         return pickedIds;
     }
 
-    const guaranteedSlot = CARDS_PER_PACK - 1;
     for (let slot = 0; slot < CARDS_PER_PACK; slot++) {
         let rarity: Rarity = "C";
         if (grade === "normal") {
