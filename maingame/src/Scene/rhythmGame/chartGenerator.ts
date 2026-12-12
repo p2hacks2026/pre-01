@@ -1,4 +1,6 @@
 import type { Difficulty, SongInfo } from "../rhythmSelect/songs.ts";
+import type { SongAudioAnalysis } from "./audioAnalyzer.ts";
+import { compileAudioSyncedNotes } from "./audioSyncedChart.ts";
 
 export type HoldCurveKind = "straight" | "diagonal" | "curve";
 
@@ -64,6 +66,7 @@ export interface GeneratedChart {
     notes: ChartNote[];
     raids: EnemyRaidSpec[];
     totalDuration: number;
+    beatOffsetSec?: number;
 }
 
 // Deterministic seeded PRNG so every song+difficulty has a consistent, learnable chart
@@ -2870,7 +2873,8 @@ function generateUnmeiChart(
 export function generateChart(
     song: SongInfo,
     difficulty: Difficulty,
-    actualDurationSec: number
+    actualDurationSec: number,
+    audioAnalysis?: SongAudioAnalysis | null
 ): GeneratedChart {
     let generated: GeneratedChart;
     if (song.audioTrack === "seijaku") {
@@ -2886,9 +2890,24 @@ export function generateChart(
     } else {
         generated = generateDefaultMainChart(song, difficulty, actualDurationSec);
     }
+
+    // When real decoded audio analysis is available, compile sample-accurate sound-synced notes
+    // locked to the song's true beat offset, onsets, pitch contour, and sustained holds!
+    if (audioAnalysis && audioAnalysis.onsets.length >= 25) {
+        const syncedNotes = compileAudioSyncedNotes(song, difficulty, audioAnalysis);
+        if (syncedNotes.length >= 20) {
+            return {
+                ...generated,
+                notes: enforceTwoFingerPlayable(syncedNotes),
+                beatOffsetSec: audioAnalysis.beatOffsetSec,
+            };
+        }
+    }
+
     return {
         ...generated,
         notes: enforceTwoFingerPlayable(generated.notes),
+        beatOffsetSec: 0,
     };
 }
 
