@@ -4,11 +4,20 @@
     <meta charset="UTF-8">
     <link rel="stylesheet" href="./src/style/ScreenAspect.css">
     <link rel="stylesheet" href="./src/style/buttonNoHighlight.css">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Rhythm Fishing</title>
 </head>
 <body>
     <div id="app"></div>
+    <dialog id="rotation-prompt" aria-labelledby="rotation-prompt-message">
+        <div class="rotation-prompt-panel">
+            <div class="rotation-prompt-icon" aria-hidden="true">
+                <span class="rotation-prompt-phone"></span>
+                <span class="rotation-prompt-arrow">↶</span>
+            </div>
+            <p id="rotation-prompt-message">端末を横向きにしてください</p>
+        </div>
+    </dialog>
     <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

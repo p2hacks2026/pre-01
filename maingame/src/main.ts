@@ -18,6 +18,7 @@ import {
     tickAquariumVitals,
 } from "./SaveDataManager/saveDataManager.ts";
 import { getSelectedAquarium } from "./ui/aquariumSelection.ts";
+import { initGameDisplay } from "./ui/gameDisplay.ts";
 
 const aquariumVitalsCheckIntervalMs = 1_000;
 initSaveData();
@@ -32,6 +33,8 @@ changer.registar("rhythmGameScene",rhythmGameScene);
 changer.registar("rhythmResultScene",rhythmResultScene);
 changer.registar("rhythmSelectScene",rhythmSelectScene);
 changer.changeScene("titleScene");
+const rotationPrompt = document.querySelector<HTMLDialogElement>("#rotation-prompt")!;
+initGameDisplay(rotationPrompt);
 
 //以下はdebug時のみ使用
 if (import.meta.env.DEV) {

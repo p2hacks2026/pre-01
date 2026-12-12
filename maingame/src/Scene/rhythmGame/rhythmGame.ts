@@ -1,4 +1,5 @@
 import type { Scene } from "../../SceneChanger/Scene.ts";
+import { isRotationPromptVisible, onRotationPromptShown } from "../../ui/gameDisplay.ts";
 import {
     aquariumView,
     grantRewards,
@@ -919,6 +920,14 @@ export const rhythmGameScene: Scene = {
             }
         };
 
+        const pauseForRotation = (): void => {
+            if (!isStarted || isFinished) return;
+            activePointers.clear();
+            lanePressed.fill(false);
+            if (!isPaused) togglePause();
+        };
+        const stopWatchingRotation = onRotationPromptShown(pauseForRotation);
+
         container.querySelector("#rgPauseBtn")?.addEventListener("click", () => togglePause());
         container.querySelector("#rgResumeBtn")?.addEventListener("click", () => togglePause());
         container.querySelector("#rgRestartBtn")?.addEventListener("click", () => {
@@ -1295,6 +1304,7 @@ export const rhythmGameScene: Scene = {
             beatOffsetSec = chart.beatOffsetSec ?? 0;
             isStarted = true;
             lastFrameTs = performance.now();
+            if (isRotationPromptVisible()) pauseForRotation();
         };
 
         void audio
@@ -1310,6 +1320,7 @@ export const rhythmGameScene: Scene = {
         rafId = window.requestAnimationFrame(tick);
 
         cleanupFn = () => {
+            stopWatchingRotation();
             if (!isFinished) {
                 // Exiting mid-song also persists current tank HP & starts off-play recovery
                 saveTankHp(tankHp, maxTankHp);
