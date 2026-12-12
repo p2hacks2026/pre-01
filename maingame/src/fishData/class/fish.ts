@@ -11,7 +11,7 @@ interface FishVitals {
 
 export type FishLimits = Pick<FishVitals, "maxHp" | "maxHunger">;
 
-export type FishMovementType = "Fish" | "Jellyfish" | "Squid" | "GiantIsopod";
+export type FishMovementType = "Fish" | "Jellyfish" | "Squid" | "GiantIsopod" | "Stationary";
 
 export interface FishAppearance {
     movementType?: FishMovementType;
@@ -49,7 +49,8 @@ export class Fish {
         this.habitat = habitat;
         this.buffs = buffs;
         const movementType = appearance?.movementType;
-        this.movementType = movementType === "Jellyfish" || movementType === "Squid" || movementType === "GiantIsopod"
+        this.movementType = movementType === "Jellyfish" || movementType === "Squid"
+            || movementType === "GiantIsopod" || movementType === "Stationary"
             ? movementType : "Fish";
         const spriteScale = appearance?.spriteScale ?? 1;
         this.spriteScale = Number.isFinite(spriteScale) && spriteScale > 0 ? spriteScale : 1;

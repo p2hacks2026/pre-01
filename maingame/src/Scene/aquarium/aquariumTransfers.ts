@@ -16,6 +16,7 @@ export const transferProfiles = {
     Jellyfish: { entryDuration: 2, exitDuration: 1.9, entryDistance: 0.10, exitDistance: 0.08 },
     Squid: { entryDuration: 1.45, exitDuration: 1.3, entryDistance: 0.24, exitDistance: 0.27 },
     GiantIsopod: { entryDuration: 2.25, entryDistance: 0.15 },
+    Stationary: { entryDuration: 0.5, exitDuration: 0.5, entryDistance: 0, exitDistance: 0 },
 } satisfies Record<FishMovementType, object>;
 
 export const transferDepth = 0.04;
@@ -34,6 +35,9 @@ function burstTravel(progress: number): number {
 }
 
 export function getEntryPose(type: FishMovementType, start: TransferPose, end: TransferPose, progress: number): TransferPose {
+    if (type === "Stationary") {
+        return { ...end, opacity: easePosition(progress, start.opacity, 1) };
+    }
     if (type === "Fish") {
         const descent = progress ** 3 * (10 + progress * (-15 + 6 * progress));
         return {
@@ -69,6 +73,9 @@ export function getEntryPose(type: FishMovementType, start: TransferPose, end: T
 }
 
 export function getExitPose(type: TransferExitType, start: TransferPose, end: TransferPose, progress: number): TransferPose {
+    if (type === "Stationary") {
+        return { ...start, opacity: easePosition(progress, start.opacity, 0) };
+    }
     const opacity = easePosition(clamp((progress - fadeOutStart) / (1 - fadeOutStart)), start.opacity, 0);
     let x = easePosition(progress, start.x, end.x);
     let y = easePosition(progress, start.y, end.y);

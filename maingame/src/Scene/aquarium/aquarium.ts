@@ -157,7 +157,7 @@ export const aquariumScene: Scene = {
 
         const events = new AbortController();
         const { signal } = events;
-        const ambientBackdrop = createAmbientBackdrop(ambientCanvas);
+        const ambientBackdrop = createAmbientBackdrop(ambientCanvas, { showFloor: true });
         const context = canvas.getContext("2d");
         const renderer = context ? new AquariumRenderer(context) : undefined;
         let activeCareNotice: HTMLElement | undefined;

@@ -158,7 +158,7 @@ export const cards:Cards = {
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.3 }),
         fish10: new Fish("ハマグリ", "R", "sea", [
             { type: "habitatDefense", baseValue: 0.1, levelBonus: 0.01 },
-        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.3 }),
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Stationary", spriteScale: 0.3 }),
         fish11: new Fish("シュモクザメ", "R", "sea", [
             { type: "packChance", baseValue: 0.04, levelBonus: 0.004 },
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2.8 }),
@@ -182,7 +182,7 @@ export const cards:Cards = {
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.7 }),
         fish18: new Fish("チンアナゴ", "C", "sea", [
             { type: "missCancel", baseValue: 0.03, levelBonus: 0.003 },
-        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.8 }),
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Stationary", spriteScale: 0.8 }),
         fish19: new Fish("ミノカサゴ", "C", "sea", [
             { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.8 }),
@@ -228,7 +228,7 @@ export const cards:Cards = {
         fish05: new Fish("ウニ", "R", "sea", [
             { type: "rarePackChance", baseValue: 0.015, levelBonus: 0.0015 },
             { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
-        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Stationary", spriteScale: 0.3 }),
         fish06: new Fish("真鯛", "R", "sea", [
             { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
             { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
@@ -261,7 +261,7 @@ export const cards:Cards = {
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.4 }),
         fish14: new Fish("赤貝", "C", "sea", [
             { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
-        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.3 }),
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Stationary", spriteScale: 0.3 }),
         fish15: new Fish("アナゴ", "C", "sea", [
             { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.3 }),
@@ -270,7 +270,7 @@ export const cards:Cards = {
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.5 }),
         fish17: new Fish("ホタテ", "C", "sea", [
             { type: "rarePackChance", baseValue: 0.01, levelBonus: 0.001 },
-        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.4 }),
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Stationary", spriteScale: 0.4 }),
         fish18: new Fish("石黒アワビ", "C", "sea", [
             { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.4 }),

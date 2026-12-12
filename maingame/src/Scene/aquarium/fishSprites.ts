@@ -2,7 +2,7 @@ import { cards } from "../../cards/cards.ts";
 import type { Fish, FishAppearance } from "../../fishData/class/fish.ts";
 import { SuperFish } from "../../fishData/class/superFish.ts";
 
-const spriteRadius = 47;
+export const spriteRadius = 47;
 const swimSheet = { frameCount: 32, framesPerSecond: 12 };
 type FishSprite = NonNullable<FishAppearance["sprite"]>;
 type DrawableSprite = Omit<FishSprite, "sheet"> & {
@@ -100,8 +100,20 @@ export function getSpriteMouthOffset(mouth: SpriteMouth, heading: number, scale:
     return { x: (cos * x - sin * y) * scale, y: (sin * x + cos * y) * scale };
 }
 
+function readFramePixels(image: HTMLImageElement, frame: SpriteFrame): Uint8ClampedArray | undefined {
+    const { x, y, width, height } = frame;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.drawImage(image, x, y, width, height, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height).data;
+}
+
 export class FishSprites {
     private readonly images = new Map<string, HTMLImageElement>();
+    private readonly bottomOffsets = new Map<string, number>();
 
     getSprite(fish: Fish): DrawableSprite | undefined {
         const sprites = swimSprites.get(fish);
@@ -129,13 +141,8 @@ export class FishSprites {
             const frame = getFrame(image, sheet, age);
             if (!frame) return;
             const { width, height, resize } = frame;
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const context = canvas.getContext("2d");
-            if (!context) return;
-            context.drawImage(image, frame.x, frame.y, width, height, 0, 0, width, height);
-            const { data } = context.getImageData(0, 0, width, height);
+            const data = readFramePixels(image, frame);
+            if (!data) return;
             const center = Math.floor(height / 2);
             const band = Math.min(center, height - 1 - center, Math.floor(height * 0.15));
             const isOpaque = (x: number, y: number) => data[(y * width + x) * 4 + 3] >= 128;
@@ -152,6 +159,35 @@ export class FishSprites {
         } catch {
             // A sprite that cannot be read still uses the feeding profile's mouth position.
         }
+    }
+
+    getBottomOffset(fish: Fish, age: number): number | undefined {
+        const sprite = this.getSprite(fish);
+        if (!sprite) return;
+        const image = this.getImage(sprite.src);
+        const frame = getFrame(image, sprite.sheet, age);
+        if (!frame) return;
+        const key = `${sprite.src}:${frame.x}:${frame.y}:${frame.width}:${frame.height}`;
+        const cached = this.bottomOffsets.get(key);
+        if (cached !== undefined) return cached;
+
+        const { width, height, resize } = frame;
+        let offset = height * resize / 2;
+        try {
+            const pixels = readFramePixels(image, frame);
+            if (pixels) {
+                for (let index = pixels.length - 1; index >= 0; index -= 4) {
+                    if (pixels[index] < 128) continue;
+                    const row = Math.floor(index / (4 * width));
+                    offset = (row + 1 - height / 2) * resize;
+                    break;
+                }
+            }
+        } catch {
+            // Use the frame edge if the image pixels are unavailable.
+        }
+        this.bottomOffsets.set(key, offset);
+        return offset;
     }
 
     draw(
