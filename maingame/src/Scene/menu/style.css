@@ -1279,6 +1279,20 @@
     border-color: #fde68a;
 }
 
+.menu-ency-slot--evolved {
+    border-color: rgba(244, 114, 182, 0.52);
+    background: rgba(36, 12, 34, 0.58);
+}
+
+.menu-ency-slot--evolved-locked {
+    border-color: rgba(244, 114, 182, 0.25);
+}
+
+.menu-ency-locked--evolved {
+    border-color: rgba(244, 114, 182, 0.35);
+    color: rgba(249, 168, 212, 0.72);
+}
+
 .menu-ency-card {
     width: 100%;
     display: block;
