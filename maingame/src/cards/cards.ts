@@ -12,11 +12,11 @@ type Cards = Record<string, Record<string, Fish | undefined> | undefined>;
 export const cards:Cards = {
     pack01:{
         fish01: new SuperFish("リュウグウノツカイ", "deepSea", [
-            { type: "habitatHp", baseValue: -0.15, levelBonus: 0.01 },
-            { type: "habitatRegeneration", baseValue: -0.005, levelBonus: 0.0005 },
+            { type: "habitatHp", baseValue: -0.15, levelBonus: -0.01 },
+            { type: "habitatRegeneration", baseValue: -0.005, levelBonus: -0.0005 },
         ], {
-            requiredLevel: 1,
-            requiredPlayCount: 1,
+            requiredLevel: 10,
+            requiredPlayCount: 10,
             evolvedBuffs: [
                 { type: "habitatHp", baseValue: 0.6, levelBonus: 0.05 },
                 { type: "habitatRegeneration", baseValue: 0.021, levelBonus: 0.002 },
@@ -79,10 +79,16 @@ export const cards:Cards = {
         fish23: new Fish("シャコ", "C", "deepSea", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 0.2 }),
     },
     pack02:{
-        fish01: new SuperFish("ピラルクー", "river", [], {
-            requiredLevel: 1,
-            requiredPlayCount: 1,
-            evolvedBuffs: [],
+        fish01: new SuperFish("ピラルクー", "river", [
+            { type: "coinAmount", baseValue: -0.35, levelBonus: -0.03 },
+            { type: "packChance", baseValue: -0.35, levelBonus: -0.03 }
+        ], {
+            requiredLevel: 10,
+            requiredPlayCount: 10,
+            evolvedBuffs: [
+                { type: "coinAmount", baseValue: 0.5, levelBonus: 0.03 },
+                { type: "packChance", baseValue: 0.5, levelBonus: 0.03 }
+            ],
         }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 3 }),
         fish02: new Fish("アロワナ", "SR", "river", [
             { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
@@ -116,12 +122,14 @@ export const cards:Cards = {
     },
     pack03:{
         fish01: new SuperFish("ウミガメ", "sea", [
-            { type: "habitatDefense", baseValue: -0.1, levelBonus: 0.01 },
+            { type: "habitatDefense", baseValue: -1, levelBonus: -0.01 },
+            { type: "habitatHp", baseValue: -0.5, levelBonus: -0.01 },
         ], {
-            requiredLevel: 1,
-            requiredPlayCount: 1,
+            requiredLevel: 10,
+            requiredPlayCount: 10,
             evolvedBuffs: [
-                { type: "habitatHp", baseValue: 0.6, levelBonus: 0.05 },
+                { type: "habitatHp", baseValue: 1, levelBonus: 0.05 },
+                { type: "habitatDefense", baseValue: 1, levelBonus: 0.01 }
             ],
         }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 1.8 }),
         fish02: new Fish("リーフィーシードラゴン", "SR", "sea", [
@@ -193,16 +201,16 @@ export const cards:Cards = {
     },
     pack04:{
         fish01: new SuperFish("サカバンバスピス", "extra", [
-            { type: "coinAmount", baseValue: -0.15, levelBonus: 0.01 },
-            { type: "packChance", baseValue: -0.03, levelBonus: 0.003 },
-            { type: "habitatDefense", baseValue: -0.1, levelBonus: 0.01 },
+            { type: "coinAmount", baseValue: -0.15, levelBonus: -0.01 },
+            { type: "packChance", baseValue: -0.3, levelBonus: -0.003 },
+            { type: "habitatDefense", baseValue: -0.2, levelBonus: -0.01 },
         ], {
-            requiredLevel: 1,
-            requiredPlayCount: 1,
+            requiredLevel: 10,
+            requiredPlayCount: 10,
             evolvedBuffs: [
-                { type: "rarePackChance", baseValue: 0.05, levelBonus: 0.005 },
-                { type: "habitatHp", baseValue: 0.3, levelBonus: 0.025 },
-                { type: "habitatDefense", baseValue: 0.15, levelBonus: 0.01 },
+                { type: "rarePackChance", baseValue: 0.2, levelBonus: 0.005 },
+                { type: "habitatHp", baseValue: 0.5, levelBonus: 0.025 },
+                { type: "habitatDefense", baseValue: 0.3, levelBonus: 0.01 },
             ],
         }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.6 }),
         fish02: new Fish("ジンベエザメ", "SR", "sea", [
@@ -283,33 +291,87 @@ export const cards:Cards = {
         ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 0.7 }),
     },
     pack05:{
-        fish01: new SuperFish("「魚」", "extra", [], {
-            requiredLevel: 1,
-            requiredPlayCount: 1,
-            evolvedBuffs: [],
+        fish01: new SuperFish("「魚」", "extra", [
+            { type: "habitatHp", baseValue: -0.6, levelBonus: -0.02 },
+        ], {
+            requiredLevel: 10,
+            requiredPlayCount: 10,
+            evolvedBuffs: [
+                { type: "habitatHp", baseValue: 0.6, levelBonus: 0.05 },
+                { type: "habitatRegeneration", baseValue: 0.021, levelBonus: 0.002 },
+            ],
         }, { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 1 }),
-        fish02: new Fish("≦+", "SR", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish03: new Fish("infinity", "SR", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish04: new Fish("Null Pointer", "SR", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish05: new Fish("±", "R", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish06: new Fish("(?)", "R", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 2 }),
-        fish07: new Fish("fractal", "R", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish08: new Fish("recycle", "R", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish09: new Fish("トランプフィッシュ", "R", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish10: new Fish("not equal", "R", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish11: new Fish("ほえいる", "R", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish12: new Fish("-≦", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish13: new Fish("イカ", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
-        fish14: new Fish("タコ", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
-        fish15: new Fish("焼きイカ", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
-        fish16: new Fish("OE ligature", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 2 }),
-        fish17: new Fish("【・  】", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish18: new Fish("ひしひし", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish19: new Fish("かどかど", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish20: new Fish("link fish", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish21: new Fish("equal", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish22: new Fish("pointer", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
-        fish23: new Fish("ウニ", "C", "extra", [], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 2 }),
+        fish02: new Fish("≦+", "SR", "extra", [
+            { type: "habitatHp", baseValue: 0.35, levelBonus: 0.03 },
+            { type: "coinAmount", baseValue: 0.35, levelBonus: 0.03 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish03: new Fish("infinity", "SR", "extra", [
+            { type: "habitatRegeneration", baseValue: 0.012, levelBonus: 0.001 },
+            { type: "packChance", baseValue: 0.07, levelBonus: 0.006 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish04: new Fish("Null Pointer", "SR", "extra", [
+            { type: "missCancel", baseValue: 0.12, levelBonus: 0.01 },
+            { type: "habitatDefense", baseValue: 0.18, levelBonus: 0.015 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish05: new Fish("±", "R", "extra", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish06: new Fish("(?)", "R", "extra", [
+            { type: "rarePackChance", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 2 }),
+        fish07: new Fish("fractal", "R", "extra", [
+            { type: "packChance", baseValue: 0.04, levelBonus: 0.004 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish08: new Fish("recycle", "R", "extra", [
+            { type: "habitatRegeneration", baseValue: 0.006, levelBonus: 0.0005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish09: new Fish("トランプフィッシュ", "R", "extra", [
+            { type: "packChance", baseValue: 0.02, levelBonus: 0.002 },
+            { type: "rarePackChance", baseValue: 0.01, levelBonus: 0.001 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish10: new Fish("not equal", "R", "extra", [
+            { type: "missCancel", baseValue: 0.06, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish11: new Fish("ほえいる", "R", "extra", [
+            { type: "habitatDefense", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish12: new Fish("-≦", "C", "extra", [
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish13: new Fish("イカ", "C", "extra", [
+            { type: "packChance", baseValue: 0.02, levelBonus: 0.002 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish14: new Fish("タコ", "C", "extra", [
+            { type: "missCancel", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish15: new Fish("焼きイカ", "C", "extra", [
+            { type: "coinAmount", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Squid", spriteScale: 2 }),
+        fish16: new Fish("OE ligature", "C", "extra", [
+            { type: "habitatHp", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Jellyfish", spriteScale: 2 }),
+        fish17: new Fish("【・  】", "C", "extra", [
+            { type: "missCancel", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish18: new Fish("ひしひし", "C", "extra", [
+            { type: "habitatRegeneration", baseValue: 0.003, levelBonus: 0.0003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish19: new Fish("かどかど", "C", "extra", [
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish20: new Fish("link fish", "C", "extra", [
+            { type: "packChance", baseValue: 0.02, levelBonus: 0.002 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish21: new Fish("equal", "C", "extra", [
+            { type: "habitatHp", baseValue: 0.1, levelBonus: 0.01 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish22: new Fish("pointer", "C", "extra", [
+            { type: "missCancel", baseValue: 0.03, levelBonus: 0.003 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "Fish", spriteScale: 2 }),
+        fish23: new Fish("ウニ", "C", "extra", [
+            { type: "habitatDefense", baseValue: 0.05, levelBonus: 0.005 },
+        ], { maxHp: 100, maxHunger: 10080 }, { movementType: "GiantIsopod", spriteScale: 2 }),
     },
 }
 
