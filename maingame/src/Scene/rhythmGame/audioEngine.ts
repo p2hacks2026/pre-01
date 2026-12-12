@@ -304,6 +304,10 @@ export class RhythmAudioEngine {
         return this.leadInSec;
     }
 
+    public getActiveSongBuffer(): AudioBuffer | null {
+        return this.activeSongBuffer;
+    }
+
     // Play a short chorus preview in Song Select
     public async playPreview(song: SongInfo): Promise<void> {
         this.stop();

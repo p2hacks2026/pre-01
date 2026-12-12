@@ -112,6 +112,7 @@ export interface RenderFrameState {
     songTime: number;
     visualTime: number;
     approachTime: number;
+    beatOffsetSec?: number;
     notes: ChartNote[];
     lanePressed: [boolean, boolean, boolean, boolean];
     lanePressFlash: [number, number, number, number];
@@ -345,13 +346,14 @@ function drawTrack(ctx: CanvasRenderingContext2D, g: TrackGeometry, state: Rende
     ctx.closePath();
     ctx.fill();
 
-    // Beat-synced perspective grid lines streaming down at the EXACT same speed as notes (dp/dt = 1 / approachTime)
+    // Beat-synced perspective grid lines streaming down at the EXACT same speed & beat offset as notes
     const beatSec = 60 / Math.max(40, state.song.bpm);
+    const beatOffset = state.beatOffsetSec ?? 0;
     const approach = Math.max(0.2, state.approachTime);
-    const firstBeat = Math.floor((state.songTime - approach * 0.04) / beatSec);
-    const lastBeat = Math.ceil((state.songTime + approach) / beatSec);
+    const firstBeat = Math.floor((state.songTime - beatOffset - approach * 0.04) / beatSec);
+    const lastBeat = Math.ceil((state.songTime - beatOffset + approach) / beatSec);
     for (let k = firstBeat; k <= lastBeat; k++) {
-        const lineTime = k * beatSec;
+        const lineTime = beatOffset + k * beatSec;
         const p = 1 - (lineTime - state.songTime) / approach;
         if (p <= 0.002 || p > 1.04) continue;
         const d = projectDepth(g, p);

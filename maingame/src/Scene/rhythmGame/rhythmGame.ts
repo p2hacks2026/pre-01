@@ -24,6 +24,7 @@ import type { Fish } from "../../fishData/class/fish.ts";
 import type { FishId } from "../../fishData/interface/fishId.ts";
 import type { Rarity } from "../../fishData/type/rarity.ts";
 import { RhythmAudioEngine } from "./audioEngine.ts";
+import { analyzeSongAudioBuffer } from "./audioAnalyzer.ts";
 import { generateChart, getHoldNoteLaneAt } from "./chartGenerator.ts";
 import type { ChartNote, EnemyRaidSpec, TrackSide } from "./chartGenerator.ts";
 import {
@@ -130,6 +131,7 @@ export const rhythmGameScene: Scene = {
         let spawnedRaidIds = new Set<number>();
         let activeEnemies: ActiveEnemyState[] = [];
         let totalDuration = song.durationSec;
+        let beatOffsetSec = 0;
 
         let isStarted = false;
         let isPaused = false;
@@ -1249,6 +1251,7 @@ export const rhythmGameScene: Scene = {
                     songTime,
                     visualTime,
                     approachTime,
+                    beatOffsetSec,
                     notes,
                     lanePressed,
                     lanePressFlash,
@@ -1278,13 +1281,18 @@ export const rhythmGameScene: Scene = {
             rafId = window.requestAnimationFrame(tick);
         };
 
-        // Load MP3, generate chart, and start!
-        const startWithDuration = (actualDuration: number): void => {
+        // Load MP3, analyze real decoded PCM for exact beat offset & onsets, generate chart, and start!
+        const startWithDuration = (actualDuration: number, useAudioAnalysis: boolean): void => {
             if (isFinished) return;
-            const chart = generateChart(song, difficulty, actualDuration);
+            const activeBuf = useAudioAnalysis ? audio.getActiveSongBuffer() : null;
+            const analysis = activeBuf
+                ? analyzeSongAudioBuffer(song.audioTrack, activeBuf, song.bpm)
+                : null;
+            const chart = generateChart(song, difficulty, actualDuration, analysis);
             notes = chart.notes;
             raids = chart.raids;
             totalDuration = chart.totalDuration;
+            beatOffsetSec = chart.beatOffsetSec ?? 0;
             isStarted = true;
             lastFrameTs = performance.now();
         };
@@ -1292,11 +1300,11 @@ export const rhythmGameScene: Scene = {
         void audio
             .startSong(song, 2.2)
             .then((actualDuration) => {
-                startWithDuration(actualDuration);
+                startWithDuration(actualDuration, true);
             })
             .catch((err) => {
                 console.warn("Failed to start rhythm audio, falling back to silent chart:", err);
-                startWithDuration(song.durationSec);
+                startWithDuration(song.durationSec, false);
             });
 
         rafId = window.requestAnimationFrame(tick);
